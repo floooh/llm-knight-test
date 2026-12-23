@@ -5,5 +5,8 @@
 // plays all the animations in an endless loop, start with a zero-initialized demo_t
 typedef struct { int step; float time; } demo_t;
 
-// 'radius' scales the circles the knight is running in
-void demo_input(demo_t* demo, const knight_t* k, knight_input_t* in, float face_yaw, float radius, float dt);
+// starts somewhere in the loop, 't' is 0..1
+demo_t demo_start_at(float t);
+
+// the knight runs in circles around 'center', 'radius' scales the size of the circles
+void demo_input(demo_t* demo, const knight_t* k, knight_input_t* in, vec3_t center, float radius, float face_yaw, float dt);

@@ -12,7 +12,7 @@ Web version: https://floooh.github.io/llm-knight-test/
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
 There are no asset files, the meshes and animations are created in code.
 
-WASM size: 206 KB (88 KB gzipped), plus 24 KB of Javascript (10 KB gzipped).
+WASM size: 199 KB (83 KB gzipped), plus 24 KB of Javascript (10 KB gzipped).
 
 ## Build and run
 
@@ -82,8 +82,9 @@ See the comment at the top of `src/main.c` for all args.
 
 - `src/main.c`: rendering, input and camera
 - `src/demo.c`: demo mode
-- `src/crowd.c`: many knights, animated in the vertex shader
-- `src/knight.c`: animation, IK, cape and plume physics
+- `src/crowd.c`: many knights
+- `src/cape.c`, `src/cape.glsl`: capes, the cloth is simulated on the GPU
+- `src/knight.c`: animation, IK and plume physics
 - `src/knight_mesh.c`: knight and helmet meshes
 - `src/scene_mesh.c`: trees, rocks and grass
 - `src/mesh.c`: mesh builder helpers

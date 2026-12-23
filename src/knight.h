@@ -3,19 +3,13 @@
 #include "common.h"
 #include "mesh.h"
 
-#define MAX_BONES (40)      // must match bones[] in knight.glsl
+#define MAX_KNIGHTS (512)
 #define NUM_PUFFS (14)
 #define NUM_PLUME (4)
-#define CAPE_COLS (16)
-#define CAPE_ROWS (14)
-// two layers (the outer one has an additional row because the hem has a different color), and quads along the borders
-#define CAPE_NUM_EDGES (2*(CAPE_COLS-1) + 2*(CAPE_ROWS-1))
-#define CAPE_NUM_VERTS (CAPE_COLS*(2*CAPE_ROWS + 1) + 4*CAPE_NUM_EDGES)
-#define CAPE_NUM_INDICES (6 * (2*(CAPE_COLS-1)*(CAPE_ROWS-1) + CAPE_NUM_EDGES))
 #define TRAIL_SAMPLES (12)
 
 enum {
-    BONE_WORLD,     // always identity, for static scenery and the simulated cape
+    BONE_WORLD,     // always identity, only used in static scenery
     BONE_HIPS,
     BONE_CHEST,
     BONE_HEAD,
@@ -92,6 +86,7 @@ typedef struct {
 } knight_input_t;
 
 typedef struct {
+    float max_radius;           // stays inside this distance from the world origin
     // locomotion
     vec3_t pos, vel;
     float yaw, yaw_vel, phase, time;
@@ -105,10 +100,9 @@ typedef struct {
     float shake;                // camera shake, set by impacts
     // skeleton
     mat44_t frames[NUM_BONES];  // world space bone frames
-    mat44_t skin[MAX_BONES];
+    mat44_t skin[NUM_BONES];
     // secondary motion
     struct { vec3_t p[NUM_PLUME + 1], v[NUM_PLUME + 1]; } plume;
-    struct { vec3_t p[CAPE_ROWS][CAPE_COLS], prev[CAPE_ROWS][CAPE_COLS], rest[CAPE_ROWS][CAPE_COLS]; } cape;
     struct { vec3_t p, v; float age, life, size; } puffs[NUM_PUFFS];
     int next_puff;
     struct { vec3_t base, tip; float alpha; } trail[TRAIL_SAMPLES];
@@ -117,8 +111,7 @@ typedef struct {
     uint32_t rng;
 } knight_t;
 
-void knight_init(knight_t* k);
+// 'seed' makes the small random details different for each knight
+void knight_init(knight_t* k, vec3_t pos, float yaw, uint32_t seed);
 void knight_update(knight_t* k, const knight_input_t* in, float dt);
-void knight_cape_vertices(const knight_t* k, vertex_t out[CAPE_NUM_VERTS]);
-void knight_cape_indices(uint16_t out[CAPE_NUM_INDICES]);   // these never change
 const char* knight_state_name(const knight_t* k);

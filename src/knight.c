@@ -422,7 +422,7 @@ static void solve_skeleton(knight_t* k) {
 }
 
 static void solve_skin(knight_t* k) {
-    for (int i = 0; i < MAX_BONES; i++) { k->skin[i] = mat44_identity(); }
+    for (int i = 0; i < NUM_BONES; i++) { k->skin[i] = mat44_identity(); }
     #define SKIN(bone, joint) k->skin[bone] = mul44(trans44(mul3(joint, -1)), k->frames[bone])
     SKIN(BONE_HIPS, joint_hips);
     SKIN(BONE_CHEST, joint_chest);
@@ -488,194 +488,6 @@ static void solve_plume_bones(knight_t* k) {
     }
 }
 
-static vec3_t cape_rest(int r, int c) {
-    const float u = 2.0f * (float)c / (CAPE_COLS - 1) - 1.0f, t = (float)r / (CAPE_ROWS - 1);
-    const float half_w = mixf(0.245f, 0.46f, t);
-    const float folds = 0.035f * t * cosf(u * PI * 3.0f);
-    return v3(u * half_w, 0.925f - 0.68f * t, -0.115f - 0.09f * (1.0f - u*u) - 0.13f * t + folds);
-}
-
-static vec3_t push_sphere(vec3_t p, vec3_t c, float r) {
-    const vec3_t d = sub3(p, c);
-    const float l = len3(d);
-    return (l < r && l > 1e-5f) ? mad3(c, d, r / l) : p;
-}
-
-typedef struct { vec3_t a, ab; float inv_len2, r; } capsule_t;
-
-static capsule_t make_capsule(vec3_t a, vec3_t b, float r) {
-    const vec3_t ab = sub3(b, a);
-    return (capsule_t){ .a = a, .ab = ab, .inv_len2 = 1.0f / fmaxf(dot3(ab, ab), 1e-6f), .r = r };
-}
-
-static vec3_t push_capsule(vec3_t p, const capsule_t* cap) {
-    const float t = clampf(dot3(sub3(p, cap->a), cap->ab) * cap->inv_len2, 0, 1);
-    return push_sphere(p, mad3(cap->a, cap->ab, t), cap->r);
-}
-
-// distance constraints between cape vertices
-#define MAX_CAPE_LINKS (6 * CAPE_ROWS * CAPE_COLS)
-static struct {
-    int num;
-    struct { uint8_t a, b; float rest, wa, wb; } items[MAX_CAPE_LINKS];     // wa, wb: how much each end moves
-} cape_links;
-_Static_assert(CAPE_ROWS * CAPE_COLS <= 256, "cape vertex index doesn't fit into uint8_t");
-
-// Link each vertex with the one 'dr' rows and 'dc' columns away. The order matters for performance:
-// when consecutive links share a vertex, the CPU must wait for the result of the previous link.
-static void add_cape_links(int dr, int dc, float stiffness) {
-    const int num_passes = dr == 0 ? 2 : 1;     // links along a row need to alternate
-    for (int pass = 0; pass < num_passes; pass++) {
-        for (int r = 0; r + dr < CAPE_ROWS; r++) {
-            for (int c = 0; c < CAPE_COLS; c++) {
-                const int r1 = r + dr, c1 = c + dc;
-                if (c1 < 0 || c1 >= CAPE_COLS || (dr == 0 && ((c / dc) & 1) != pass)) { continue; }
-                // the first row is attached to the body
-                const float wa = r == 0 ? 0.0f : 1.0f, wb = r1 == 0 ? 0.0f : 1.0f;
-                if (wa + wb == 0) { continue; }
-                const int i = cape_links.num++;
-                cape_links.items[i].a = (uint8_t)(r * CAPE_COLS + c);
-                cape_links.items[i].b = (uint8_t)(r1 * CAPE_COLS + c1);
-                cape_links.items[i].rest = len3(sub3(cape_rest(r, c), cape_rest(r1, c1)));
-                cape_links.items[i].wa = stiffness * wa / (wa + wb);
-                cape_links.items[i].wb = stiffness * wb / (wa + wb);
-            }
-        }
-    }
-}
-
-static void build_cape_links(void) {
-    cape_links.num = 0;
-    add_cape_links(1, 0, 1.0f);
-    add_cape_links(0, 1, 1.0f);
-    add_cape_links(1, 1, 0.5f);
-    add_cape_links(1, -1, 0.5f);
-    add_cape_links(2, 0, 0.12f);
-    add_cape_links(0, 2, 0.35f);
-}
-
-static void update_cape(knight_t* k, float dt) {
-    const mat44_t chest = k->frames[BONE_CHEST];
-    const vec3_t back = norm3(mul3(row3(k->frames[BONE_HIPS].z), -1));
-    for (int r = 0; r < CAPE_ROWS; r++) {
-        for (int c = 0; c < CAPE_COLS; c++) {
-            vec3_t* p = &k->cape.p[r][c];
-            vec3_t* prev = &k->cape.prev[r][c];
-            if (r == 0 || !k->sim_valid) {
-                *p = *prev = point44(chest, sub3(k->cape.rest[r][c], joint_chest));
-                continue;
-            }
-            const vec3_t vel = mul3(sub3(*p, *prev), 1.0f / dt);
-            // gentle gusts plus air drag
-            const float gust = sinf(k->time * 1.7f + p->x * 1.3f) + 0.6f * sinf(k->time * 4.1f + (float)c * 0.6f + (float)r * 0.35f);
-            const vec3_t wind = v3(0.25f * gust, 0.05f * gust, 0.12f * gust);
-            vec3_t acc = mul3(sub3(wind, vel), 2.6f);
-            acc.y -= 7.5f;
-            acc = mad3(acc, back, 0.7f);
-            *prev = *p;
-            *p = mad3(mad3(*p, vel, dt), acc, dt * dt);
-        }
-    }
-    const vec3_t hips = point44(k->frames[BONE_HIPS], v3(0, -0.08f, 0));
-    const vec3_t chest_top = point44(chest, v3(0, 0.20f, 0));
-    const vec3_t head = point44(k->frames[BONE_HEAD], v3(0, 0.29f, 0));
-    const capsule_t body = make_capsule(hips, chest_top, 0.245f);
-    capsule_t legs[4];
-    for (int i = 0; i < 2; i++) {
-        const vec3_t hip = row3(k->frames[BONE_LEG + i].w), knee = row3(k->frames[BONE_SHIN + i].w), ankle = row3(k->frames[BONE_FOOT + i].w);
-        legs[i*2 + 0] = make_capsule(hip, knee, 0.135f);
-        legs[i*2 + 1] = make_capsule(knee, ankle, 0.125f);
-    }
-    vec3_t* verts = &k->cape.p[0][0];
-    for (int iter = 0; iter < 8; iter++) {
-        for (int i = 0; i < cape_links.num; i++) {
-            vec3_t* a = &verts[cape_links.items[i].a];
-            vec3_t* b = &verts[cape_links.items[i].b];
-            const vec3_t d = sub3(*b, *a);
-            const float l = fmaxf(len3(d), 1e-5f);
-            const vec3_t corr = mul3(d, (l - cape_links.items[i].rest) / l);
-            *a = mad3(*a, corr, cape_links.items[i].wa);
-            *b = mad3(*b, corr, -cape_links.items[i].wb);
-        }
-        // the first row is attached to the body and doesn't collide
-        for (int i = CAPE_COLS; i < CAPE_ROWS * CAPE_COLS; i++) {
-            vec3_t p = push_capsule(verts[i], &body);
-            p = push_sphere(p, hips, 0.285f);
-            p = push_sphere(p, head, 0.415f);
-            for (int n = 0; n < COUNTOF(legs); n++) { p = push_capsule(p, &legs[n]); }
-            p.y = fmaxf(p.y, 0.02f);
-            verts[i] = p;
-        }
-    }
-}
-
-void knight_cape_vertices(const knight_t* k, vertex_t out[CAPE_NUM_VERTS]) {
-    // layer 0 faces the body, layer 1 faces outward
-    static vec3_t pos[2][CAPE_ROWS][CAPE_COLS], nrm[CAPE_ROWS][CAPE_COLS];
-    #define P(r, c) k->cape.p[(int)clampf((float)(r), 0, CAPE_ROWS-1)][(int)clampf((float)(c), 0, CAPE_COLS-1)]
-    for (int r = 0; r < CAPE_ROWS; r++) {
-        for (int c = 0; c < CAPE_COLS; c++) {
-            const vec3_t n = norm3(cross3(sub3(P(r+1, c), P(r-1, c)), sub3(P(r, c+1), P(r, c-1))));
-            nrm[r][c] = n;
-            pos[0][r][c] = mad3(P(r, c), n, 0.009f);
-            pos[1][r][c] = mad3(P(r, c), n, -0.009f);
-        }
-    }
-    #undef P
-    int num = 0;
-    #define VTX(layer, r, c, n, col) { \
-        const vec3_t vp = pos[layer][r][c], vn = n, on = mul3(nrm[r][c], (layer) ? -1.0f : 1.0f); \
-        out[num++] = (vertex_t){ \
-            .pos = { vp.x, vp.y, vp.z }, \
-            .normal = { mesh_pack_snorm(vn.x), mesh_pack_snorm(vn.y), mesh_pack_snorm(vn.z), 0 }, \
-            .outline = { mesh_pack_snorm(on.x), mesh_pack_snorm(on.y), mesh_pack_snorm(on.z), 127 }, \
-            .color = col, .skin = { BONE_WORLD, BONE_WORLD, 0, MAT_CLOTH }, \
-        }; }
-    const uint32_t outer = mesh_pack_color(0xD8302F), lining = mesh_pack_color(0x8E1F35), hem = mesh_pack_color(0xF2B632);
-    for (int r = 0; r < CAPE_ROWS; r++) {
-        for (int c = 0; c < CAPE_COLS; c++) { VTX(0, r, c, nrm[r][c], lining); }
-    }
-    for (int i = 0; i < CAPE_ROWS + 1; i++) {
-        // the second last row exists twice, with the outer and with the hem color
-        const bool is_hem = i >= CAPE_ROWS - 1;
-        const int r = is_hem ? i - 1 : i;
-        for (int c = 0; c < CAPE_COLS; c++) { VTX(1, r, c, mul3(nrm[r][c], -1), is_hem ? hem : outer); }
-    }
-    // close the borders
-    #define EDGE(r0, c0, r1, c1, col) { \
-        const vec3_t en = norm3(cross3(sub3(pos[0][r1][c1], pos[0][r0][c0]), nrm[r0][c0])); \
-        VTX(0, r0, c0, en, col); VTX(1, r0, c0, en, col); VTX(1, r1, c1, en, col); VTX(0, r1, c1, en, col); }
-    for (int c = 0; c < CAPE_COLS - 1; c++) {
-        EDGE(0, c + 1, 0, c, outer);
-        EDGE(CAPE_ROWS - 1, c, CAPE_ROWS - 1, c + 1, hem);
-    }
-    for (int r = 0; r < CAPE_ROWS - 1; r++) {
-        EDGE(r, 0, r + 1, 0, outer);
-        EDGE(r + 1, CAPE_COLS - 1, r, CAPE_COLS - 1, outer);
-    }
-    #undef EDGE
-    #undef VTX
-    assert(num == CAPE_NUM_VERTS);
-}
-
-void knight_cape_indices(uint16_t out[CAPE_NUM_INDICES]) {
-    int num = 0;
-    #define QUAD(a, b, c, d) { \
-        const int quad[6] = { a, b, c, a, c, d }; \
-        for (int q = 0; q < 6; q++) { out[num++] = (uint16_t)quad[q]; } }
-    const int layer1 = CAPE_ROWS * CAPE_COLS, edges = layer1 + (CAPE_ROWS + 1) * CAPE_COLS;
-    for (int r = 0; r < CAPE_ROWS - 1; r++) {
-        for (int c = 0; c < CAPE_COLS - 1; c++) {
-            const int i0 = r * CAPE_COLS + c, i1 = layer1 + (r == CAPE_ROWS - 2 ? r + 1 : r) * CAPE_COLS + c;
-            QUAD(i0, i0 + CAPE_COLS, i0 + CAPE_COLS + 1, i0 + 1);
-            QUAD(i1, i1 + 1, i1 + CAPE_COLS + 1, i1 + CAPE_COLS);
-        }
-    }
-    for (int i = 0; i < CAPE_NUM_EDGES; i++) { QUAD(edges + i*4, edges + i*4 + 1, edges + i*4 + 2, edges + i*4 + 3); }
-    #undef QUAD
-    assert(num == CAPE_NUM_INDICES);
-}
-
 static void emit_puffs(knight_t* k, vec3_t p, int num, float speed, float size) {
     for (int i = 0; i < num; i++) {
         const float a = 2.0f * PI * ((float)i + rnd(k)) / (float)num;
@@ -716,13 +528,9 @@ static void set_action(knight_t* k, action_t a) {
     k->combo_queued = false;
 }
 
-void knight_init(knight_t* k) {
-    *k = (knight_t){ .rng = 0x87654321, .blink_timer = 2.0f };
+void knight_init(knight_t* k, vec3_t pos, float yaw, uint32_t seed) {
+    *k = (knight_t){ .pos = pos, .yaw = yaw, .rng = 0x87654321 ^ (seed * 0x9E3779B1), .blink_timer = 2.0f, .time = (float)(seed % 97), .max_radius = 5.8f };
     build_clips();
-    build_cape_links();
-    for (int r = 0; r < CAPE_ROWS; r++) {
-        for (int c = 0; c < CAPE_COLS; c++) { k->cape.rest[r][c] = cape_rest(r, c); }
-    }
     k->pose = pose_idle(0);
     k->blend_from = k->pose;
     k->blend_time = k->blend_dur = 1.0f;
@@ -793,9 +601,8 @@ static void update_movement(knight_t* k, const knight_input_t* in, float dt) {
     k->pos = mad3(k->pos, k->vel, dt);
     if (k->pos.y < 0) { k->pos.y = 0; }
     if (k->action != ACTION_AIR && k->action != ACTION_CROUCH) { k->vel.y = 0; k->pos.y = 0; }
-    // stay inside the arena
     const float r = sqrtf(k->pos.x * k->pos.x + k->pos.z * k->pos.z);
-    if (r > 5.8f) { k->pos.x *= 5.8f / r; k->pos.z *= 5.8f / r; }
+    if (r > k->max_radius) { k->pos.x *= k->max_radius / r; k->pos.z *= k->max_radius / r; }
 
     float want_yaw = k->yaw;
     if (stick * max_speed > 0.05f) { want_yaw = atan2f(in->move.x, in->move.z); }
@@ -852,14 +659,10 @@ void knight_update(knight_t* k, const knight_input_t* in, float dt) {
     update_movement(k, in, dt);
     update_pose(k, dt);
 
-    // the springy bits run at a fixed subdivision, interpolating the body between frames
-    // isn't needed because the constraints are solved against the new body pose
     solve_skeleton(k);
-    enum { SUBSTEPS = 2 };
-    for (int i = 0; i < SUBSTEPS; i++) {
-        update_plume(k, dt / SUBSTEPS);
-        update_cape(k, dt / SUBSTEPS);
-    }
+    // the springs of the plume are stiff and need smaller steps
+    const int num_steps = (int)ceilf(dt * 240.0f - 0.01f);
+    for (int i = 0; i < num_steps; i++) { update_plume(k, dt / (float)num_steps); }
     update_trail(k, dt);
     k->sim_valid = true;
     for (int i = 0; i < NUM_PUFFS; i++) {

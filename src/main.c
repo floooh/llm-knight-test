@@ -8,6 +8,7 @@
 //  yaw=, pitch=, dist= camera position in degrees and meters
 //  helmet=[bucket|round]
 //  crowd=[number]      start with many knights (up to 512)
+//  cape=simple         no cloth simulation, for testing the fallback
 //------------------------------------------------------------------------------
 #include <stdlib.h>
 #include <string.h>
@@ -16,25 +17,22 @@
 #include "sokol_log.h"
 #include "sokol_glue.h"
 #include "sokol_args.h"
-#include "sokol_time.h"
 #include "sokol_debugtext.h"
 #include "knight.h"
 #include "demo.h"
 #include "crowd.h"
+#include "cape.h"
 #include "knight.glsl.h"
 
 #define SHADOWMAP_SIZE (2048)
 #define TRAIL_SUBDIV (6)
 #define TRAIL_MAX_VERTS (((TRAIL_SAMPLES - 1) * TRAIL_SUBDIV + 1) * 2)
 #define TICK (1.0f / 120.0f)
+#define ARENA_RADIUS (5.8f)
 #define DEFAULT_CROWD_SIZE (400)
-// time per frame for preparing the crowd (milliseconds)
-#define PREPARE_TIME (4.0)
-#define PREPARE_TIME_BACKGROUND (1.5)   // the crowd isn't needed yet
+#define CROWD_CAM_DIST (11.5f)
+#define CROWD_CAM_PITCH (20.0f)
 #define DEMO_MIN_VIEW_TIME (20.0f)      // see update_demo()
-
-_Static_assert(NUM_BONES <= MAX_BONES, "too many bones");
-_Static_assert(sizeof(((vs_params_t*)0)->bones) == sizeof(((knight_t*)0)->skin), "bone palette size mismatch");
 
 // in the browser, ESC and pointer lock are better left alone
 #if defined(__EMSCRIPTEN__)
@@ -45,42 +43,40 @@ _Static_assert(sizeof(((vs_params_t*)0)->bones) == sizeof(((knight_t*)0)->skin),
 
 typedef struct { float pos[3], alpha, across; } trail_vertex_t;
 typedef struct { sg_buffer vbuf, ibuf; int num_indices, num_shadow_indices; } drawable_t;
+// one pipeline for the static scenery, and one for the knights
+typedef struct { sg_pipeline scene, knights; } pipelines_t;
 
-typedef enum { HELMET_BUCKET, HELMET_ROUND, NUM_HELMETS } helmet_t;
-
-_Static_assert((int)NUM_HELMETS == CROWD_NUM_HELMETS, "the crowd needs meshes for all helmets");
+typedef enum { HELMET_BUCKET, HELMET_ROUND } helmet_t;
 
 static struct {
     struct {
         sg_pass shadow_pass;
-        sg_pipeline shadow, toon, outline, sky, ground, trail;
-        sg_view shadow_tex;
-        sg_sampler shadow_smp;
-        drawable_t knight, helmets[NUM_HELMETS], grass, scene, cape;
-        sg_buffer trail_buf;
-        struct {
-            sg_pipeline toon, outline, shadow;
-            sg_view anim_tex;
-            sg_sampler anim_smp;
-            sg_buffer instances;
-            drawable_t meshes[NUM_HELMETS][CROWD_NUM_LODS];
-        } crowd;
+        pipelines_t shadow, toon, outline;
+        sg_pipeline ground_shadow, sky, ground, trail;
+        sg_view shadow_tex, pose_tex;
+        sg_sampler shadow_smp, data_smp;
+        sg_image pose_img;
+        sg_buffer instances, trail_buf;
+        drawable_t grass, scene;
+        // the full detail body and helmets are separate, the lower levels are combined into a single mesh
+        drawable_t body, helmets[NUM_HELMETS], cape, combined[NUM_HELMETS][NUM_LODS - 1];
     } gfx;
-    knight_t knight;
+    knight_t* player;
     knight_input_t input;
     struct { float yaw, pitch, dist; vec3_t center; } cam;
     struct { bool active; float pitch, dist; } cam_move;   // automatic camera movement
     struct { int num; float x, y, spread; } touch;  // center and spread of all active touches
     struct { bool active; int num; float x, y, spread; } tap;
     bool keys[SAPP_MAX_KEYCODES];
-    bool frozen, demo, help;
+    bool frozen, demo, help, warmed_up;
     helmet_t helmet;
     float accum;
+    int freeze_tick;                    // see tick_freeze_frame()
+    float cape_dt;                      // simulation time since the last cape update
     demo_t script;
     struct {
-        bool on, ready;
-        int size, step;                 // step: next preparation step
-        float progress, time;
+        bool on;
+        int size;
         float old_pitch, old_dist;      // camera before the crowd was switched on
     } crowd;
     float view_time;                    // time since the last switch between single knight and crowd
@@ -126,21 +122,42 @@ static mesh_t build_mesh(void (*build)(mesh_t*)) {
     return mesh;
 }
 
+static drawable_t make_combined_knight(int helmet, int lod) {
+    mesh_t mesh = { 0 };
+    mesh_set_lod(lod);
+    knight_mesh_build(&mesh);
+    if (helmet == HELMET_BUCKET) { knight_bucket_helmet_build(&mesh); } else { knight_round_helmet_build(&mesh); }
+    mesh_set_lod(0);
+    cape_mesh_build(&mesh, lod);
+    return make_drawable(mesh, "knight-lod-vertices", "knight-lod-indices");
+}
+
+static void full_cape_build(mesh_t* m) { cape_mesh_build(m, 0); }
+
 static void init_gfx(void) {
     const sg_backend backend = sg_query_backend();
-    state.gfx.knight = make_drawable(build_mesh(knight_mesh_build), "knight-vertices", "knight-indices");
+    state.gfx.body = make_drawable(build_mesh(knight_mesh_build), "knight-vertices", "knight-indices");
     state.gfx.helmets[HELMET_BUCKET] = make_drawable(build_mesh(knight_bucket_helmet_build), "bucket-helmet-vertices", "bucket-helmet-indices");
     state.gfx.helmets[HELMET_ROUND] = make_drawable(build_mesh(knight_round_helmet_build), "round-helmet-vertices", "round-helmet-indices");
+    state.gfx.cape = make_drawable(build_mesh(full_cape_build), "cape-vertices", "cape-indices");
+    for (int i = 0; i < NUM_HELMETS; i++) {
+        for (int lod = 1; lod < NUM_LODS; lod++) { state.gfx.combined[i][lod - 1] = make_combined_knight(i, lod); }
+    }
     state.gfx.grass = make_drawable(build_mesh(grass_mesh_build), "grass-vertices", "grass-indices");
     state.gfx.scene = make_drawable(build_mesh(scene_mesh_build), "scene-vertices", "scene-indices");
-    uint16_t cape_indices[CAPE_NUM_INDICES];
-    knight_cape_indices(cape_indices);
-    state.gfx.cape = (drawable_t){
-        .vbuf = sg_make_buffer(&(sg_buffer_desc){ .usage.write_transient = true, .size = CAPE_NUM_VERTS * sizeof(vertex_t), .label = "cape-vertices" }),
-        .ibuf = sg_make_buffer(&(sg_buffer_desc){ .usage.index_buffer = true, .data = SG_RANGE(cape_indices), .label = "cape-indices" }),
-        .num_indices = CAPE_NUM_INDICES,
-        .num_shadow_indices = CAPE_NUM_INDICES,
-    };
+    state.gfx.instances = sg_make_buffer(&(sg_buffer_desc){
+        .usage.write_transient = true,
+        .size = MAX_KNIGHTS * sizeof(instance_t),
+        .label = "knight-instances",
+    });
+    state.gfx.pose_img = sg_make_image(&(sg_image_desc){
+        .usage.write_transient = true,
+        .width = POSE_WIDTH, .height = MAX_KNIGHTS,
+        .pixel_format = SG_PIXELFORMAT_RGBA32F,
+        .label = "knight-poses",
+    });
+    state.gfx.pose_tex = sg_make_view(&(sg_view_desc){ .texture.image = state.gfx.pose_img, .label = "knight-poses" });
+    state.gfx.data_smp = sg_make_sampler(&(sg_sampler_desc){ .label = "data-sampler" });
     state.gfx.trail_buf = sg_make_buffer(&(sg_buffer_desc){
         .usage.write_transient = true,
         .size = TRAIL_MAX_VERTS * sizeof(trail_vertex_t),
@@ -167,39 +184,87 @@ static void init_gfx(void) {
         .label = "shadow-sampler",
     });
 
-    state.gfx.shadow = make_mesh_pipeline((sg_pipeline_desc){
+    // instanced rendering for the knights
+    const sg_vertex_buffer_layout_state inst_layout = { .stride = sizeof(instance_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE };
+    const sg_vertex_attr_state attr_inst = { .buffer_index = 1, .format = SG_VERTEXFORMAT_FLOAT4 };
+
+    sg_pipeline_desc desc = {
         .shader = sg_make_shader(shadow_shader_desc(backend)),
-        .layout.attrs = {
-            [ATTR_shadow_pos] = attr_pos,
-            [ATTR_shadow_skin] = attr_skin,
-        },
+        .layout.attrs[ATTR_shadow_pos] = attr_pos,
         .cull_mode = SG_CULLMODE_FRONT,
         .sample_count = 1,
         .depth.pixel_format = SG_PIXELFORMAT_DEPTH,
         .colors[0].pixel_format = SG_PIXELFORMAT_NONE,
-        .label = "shadow-pipeline",
-    });
-    state.gfx.toon = make_mesh_pipeline((sg_pipeline_desc){
+        .label = "scene-shadow-pipeline",
+    };
+    state.gfx.shadow.scene = make_mesh_pipeline(desc);
+    desc.shader = sg_make_shader(knight_shadow_shader_desc(backend));
+    desc.layout = (sg_vertex_layout_state){
+        .buffers[1] = inst_layout,
+        .attrs = { [ATTR_knight_shadow_pos] = attr_pos, [ATTR_knight_shadow_skin] = attr_skin, [ATTR_knight_shadow_inst] = attr_inst },
+    };
+    desc.label = "knight-shadow-pipeline";
+    state.gfx.shadow.knights = make_mesh_pipeline(desc);
+
+    desc = (sg_pipeline_desc){
         .shader = sg_make_shader(toon_shader_desc(backend)),
-        .layout.attrs = {
-            [ATTR_toon_pos] = attr_pos,
-            [ATTR_toon_skin] = attr_skin,
-            [ATTR_toon_normal] = attr_normal,
-            [ATTR_toon_color0] = attr_color,
-        },
+        .layout.attrs = { [ATTR_toon_pos] = attr_pos, [ATTR_toon_normal] = attr_normal, [ATTR_toon_color0] = attr_color },
         .cull_mode = SG_CULLMODE_BACK,
-        .label = "toon-pipeline",
-    });
-    state.gfx.outline = make_mesh_pipeline((sg_pipeline_desc){
-        .shader = sg_make_shader(outline_shader_desc(backend)),
-        .layout.attrs = {
-            [ATTR_outline_pos] = attr_pos,
-            [ATTR_outline_skin] = attr_skin,
-            [ATTR_outline_onormal] = attr_onormal,
-            [ATTR_outline_color0] = attr_color,
+        .label = "scene-toon-pipeline",
+    };
+    state.gfx.toon.scene = make_mesh_pipeline(desc);
+    desc.shader = sg_make_shader(knight_toon_shader_desc(backend));
+    desc.layout = (sg_vertex_layout_state){
+        .buffers[1] = inst_layout,
+        .attrs = {
+            [ATTR_knight_toon_pos] = attr_pos,
+            [ATTR_knight_toon_skin] = attr_skin,
+            [ATTR_knight_toon_inst] = attr_inst,
+            [ATTR_knight_toon_normal] = attr_normal,
+            [ATTR_knight_toon_color0] = attr_color,
         },
+    };
+    desc.label = "knight-toon-pipeline";
+    state.gfx.toon.knights = make_mesh_pipeline(desc);
+
+    desc = (sg_pipeline_desc){
+        .shader = sg_make_shader(outline_shader_desc(backend)),
+        .layout.attrs = { [ATTR_outline_pos] = attr_pos, [ATTR_outline_onormal] = attr_onormal, [ATTR_outline_color0] = attr_color },
         .cull_mode = SG_CULLMODE_FRONT,
-        .label = "outline-pipeline",
+        .label = "scene-outline-pipeline",
+    };
+    state.gfx.outline.scene = make_mesh_pipeline(desc);
+    desc.shader = sg_make_shader(knight_outline_shader_desc(backend));
+    desc.layout = (sg_vertex_layout_state){
+        .buffers[1] = inst_layout,
+        .attrs = {
+            [ATTR_knight_outline_pos] = attr_pos,
+            [ATTR_knight_outline_skin] = attr_skin,
+            [ATTR_knight_outline_inst] = attr_inst,
+            [ATTR_knight_outline_onormal] = attr_onormal,
+            [ATTR_knight_outline_color0] = attr_color,
+        },
+    };
+    desc.label = "knight-outline-pipeline";
+    state.gfx.outline.knights = make_mesh_pipeline(desc);
+
+    // flat shadows on the ground for the crowd, the stencil test makes sure that each pixel is only darkened once
+    const sg_stencil_face_state stencil = { .compare = SG_COMPAREFUNC_EQUAL, .pass_op = SG_STENCILOP_INCR_CLAMP };
+    state.gfx.ground_shadow = sg_make_pipeline(&(sg_pipeline_desc){
+        .shader = sg_make_shader(ground_shadow_shader_desc(backend)),
+        .layout = {
+            .buffers = { [0].stride = sizeof(vertex_t), [1] = inst_layout },
+            .attrs = { [ATTR_ground_shadow_pos] = attr_pos, [ATTR_ground_shadow_skin] = attr_skin, [ATTR_ground_shadow_inst] = attr_inst },
+        },
+        .index_type = SG_INDEXTYPE_UINT16,
+        .depth.compare = SG_COMPAREFUNC_LESS_EQUAL,
+        .stencil = { .enabled = true, .front = stencil, .back = stencil, .read_mask = 0xFF, .write_mask = 0xFF, .ref = 0 },
+        .colors[0].blend = {
+            .enabled = true,
+            .src_factor_rgb = SG_BLENDFACTOR_DST_COLOR, .dst_factor_rgb = SG_BLENDFACTOR_ZERO,
+            .src_factor_alpha = SG_BLENDFACTOR_ZERO, .dst_factor_alpha = SG_BLENDFACTOR_ONE,
+        },
+        .label = "ground-shadow-pipeline",
     });
     state.gfx.sky = sg_make_pipeline(&(sg_pipeline_desc){
         .shader = sg_make_shader(sky_shader_desc(backend)),
@@ -229,89 +294,6 @@ static void init_gfx(void) {
     });
 }
 
-static void init_crowd_animation(void) {
-    const crowd_anim_t anim = crowd_animation();
-    state.gfx.crowd.anim_tex = sg_make_view(&(sg_view_desc){
-        .texture.image = sg_make_image(&(sg_image_desc){
-            .width = anim.width, .height = anim.height,
-            .pixel_format = SG_PIXELFORMAT_RGBA32F,
-            .data = { anim.pixels, (size_t)(anim.width * anim.height) * 4 * sizeof(float) },
-            .label = "crowd-animation",
-        }),
-        .label = "crowd-animation",
-    });
-    state.gfx.crowd.anim_smp = sg_make_sampler(&(sg_sampler_desc){ .label = "crowd-animation-sampler" });
-    state.gfx.crowd.instances = sg_make_buffer(&(sg_buffer_desc){
-        .usage.write_transient = true,
-        .size = CROWD_MAX_INSTANCES * sizeof(crowd_instance_t),
-        .label = "crowd-instances",
-    });
-}
-
-static void init_crowd_pipelines(void) {
-    const sg_backend backend = sg_query_backend();
-    const sg_vertex_attr_state inst_pos = { .buffer_index = 1, .offset = offsetof(crowd_instance_t, x), .format = SG_VERTEXFORMAT_FLOAT4 };
-    const sg_vertex_attr_state inst_anim = { .buffer_index = 1, .offset = offsetof(crowd_instance_t, frame), .format = SG_VERTEXFORMAT_FLOAT4 };
-    const sg_vertex_buffer_layout_state inst_layout = { .stride = sizeof(crowd_instance_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE };
-    state.gfx.crowd.toon = make_mesh_pipeline((sg_pipeline_desc){
-        .shader = sg_make_shader(crowd_toon_shader_desc(backend)),
-        .layout.buffers[1] = inst_layout,
-        .layout.attrs = {
-            [ATTR_crowd_toon_pos] = attr_pos,
-            [ATTR_crowd_toon_skin] = attr_skin,
-            [ATTR_crowd_toon_normal] = attr_normal,
-            [ATTR_crowd_toon_color0] = attr_color,
-            [ATTR_crowd_toon_inst_pos] = inst_pos,
-            [ATTR_crowd_toon_inst_anim] = inst_anim,
-        },
-        .cull_mode = SG_CULLMODE_BACK,
-        .label = "crowd-toon-pipeline",
-    });
-    state.gfx.crowd.outline = make_mesh_pipeline((sg_pipeline_desc){
-        .shader = sg_make_shader(crowd_outline_shader_desc(backend)),
-        .layout.buffers[1] = inst_layout,
-        .layout.attrs = {
-            [ATTR_crowd_outline_pos] = attr_pos,
-            [ATTR_crowd_outline_skin] = attr_skin,
-            [ATTR_crowd_outline_onormal] = attr_onormal,
-            [ATTR_crowd_outline_color0] = attr_color,
-            [ATTR_crowd_outline_inst_pos] = inst_pos,
-            [ATTR_crowd_outline_inst_anim] = inst_anim,
-        },
-        .cull_mode = SG_CULLMODE_FRONT,
-        .label = "crowd-outline-pipeline",
-    });
-    // flat shadows on the ground, the stencil test makes sure that each pixel is only darkened once
-    const sg_stencil_face_state stencil = { .compare = SG_COMPAREFUNC_EQUAL, .pass_op = SG_STENCILOP_INCR_CLAMP };
-    state.gfx.crowd.shadow = sg_make_pipeline(&(sg_pipeline_desc){
-        .shader = sg_make_shader(crowd_shadow_shader_desc(backend)),
-        .layout = {
-            .buffers = { [0].stride = sizeof(vertex_t), [1] = inst_layout },
-            .attrs = {
-                [ATTR_crowd_shadow_pos] = attr_pos,
-                [ATTR_crowd_shadow_skin] = attr_skin,
-                [ATTR_crowd_shadow_inst_pos] = inst_pos,
-                [ATTR_crowd_shadow_inst_anim] = inst_anim,
-            },
-        },
-        .index_type = SG_INDEXTYPE_UINT16,
-        .depth.compare = SG_COMPAREFUNC_LESS_EQUAL,
-        .stencil = { .enabled = true, .front = stencil, .back = stencil, .read_mask = 0xFF, .write_mask = 0xFF, .ref = 0 },
-        .colors[0].blend = {
-            .enabled = true,
-            .src_factor_rgb = SG_BLENDFACTOR_DST_COLOR, .dst_factor_rgb = SG_BLENDFACTOR_ZERO,
-            .src_factor_alpha = SG_BLENDFACTOR_ZERO, .dst_factor_alpha = SG_BLENDFACTOR_ONE,
-        },
-        .label = "crowd-shadow-pipeline",
-    });
-}
-
-static void init_crowd_mesh(int i) {
-    mesh_t mesh = { 0 };
-    crowd_mesh_build(&mesh, i / CROWD_NUM_LODS, i % CROWD_NUM_LODS);
-    state.gfx.crowd.meshes[i / CROWD_NUM_LODS][i % CROWD_NUM_LODS] = make_drawable(mesh, "crowd-vertices", "crowd-indices");
-}
-
 static vec3_t catmull_rom(vec3_t a, vec3_t b, vec3_t c, vec3_t d, float t) {
     const vec3_t m0 = mul3(sub3(c, a), 0.5f), m1 = mul3(sub3(d, b), 0.5f);
     const float t2 = t*t, t3 = t2*t;
@@ -321,7 +303,7 @@ static vec3_t catmull_rom(vec3_t a, vec3_t b, vec3_t c, vec3_t d, float t) {
 // returns number of vertices
 static int update_trail_buffer(void) {
     static trail_vertex_t verts[TRAIL_MAX_VERTS];
-    const knight_t* k = &state.knight;
+    const knight_t* k = state.player;
     const int last = TRAIL_SAMPLES - 1;
     int num = 0;
     float visible = 0;
@@ -342,61 +324,92 @@ static int update_trail_buffer(void) {
     return num;
 }
 
-static bool show_crowd(void) { return state.crowd.on && state.crowd.ready; }
+typedef batch_t batches_t[NUM_HELMETS][NUM_LODS];
+typedef struct { const vs_params_t* vs; const fs_params_t* fs; } params_t;     // fs is optional
 
-static void draw_meshes(sg_pipeline pip, bool shadow_pass, bool textured, const vs_params_t* vs_params, const fs_params_t* fs_params) {
+static void apply_params(params_t params) {
+    sg_apply_uniforms(UB_vs_params, &(sg_range){ params.vs, sizeof(*params.vs) });
+    if (params.fs) { sg_apply_uniforms(UB_fs_params, &(sg_range){ params.fs, sizeof(*params.fs) }); }
+}
+
+static void bind_shadow_map(sg_bindings* bind) {
+    bind->views[VIEW_shadow_map] = state.gfx.shadow_tex;
+    bind->samplers[SMP_shadow_smp] = state.gfx.shadow_smp;
+}
+
+static void draw_scene(sg_pipeline pip, bool textured, params_t params) {
     sg_apply_pipeline(pip);
-    const drawable_t* items[] = { &state.gfx.knight, &state.gfx.helmets[state.helmet], &state.gfx.cape, &state.gfx.grass, &state.gfx.scene };
+    const drawable_t* items[] = { &state.gfx.grass, &state.gfx.scene };
     // rocks and trees would be in the way of the crowd
-    const int num_items = show_crowd() ? COUNTOF(items) - 1 : COUNTOF(items);
-    for (int i = 0; i < num_items; i++) {
+    for (int i = 0; i < (state.crowd.on ? 1 : 2); i++) {
         sg_bindings bind = { .vertex_buffers[0] = items[i]->vbuf, .index_buffer = items[i]->ibuf };
-        if (textured) {
-            bind.views[VIEW_shadow_map] = state.gfx.shadow_tex;
-            bind.samplers[SMP_shadow_smp] = state.gfx.shadow_smp;
-        }
+        if (textured) { bind_shadow_map(&bind); }
         sg_apply_bindings(&bind);
-        if (i == 0) {
-            sg_apply_uniforms(UB_vs_params, &(sg_range){ vs_params, sizeof(*vs_params) });
-            if (fs_params) { sg_apply_uniforms(UB_fs_params, &(sg_range){ fs_params, sizeof(*fs_params) }); }
-        }
-        sg_draw(0, shadow_pass ? items[i]->num_shadow_indices : items[i]->num_indices, 1);
+        if (i == 0) { apply_params(params); }
+        sg_draw(0, items[i]->num_indices, 1);
     }
 }
 
-typedef crowd_batch_t crowd_batches_t[NUM_HELMETS][CROWD_NUM_LODS];
+// expects that a pipeline has been set
+static void draw_batch(const drawable_t* mesh, bool textured, bool shadow_pass, batch_t batch, params_t params) {
+    sg_bindings bind = {
+        .vertex_buffers = { mesh->vbuf, state.gfx.instances },
+        .vertex_buffer_offsets[1] = batch.first * (int)sizeof(instance_t),
+        .index_buffer = mesh->ibuf,
+        .views = { [VIEW_pose_tex] = state.gfx.pose_tex, [VIEW_cape_tex] = cape_texture() },
+        .samplers[SMP_data_smp] = state.gfx.data_smp,
+    };
+    if (textured) { bind_shadow_map(&bind); }
+    sg_apply_bindings(&bind);
+    apply_params(params);
+    sg_draw(0, shadow_pass ? mesh->num_shadow_indices : mesh->num_indices, batch.num);
+}
 
-static void draw_crowd(sg_pipeline pip, bool textured, int lod_bias, const crowd_batches_t batches, const vs_params_t* vs_params, const fs_params_t* fs_params) {
+static void draw_full_detail(int helmet, bool textured, bool shadow_pass, batch_t batch, params_t params) {
+    draw_batch(&state.gfx.body, textured, shadow_pass, batch, params);
+    draw_batch(&state.gfx.helmets[helmet], textured, shadow_pass, batch, params);
+    draw_batch(&state.gfx.cape, textured, shadow_pass, batch, params);
+}
+
+static void draw_player(sg_pipeline pip, bool textured, bool shadow_pass, params_t params) {
     sg_apply_pipeline(pip);
-    bool first = true;
-    for (int i = 0; i < NUM_HELMETS * CROWD_NUM_LODS; i++) {
-        const int helmet = i / CROWD_NUM_LODS, lod = i % CROWD_NUM_LODS;
-        const crowd_batch_t batch = batches[helmet][lod];
-        if (batch.num == 0) { continue; }
-        const int mesh_lod = lod + lod_bias < CROWD_NUM_LODS ? lod + lod_bias : CROWD_NUM_LODS - 1;
-        const drawable_t* meshes[] = { &state.gfx.crowd.meshes[helmet][mesh_lod], &state.gfx.knight, &state.gfx.helmets[helmet] };
-        const int num_meshes = mesh_lod == 0 ? COUNTOF(meshes) : 1;     // see crowd_mesh_build()
-        for (int m = 0; m < num_meshes; m++) {
-            sg_bindings bind = {
-                .vertex_buffers = { meshes[m]->vbuf, state.gfx.crowd.instances },
-                .vertex_buffer_offsets[1] = batch.first * (int)sizeof(crowd_instance_t),
-                .index_buffer = meshes[m]->ibuf,
-                .views[VIEW_anim_tex] = state.gfx.crowd.anim_tex,
-                .samplers[SMP_anim_smp] = state.gfx.crowd.anim_smp,
-            };
-            if (textured) {
-                bind.views[VIEW_shadow_map] = state.gfx.shadow_tex;
-                bind.samplers[SMP_shadow_smp] = state.gfx.shadow_smp;
-            }
-            sg_apply_bindings(&bind);
-            if (first) {
-                sg_apply_uniforms(UB_vs_params, &(sg_range){ vs_params, sizeof(*vs_params) });
-                if (fs_params) { sg_apply_uniforms(UB_fs_params, &(sg_range){ fs_params, sizeof(*fs_params) }); }
-                first = false;
-            }
-            sg_draw(0, meshes[m]->num_indices, batch.num);
+    draw_full_detail(state.helmet, textured, shadow_pass, (batch_t){ .first = 0, .num = 1 }, params);
+}
+
+static void draw_crowd(sg_pipeline pip, bool textured, int min_lod, batches_t batches, params_t params) {
+    if (!state.crowd.on) { return; }
+    sg_apply_pipeline(pip);
+    for (int helmet = 0; helmet < NUM_HELMETS; helmet++) {
+        for (int i = 0; i < NUM_LODS; i++) {
+            const batch_t batch = batches[helmet][i];
+            const int lod = i > min_lod ? i : min_lod;
+            if (batch.num == 0) { continue; }
+            if (lod == 0) { draw_full_detail(helmet, textured, false, batch, params); }
+            else { draw_batch(&state.gfx.combined[helmet][lod - 1], textured, false, batch, params); }
         }
     }
+}
+
+static int num_knights(void) { return state.crowd.on ? state.crowd.size : 1; }
+
+// everything the shaders need to know about the current state of the knights
+static void upload_knights(const crowd_view_t* view, batches_t batches) {
+    static texel_t poses[MAX_KNIGHTS * POSE_WIDTH];
+    const int num = num_knights();
+    crowd_write_poses(num, poses);
+    sg_write_image_transient(&(sg_write_image_desc){
+        .src.data = { poses, (size_t)(num * POSE_WIDTH) * sizeof(texel_t) },
+        .dst.image = state.gfx.pose_img,
+        .size = { .width = POSE_WIDTH, .height = num, .num_slices = 1 },
+    });
+    static instance_t instances[MAX_KNIGHTS];
+    const int num_instances = crowd_visible(num, state.helmet, view, instances, batches);
+    sg_write_buffer_transient(&(sg_write_buffer_desc){
+        .src.data = { instances, (size_t)num_instances * sizeof(instance_t) },
+        .dst.buffer = state.gfx.instances,
+    });
+    cape_update(crowd_knights(), num, state.gfx.pose_tex, state.cape_dt);
+    state.cape_dt = 0;
 }
 
 static vec4_t v4(vec3_t v, float w) { return (vec4_t){ v.x, v.y, v.z, w }; }
@@ -407,7 +420,7 @@ static float portrait_factor(void) { return fminf(sapp_widthf() / sapp_heightf()
 static void render(void) {
     const float aspect = sapp_widthf() / sapp_heightf();
     const float tan_fov = tanf(vecmath_radians(36.0f) * 0.5f);
-    const float shake = state.knight.shake * 0.05f, st = state.knight.time;
+    const float shake = state.player->shake * 0.05f, st = state.player->time;
     const vec3_t center = add3(state.cam.center, v3(shake * sinf(st * 71.0f), shake * sinf(st * 83.0f), shake * sinf(st * 67.0f)));
     const vec3_t back = v3(sinf(state.cam.yaw) * cosf(state.cam.pitch), sinf(state.cam.pitch), cosf(state.cam.yaw) * cosf(state.cam.pitch));
     // move the camera back in portrait mode, otherwise the knight doesn't fit into the frame
@@ -419,7 +432,7 @@ static void render(void) {
 
     // the shadow map follows the knight
     const vec3_t light_dir = norm3(v3(-0.55f, 0.95f, 0.60f));
-    const vec3_t focus = v3(state.knight.pos.x, 0.8f, state.knight.pos.z);
+    const vec3_t focus = v3(state.player->pos.x, 0.8f, state.player->pos.z);
     const mat44_t light_view = mat44_look_at_rh(mad3(focus, light_dir, 20.0f), focus, v3(0, 1, 0));
     const mat44_t light_proj = mat44_ortho_off_center_rh(-3.6f, 3.6f, -3.6f, 3.6f, 1.0f, 40.0f);
 
@@ -427,11 +440,10 @@ static void render(void) {
     vs_params.view_proj = mul44(view, proj);
     vs_params.light_view_proj = mul44(light_view, light_proj);
     // see through the fog when the camera is far away from the center of the crowd
-    const float extra_view = show_crowd() ? fmaxf(cam_dist - 5.0f, 0.0f) : 0.0f;
+    const float extra_view = state.crowd.on ? fmaxf(cam_dist - 5.0f, 0.0f) : 0.0f;
     const vec4_t fog_range = { 25.0f + extra_view, 110.0f + extra_view, 0, 0 };
     vs_params.outline = (vec4_t){ 0.0026f, fog_range.x, fog_range.y, 0 };
     vs_params.light = v4(light_dir, 0);
-    memcpy(vs_params.bones, state.knight.skin, sizeof(vs_params.bones));
     const fs_params_t fs_params = {
         .light_dir = v4(light_dir, 0),
         .eye_pos = v4(eye, 1),
@@ -444,33 +456,16 @@ static void render(void) {
     };
     const sg_bindings shadow_bind = { .views[VIEW_shadow_map] = state.gfx.shadow_tex, .samplers[SMP_shadow_smp] = state.gfx.shadow_smp };
 
-    static vertex_t cape[CAPE_NUM_VERTS];
-    knight_cape_vertices(&state.knight, cape);
-    sg_write_buffer_transient(&(sg_write_buffer_desc){ .src.data = SG_RANGE(cape), .dst.buffer = state.gfx.cape.vbuf });
+    batches_t batches;
+    upload_knights(&(crowd_view_t){ .eye = eye, .right = right, .up = up, .fwd = mul3(back, -1), .tan_x = tan_fov * aspect, .tan_y = tan_fov }, batches);
     const int num_trail_verts = update_trail_buffer();
-
-    crowd_batches_t batches;
-    if (show_crowd()) {
-        static crowd_instance_t instances[CROWD_MAX_INSTANCES];
-        const crowd_view_t crowd_view = { .eye = eye, .right = right, .up = up, .fwd = mul3(back, -1), .tan_x = tan_fov * aspect, .tan_y = tan_fov };
-        const int num = crowd_visible(state.crowd.time, state.helmet != HELMET_BUCKET, &crowd_view, instances, batches);
-        if (num > 0) {
-            sg_write_buffer_transient(&(sg_write_buffer_desc){
-                .src.data = { instances, (size_t)num * sizeof(crowd_instance_t) },
-                .dst.buffer = state.gfx.crowd.instances,
-            });
-        }
-    }
 
     if (state.help) {
         sdtx_canvas(sapp_widthf() / (sapp_dpi_scale() * 1.5f), sapp_heightf() / (sapp_dpi_scale() * 1.5f));
         sdtx_origin(1.5f, 1.5f);
         sdtx_color3b(255, 255, 255);
-        sdtx_puts(knight_state_name(&state.knight));
-        sdtx_puts(state.demo ? "  (demo)" : "");
-        sdtx_puts("\n");
-        if (state.crowd.on && !state.crowd.ready) { sdtx_printf("preparing the crowd: %d%%", (int)(state.crowd.progress * 100.0f)); }
-        sdtx_puts("\n");
+        sdtx_puts(knight_state_name(state.player));
+        sdtx_puts(state.demo ? "  (demo)\n\n" : "\n\n");
         sdtx_color3b(30, 50, 80);
         // the keyboard help neither fits nor makes sense on phones
         const bool narrow = sapp_widthf() / sapp_dpi_scale() < 560.0f;
@@ -489,22 +484,30 @@ static void render(void) {
     }
 
     sg_begin_pass(&state.gfx.shadow_pass);
-    draw_meshes(state.gfx.shadow, true, false, &vs_params, 0);
+    const params_t params = { &vs_params, &fs_params }, vs_only = { &vs_params, 0 };
+    draw_player(state.gfx.shadow.knights, false, true, vs_only);
+    draw_scene(state.gfx.shadow.scene, false, vs_only);
     sg_end_pass();
 
     sg_begin_pass(&(sg_pass){ .action.colors[0].load_action = SG_LOADACTION_DONTCARE, .swapchain = sglue_swapchain(), .label = "display-pass" });
-    draw_meshes(state.gfx.toon, false, true, &vs_params, &fs_params);
-    draw_meshes(state.gfx.outline, false, false, &vs_params, 0);
-    if (show_crowd()) {
-        draw_crowd(state.gfx.crowd.toon, true, 0, batches, &vs_params, &fs_params);
-        draw_crowd(state.gfx.crowd.outline, false, 0, batches, &vs_params, 0);
-    }
+    draw_player(state.gfx.toon.knights, true, false, params);
+    draw_crowd(state.gfx.toon.knights, true, 0, batches, params);
+    draw_scene(state.gfx.toon.scene, true, params);
+    draw_player(state.gfx.outline.knights, false, false, vs_only);
+    draw_crowd(state.gfx.outline.knights, false, 0, batches, vs_only);
+    draw_scene(state.gfx.outline.scene, false, vs_only);
     sg_apply_pipeline(state.gfx.ground);
     sg_apply_bindings(&shadow_bind);
     sg_apply_uniforms(UB_vs_params, &SG_RANGE(vs_params));
     sg_apply_uniforms(UB_fs_params, &SG_RANGE(fs_params));
     sg_draw(0, 4, 1);
-    if (show_crowd()) { draw_crowd(state.gfx.crowd.shadow, false, 1, batches, &vs_params, 0); }
+    draw_crowd(state.gfx.ground_shadow, false, 1, batches, vs_only);
+    if (!state.warmed_up) {
+        // browsers compile shaders when they are used for the first time, do this before the crowd is needed
+        state.warmed_up = true;
+        sg_apply_pipeline(state.gfx.ground_shadow);
+        draw_batch(&state.gfx.cape, false, false, (batch_t){ .first = 0, .num = 1 }, vs_only);
+    }
     sg_apply_pipeline(state.gfx.sky);
     sg_apply_uniforms(UB_fs_params, &SG_RANGE(fs_params));
     sg_draw(0, 3, 1);
@@ -539,67 +542,44 @@ static void move_camera(float pitch, float dist) {
 static void show_crowd_view(void) {
     state.crowd.old_pitch = state.cam_move.active ? state.cam_move.pitch : state.cam.pitch;
     state.crowd.old_dist = state.cam_move.active ? state.cam_move.dist : state.cam.dist;
-    move_camera(vecmath_radians(20.0f), 11.5f);
+    move_camera(vecmath_radians(CROWD_CAM_PITCH), CROWD_CAM_DIST);
 }
 
 static void toggle_crowd(void) {
     state.crowd.on = !state.crowd.on;
     state.view_time = 0;
-    if (!state.crowd.ready) { return; }     // the camera moves when the crowd is ready
-    if (state.crowd.on) { show_crowd_view(); } else { move_camera(state.crowd.old_pitch, state.crowd.old_dist); }
-}
-
-// The crowd is prepared in many small steps, returns true when done.
-static bool prepare_crowd_step(void) {
-    const int first_mesh = 3, num_meshes = NUM_HELMETS * CROWD_NUM_LODS;
-    const int step = state.crowd.step;
-    if (step == 0) {
-        const float progress = crowd_bake(1, TICK);
-        state.crowd.progress = progress * 0.9f;
-        if (progress < 1.0f) { return false; }
-    } else if (step == 1) {
-        crowd_add_knight();
-        if (crowd_size() < state.crowd.size) { return false; }
-    } else if (step == 2) {
-        init_crowd_animation();
-        crowd_free_animation();
+    if (state.crowd.on) {
+        cape_reset(1);
+        state.player->max_radius = CROWD_RADIUS;
+        show_crowd_view();
     } else {
-        init_crowd_mesh(step - first_mesh);
-        state.crowd.progress += 0.1f / (float)num_meshes;
+        // back into the arena
+        state.player->max_radius = ARENA_RADIUS;
+        if (len3(state.player->pos) > ARENA_RADIUS) {
+            cape_reset(0);
+            state.cam.center = v3(0, 0.92f, 0);
+            state.player->pos = v3(0, 0, 0);
+        }
+        move_camera(state.crowd.old_pitch, state.crowd.old_dist);
     }
-    state.crowd.step++;
-    state.crowd.ready = state.crowd.step == first_mesh + num_meshes;
-    return state.crowd.ready;
 }
 
-// ...as many steps as possible without dropping frames
-static bool prepare_crowd(double max_ms) {
-    const uint64_t start = stm_now();
-    do {
-        if (prepare_crowd_step()) { return true; }
-    } while (stm_ms(stm_since(start)) < max_ms && state.crowd.step < 2);    // the last steps are expensive
-    return false;
-}
-
-// at the end of the demo loop, switch between a single knight and the crowd (as soon as it's ready)
+// at the end of the demo loop, switch between a single knight and the crowd
 static void update_demo(float radius, float dt) {
-    demo_input(&state.script, &state.knight, &state.input, state.cam.yaw + 0.35f, radius, dt);
+    demo_input(&state.script, state.player, &state.input, v3(0, 0, 0), radius, state.cam.yaw + 0.35f, dt);
     state.view_time += dt;
     const bool loop_end = state.script.step == 0 && state.script.time == 0;
-    if (loop_end && state.crowd.ready && state.view_time > DEMO_MIN_VIEW_TIME) { toggle_crowd(); }
+    if (loop_end && state.view_time > DEMO_MIN_VIEW_TIME) { toggle_crowd(); }
 }
 
 static void tick(float dt) {
     // there's less room for running around in the crowd
-    const float radius = show_crowd() ? 0.65f : 1.0f;
+    const float radius = state.crowd.on ? 0.65f : 1.0f;
     if (state.demo) { update_demo(radius, dt); } else { player_input(&state.input); }
-    if (show_crowd()) {
-        state.crowd.time += dt;
-        state.knight.pos = crowd_push(state.knight.pos, state.crowd.time);
-    }
-    knight_update(&state.knight, &state.input, dt);
+    crowd_update(&state.input, state.crowd.on, dt);
+    state.cape_dt += dt;
     state.input.jump = state.input.attack = state.input.spin = state.input.cheer = state.input.dance = false;
-    const vec3_t target = add3(state.knight.pos, v3(0, 0.92f - state.knight.pos.y * 0.6f, 0));
+    const vec3_t target = add3(state.player->pos, v3(0, 0.92f - state.player->pos.y * 0.6f, 0));
     // there's less room for trailing behind in portrait mode
     state.cam.center = mix3(state.cam.center, target, dampf(5.0f * powf(portrait_factor(), -1.5f), dt));
     if (state.cam_move.active) {
@@ -624,63 +604,63 @@ static float float_arg(const char* name, float def) {
     return sign * value;
 }
 
-// deterministic fast-forward into a specific animation frame
-static void setup_freeze_frame(void) {
+// Plays an action and then freezes the simulation. NOTE: this isn't a fast-forward because
+// the capes are simulated on the GPU once per frame.
+static void tick_freeze_frame(void) {
     const char* action = sargs_value("action");
-    const float freeze = float_arg("freeze", 0.5f);
-    const bool walk = 0 == strcmp(action, "walk"), run = 0 == strcmp(action, "run"), smash = 0 == strcmp(action, "smash");
     const int warmup = 60;
-    for (int i = 0; i < warmup + (int)(freeze / TICK); i++) {
-        const bool start = i == warmup;
-        knight_input_t in = {
-            .jump = start && 0 == strcmp(action, "jump"),
-            .attack = (start && 0 == strcmp(action, "slash")) || (smash && i >= warmup),
-            .spin = start && 0 == strcmp(action, "spin"),
-            .cheer = start && 0 == strcmp(action, "cheer"),
-            .dance = start && 0 == strcmp(action, "dance"),
-            .block = 0 == strcmp(action, "block"),
-            .move = (i >= warmup && (walk || run)) ? v3(0, 0, 1) : v3(0, 0, 0),
-            .run = run,
-        };
-        knight_update(&state.knight, &in, TICK);
-    }
-    state.cam.center = add3(state.knight.pos, v3(0, 0.92f, 0));
-    if (state.crowd.on) {
-        while (!prepare_crowd_step()) { }
-        state.crowd.time = freeze;
-    }
-    state.frozen = true;
-    state.demo = false;
+    const bool warm = state.freeze_tick >= warmup, start = state.freeze_tick == warmup;
+    const bool walk = 0 == strcmp(action, "walk"), run = 0 == strcmp(action, "run"), smash = 0 == strcmp(action, "smash");
+    const knight_input_t in = {
+        .jump = start && 0 == strcmp(action, "jump"),
+        .attack = (start && 0 == strcmp(action, "slash")) || (smash && warm),
+        .spin = start && 0 == strcmp(action, "spin"),
+        .cheer = start && 0 == strcmp(action, "cheer"),
+        .dance = start && 0 == strcmp(action, "dance"),
+        .block = 0 == strcmp(action, "block"),
+        .move = (warm && (walk || run)) ? v3(0, 0, 1) : v3(0, 0, 0),
+        .run = run,
+    };
+    crowd_update(&in, state.crowd.on, TICK);
+    state.cape_dt += TICK;
+    state.cam.center = add3(state.player->pos, v3(0, 0.92f, 0));
+    state.freeze_tick++;
+    state.frozen = state.freeze_tick >= warmup + (int)(float_arg("freeze", 0.5f) / TICK);
 }
 
 static void init(void) {
     sg_setup(&(sg_desc){ .environment = sglue_environment(), .logger.func = slog_func });
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_kc854(), .logger.func = slog_func });
-    stm_setup();
     init_gfx();
-    init_crowd_pipelines();
-    knight_init(&state.knight);
-    state.demo = true;
+    cape_init(0 == strcmp(sargs_value("cape"), "simple"));
+    state.crowd.on = sargs_exists("crowd");
+    state.crowd.size = (int)float_arg("crowd", DEFAULT_CROWD_SIZE);
+    if (state.crowd.size < 2) { state.crowd.size = DEFAULT_CROWD_SIZE; }
+    if (state.crowd.size > MAX_KNIGHTS) { state.crowd.size = MAX_KNIGHTS; }
+    crowd_init(state.crowd.size);
+    cape_reset(0);
+    state.player = &crowd_knights()[0];
+    state.player->max_radius = state.crowd.on ? CROWD_RADIUS : ARENA_RADIUS;
+    state.demo = !sargs_exists("freeze");
     state.help = !sargs_exists("nohelp");
     state.helmet = 0 == strcmp(sargs_value("helmet"), "round") ? HELMET_ROUND : HELMET_BUCKET;
     state.cam.yaw = vecmath_radians(float_arg("yaw", 28.0f));
     state.cam.pitch = vecmath_radians(float_arg("pitch", 12.0f));
     state.cam.dist = float_arg("dist", 5.2f);
-    state.crowd.on = sargs_exists("crowd");
-    state.crowd.size = (int)float_arg("crowd", DEFAULT_CROWD_SIZE);
-    if (state.crowd.size < 2) { state.crowd.size = DEFAULT_CROWD_SIZE; }
-    if (state.crowd.size > CROWD_MAX_INSTANCES) { state.crowd.size = CROWD_MAX_INSTANCES; }
     state.cam.center = v3(0, 0.92f, 0);
-    knight_update(&state.knight, &(knight_input_t){ 0 }, TICK);
-    if (sargs_exists("freeze")) { setup_freeze_frame(); }
+    if (state.crowd.on) {
+        state.crowd.old_pitch = vecmath_radians(12.0f);
+        state.crowd.old_dist = 5.2f;
+        if (!sargs_exists("dist")) { state.cam.dist = CROWD_CAM_DIST; }
+        if (!sargs_exists("pitch")) { state.cam.pitch = vecmath_radians(CROWD_CAM_PITCH); }
+    }
 }
 
 static void frame(void) {
-    if (!state.frozen && !state.crowd.ready && (state.crowd.on || state.demo)) {
-        const bool ready = prepare_crowd(state.crowd.on ? PREPARE_TIME : PREPARE_TIME_BACKGROUND);
-        if (ready && state.crowd.on) { show_crowd_view(); }
-    }
-    if (!state.frozen) {
+    if (sargs_exists("freeze")) {
+        // always the same number of steps per frame, so that the result is always the same
+        for (int i = 0; i < 2 && !state.frozen; i++) { tick_freeze_frame(); }
+    } else {
         state.accum += fminf((float)sapp_frame_duration(), 0.1f);
         while (state.accum >= TICK) { tick(TICK); state.accum -= TICK; }
     }
@@ -695,7 +675,7 @@ static void orbit_camera(float dx, float dy) {
 
 static void zoom_camera(float scale) {
     state.cam_move.active = false;
-    state.cam.dist = clampf(state.cam.dist * scale, 1.8f, show_crowd() ? 30.0f * powf(portrait_factor(), 0.7f) : 12.0f);
+    state.cam.dist = clampf(state.cam.dist * scale, 1.8f, state.crowd.on ? 30.0f * powf(portrait_factor(), 0.7f) : 12.0f);
 }
 
 static void switch_helmet(void) { state.helmet = (state.helmet + 1) % NUM_HELMETS; }

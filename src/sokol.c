@@ -5,5 +5,4 @@
 #include "sokol_log.h"
 #include "sokol_glue.h"
 #include "sokol_args.h"
-#include "sokol_time.h"
 #include "sokol_debugtext.h"

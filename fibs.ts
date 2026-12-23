@@ -36,12 +36,14 @@ export function build(b: Builder) {
       "sokol.c",
       "vecmath.h",
       "knight.glsl",
+      "cape.glsl",
+      "cape.c",
+      "cape.h",
     ]);
     t.addDependencies(["sokol"]);
-    t.addJob({
-      job: "sokolshdc",
-      args: { src: "knight.glsl", outDir: shdcOutDir },
-    });
+    for (const src of ["knight.glsl", "cape.glsl"]) {
+      t.addJob({ job: "sokolshdc", args: { src, outDir: shdcOutDir } });
+    }
     t.addIncludeDirectories([shdcOutDir]);
     if (b.isEmscripten()) {
       t.addLinkOptions([
