@@ -351,6 +351,13 @@ static void solve_ik(vec3_t root, vec3_t* target, float l1, float l2, vec3_t pol
     *target = mad3(root, dir, len);
 }
 
+// Frame for one of the two bones of a limb, 'hinge' is the axis of the elbow or knee. Both bones
+// must use the same axis, otherwise they would flip when they point into the direction of the pole.
+static mat44_t limb_frame(vec3_t hinge, vec3_t y, vec3_t p) {
+    y = norm3(y);
+    return frame44(hinge, y, cross3(hinge, y), p);
+}
+
 static vec3_t mirror_x(vec3_t v, int side) { return side ? v3(-v.x, v.y, v.z) : v; }
 
 // model matrix and all directly animated bones, everything ends up in world space
@@ -373,12 +380,12 @@ static void solve_skeleton(knight_t* k) {
         vec3_t hand = point44(f[BONE_CHEST], side ? p->hand_r : p->hand_l), elbow;
         const vec3_t arm_pole = dir44(f[BONE_CHEST], v3(sx * 0.6f, -0.45f, -0.7f));
         solve_ik(shoulder, &hand, joint_arm.y - joint_elbow.y, joint_elbow.y - joint_wrist.y, arm_pole, 1.08f, &elbow);
-        const vec3_t arm_z = mul3(arm_pole, -1);
-        f[BONE_ARM + side] = frame_yz44(sub3(shoulder, elbow), arm_z, shoulder);
+        const vec3_t arm_hinge = norm3(cross3(arm_pole, sub3(shoulder, hand)));
+        f[BONE_ARM + side] = limb_frame(arm_hinge, sub3(shoulder, elbow), shoulder);
         // shoulder armour follows the arm partway without its twist
         const vec3_t chest_y = row3(f[BONE_CHEST].y), chest_z = row3(f[BONE_CHEST].z);
         f[BONE_PAULDRON + side] = frame_yz44(mix3(chest_y, norm3(sub3(shoulder, elbow)), 0.38f), chest_z, shoulder);
-        f[BONE_FOREARM + side] = frame_yz44(sub3(elbow, hand), arm_z, elbow);
+        f[BONE_FOREARM + side] = limb_frame(arm_hinge, sub3(elbow, hand), elbow);
         const vec3_t fore_dir = norm3(sub3(hand, elbow));
         if (side) {
             // the blade direction is given, its edge follows the forearm
@@ -399,8 +406,9 @@ static void solve_skeleton(knight_t* k) {
         vec3_t ankle = add3(mirror_x(joint_ankle, side), side ? p->foot_r : p->foot_l), knee;
         const vec3_t leg_pole = v3(sinf(foot_rot.y) + sx * 0.12f, 0.15f, cosf(foot_rot.y));
         solve_ik(hip, &ankle, joint_leg.y - joint_knee.y, joint_knee.y - joint_ankle.y, leg_pole, 1.18f, &knee);
-        f[BONE_LEG + side] = frame_yz44(sub3(hip, knee), leg_pole, hip);
-        f[BONE_SHIN + side] = frame_yz44(sub3(knee, ankle), leg_pole, knee);
+        const vec3_t leg_hinge = norm3(cross3(sub3(hip, ankle), leg_pole));
+        f[BONE_LEG + side] = limb_frame(leg_hinge, sub3(hip, knee), hip);
+        f[BONE_SHIN + side] = limb_frame(leg_hinge, sub3(knee, ankle), knee);
         f[BONE_FOOT + side] = mul44(euler44(foot_rot), trans44(ankle));
         // eyes only scale, tilt and slide on the visor
         const float blink = k->blink_timer < 0.14f ? fabsf(k->blink_timer / 0.07f - 1.0f) : 1.0f;

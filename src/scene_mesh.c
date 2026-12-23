@@ -37,12 +37,16 @@ static void tree(mesh_t* m, vec3_t p, float size, uint32_t* s) {
     }
 }
 
-void scene_mesh_build(mesh_t* m) {
+void grass_mesh_build(mesh_t* m) {
     uint32_t s = 0x1234567;
     for (int i = 0; i < 170; i++) {
         const float a = 2.0f * PI * rnd(&s), r = 6.5f + 9.0f * rnd(&s);
         tuft(m, v3(cosf(a) * r, 0, sinf(a) * r), &s);
     }
+}
+
+void scene_mesh_build(mesh_t* m) {
+    uint32_t s = 0x31CC1D2B;
     for (int i = 0; i < 16; i++) {
         const float a = 2.0f * PI * ((float)i + 0.7f * rnd(&s)) / 16.0f, r = 6.7f + 4.0f * rnd(&s), b = 0.14f + 0.28f * rnd(&s);
         const mat44_t xf = mul44(euler44(v3(0.3f * rnd(&s), 6.0f * rnd(&s), 0.3f * rnd(&s))), trans44(v3(cosf(a) * r, b * 0.35f, sinf(a) * r)));

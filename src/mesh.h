@@ -9,7 +9,7 @@ typedef enum { MAT_CLOTH = 0, MAT_METAL = 1, MAT_UNLIT = 2 } material_t;
 
 typedef struct {
     float pos[3];
-    int8_t normal[4];
+    int8_t normal[4];   // w: how much of the color is replaced with the tint color in the crowd
     int8_t outline[4];  // xyz: smooth extrusion normal, w: outline width scale
     uint32_t color;     // sRGB
     uint8_t skin[4];    // bone0, bone1, bone1 weight, material
@@ -53,6 +53,10 @@ vec3_t superellipse(vec3_t c, vec3_t u, vec3_t v, float power, float angle);
 int8_t mesh_pack_snorm(float v);
 uint32_t mesh_pack_color(uint32_t rgb);
 
+// All following meshes are built with less detail, 0 is full detail.
+void mesh_set_lod(int lod);
+// make room for more vertices and indices
+void mesh_reserve(mesh_t* m, int num_verts, int num_indices);
 // row_colors is optional, 'closed' connects the last row with the first (torus topology)
 void mesh_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, const uint32_t* row_colors, bool closed);
 void mesh_tube(mesh_t* m, style_t st, const ring_t* rings, int num, int segs, const uint32_t* row_colors, bool closed);
@@ -64,4 +68,5 @@ void mesh_hoop(mesh_t* m, style_t st, vec3_t c, float rx, float rz, float half_w
 void knight_mesh_build(mesh_t* m);              // without a helmet
 void knight_round_helmet_build(mesh_t* m);
 void knight_bucket_helmet_build(mesh_t* m);
-void scene_mesh_build(mesh_t* m);
+void grass_mesh_build(mesh_t* m);
+void scene_mesh_build(mesh_t* m);              // rocks and trees

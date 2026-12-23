@@ -7,7 +7,8 @@
 layout(binding=0) uniform vs_params {
     mat4 view_proj;
     mat4 light_view_proj;
-    vec4 outline;       // x: outline width relative to view distance
+    vec4 outline;       // x: outline width relative to view distance, yz: fog range
+    vec4 light;         // xyz: direction to light
     mat4 bones[40];
 };
 @end
@@ -25,6 +26,70 @@ mat4 skin_matrix() {
 }
 @end
 
+// Vertex animation for the crowd: the texture has one animation frame per row, each with 3 texels
+// per bone (a transposed 4x3 matrix), followed by the cape positions (w: packed normal).
+@block vs_crowd
+@image_sample_type anim_tex unfilterable_float
+layout(binding=1) uniform texture2D anim_tex;
+@sampler_type anim_smp nonfiltering
+layout(binding=1) uniform sampler anim_smp;
+in vec3 pos;
+in uvec4 skin;
+in vec4 inst_pos;   // x, z, sin(yaw), cos(yaw)
+in vec4 inst_anim;  // x: animation frame, yzw: tint color
+
+const int CAPE_X = 117;
+
+vec4 anim_texel(int x, int y) {
+    return texelFetch(sampler2D(anim_tex, anim_smp), ivec2(x, y), 0);
+}
+
+vec3 unpack_normal(float f) {
+    vec2 p = vec2(floor(f / 2048.0), mod(f, 2048.0)) / 2047.0 * 2.0 - 1.0;
+    vec3 n = vec3(p, 1.0 - abs(p.x) - abs(p.y));
+    if (n.z < 0.0) {
+        n.xy = (1.0 - abs(p.yx)) * vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+    }
+    return normalize(n);
+}
+
+vec3 rotate_instance(vec3 v) {
+    return vec3(inst_pos.w * v.x + inst_pos.z * v.z, v.y, inst_pos.w * v.z - inst_pos.z * v.x);
+}
+
+// returns the world space position, and transforms the normal
+vec3 animate(inout vec3 n) {
+    int y0 = int(inst_anim.x);
+    int y1 = (y0 + 1) % textureSize(sampler2D(anim_tex, anim_smp), 0).y;
+    float t = fract(inst_anim.x);
+    vec3 p;
+    if (skin.x == 255u) {
+        // cape vertex, pos.x: distance from the center of the cloth, pos.y: side
+        vec4 a = anim_texel(CAPE_X + int(skin.y), y0);
+        vec4 b = anim_texel(CAPE_X + int(skin.y), y1);
+        n = mix(unpack_normal(a.w), unpack_normal(b.w), t);
+        p = mix(a.xyz, b.xyz, t) + n * pos.x;
+        n *= pos.y;
+    } else {
+        vec4 rows[3];
+        float w = float(skin.z) / 255.0;
+        for (int i = 0; i < 3; i++) {
+            int x = int(skin.x) * 3 + i;
+            rows[i] = mix(anim_texel(x, y0), anim_texel(x, y1), t);
+            if (w > 0.0) {
+                x = int(skin.y) * 3 + i;
+                rows[i] = mix(rows[i], mix(anim_texel(x, y0), anim_texel(x, y1), t), w);
+            }
+        }
+        vec4 v = vec4(pos, 1.0);
+        p = vec3(dot(rows[0], v), dot(rows[1], v), dot(rows[2], v));
+        n = vec3(dot(rows[0].xyz, n), dot(rows[1].xyz, n), dot(rows[2].xyz, n));
+    }
+    n = rotate_instance(n);
+    return rotate_instance(p) + vec3(inst_pos.x, 0.0, inst_pos.y);
+}
+@end
+
 @block vs_shadowpos
 vec4 shadow_pos(vec4 world_pos) {
     vec4 p = light_view_proj * world_pos;
@@ -39,6 +104,7 @@ vec4 shadow_pos(vec4 world_pos) {
 layout(binding=1) uniform fs_params {
     vec4 light_dir;     // xyz: direction to light
     vec4 eye_pos;
+    vec4 fog_range;     // x: start, y: end
     vec4 horizon;       // horizon/fog color (linear)
     vec4 zenith;
     vec4 cam_right;     // scaled by tan(fov/2) * aspect
@@ -66,7 +132,7 @@ float sample_shadow(vec4 light_proj_pos, float bias) {
 }
 
 vec3 fog(vec3 c, vec3 world_pos) {
-    return mix(c, horizon.xyz, 0.9 * smoothstep(12.0, 48.0, distance(world_pos, eye_pos.xyz)));
+    return mix(c, horizon.xyz, 0.9 * smoothstep(fog_range.x, fog_range.y, distance(world_pos, eye_pos.xyz)));
 }
 
 vec4 to_srgb(vec3 c) {
@@ -154,6 +220,31 @@ void main() {
 @end
 @program toon vs_toon fs_toon
 
+@vs vs_crowd_toon
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_crowd
+@include_block vs_shadowpos
+in vec4 normal;
+in vec4 color0;
+out vec3 world_pos;
+out vec3 world_normal;
+out vec4 light_pos;
+out vec3 color;
+out float material;
+void main() {
+    vec3 n = normal.xyz;
+    world_pos = animate(n);
+    world_normal = n;
+    vec4 wp = vec4(world_pos, 1.0);
+    light_pos = shadow_pos(wp);
+    color = normal.w > 0.0 ? inst_anim.yzw * normal.w : pow(color0.xyz, vec3(2.2));
+    material = float(skin.w);
+    gl_Position = view_proj * wp;
+}
+@end
+@program crowd_toon vs_crowd_toon fs_toon
+
 //=== inverted hull outlines ==================================================
 @vs vs_outline
 @glsl_options fixup_clipspace
@@ -180,6 +271,52 @@ void main() {
 }
 @end
 @program outline vs_outline fs_outline
+
+@vs vs_crowd_outline
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_crowd
+in vec4 onormal;
+in vec4 color0;
+out vec3 color;
+void main() {
+    vec3 n = onormal.xyz;
+    vec4 wp = vec4(animate(n), 1.0);
+    float dist = (view_proj * wp).w;
+    wp.xyz += normalize(n) * outline.x * min(dist, 9.0) * onormal.w;
+    color = pow(color0.xyz, vec3(2.2)) * vec3(0.10, 0.08, 0.14);
+    // same fog as in fs_common, without it the outlines would be very dominant in the distance
+    color = mix(color, vec3(0.70, 0.83, 0.88), 0.9 * smoothstep(outline.y, outline.z, dist));
+    gl_Position = view_proj * wp;
+}
+@end
+@program crowd_outline vs_crowd_outline fs_outline
+
+//=== crowd shadows, projected onto the ground and multiplied with its color ==
+@vs vs_crowd_shadow
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_crowd
+out float shade;
+void main() {
+    vec3 n = vec3(0.0);
+    vec3 p = animate(n);
+    p.xz -= light.xz * (max(p.y, 0.0) / light.y);
+    gl_Position = view_proj * vec4(p.x, 0.0, p.z, 1.0);
+    shade = 1.0 - smoothstep(outline.y, outline.z, gl_Position.w);
+    gl_Position.z -= 0.00003 * gl_Position.w;   // in front of the ground
+}
+@end
+@fs fs_crowd_shadow
+in float shade;
+out vec4 frag_color;
+void main() {
+    // the ratio between shadow and light in fs_ground, disappears in the fog
+    vec3 c = mix(vec3(1.0), vec3(0.339, 0.377, 0.646), shade);
+    frag_color = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
+}
+@end
+@program crowd_shadow vs_crowd_shadow fs_crowd_shadow
 
 //=== sky =====================================================================
 @vs vs_sky
@@ -213,7 +350,7 @@ out vec3 world_pos;
 out vec4 light_pos;
 void main() {
     vec2 p = vec2(gl_VertexIndex & 1, (gl_VertexIndex >> 1) & 1) * 2.0 - 1.0;
-    vec4 wp = vec4(p.x * 60.0, 0.0, p.y * 60.0, 1.0);
+    vec4 wp = vec4(p.x * 160.0, 0.0, p.y * 160.0, 1.0);
     world_pos = wp.xyz;
     light_pos = shadow_pos(wp);
     gl_Position = view_proj * wp;
@@ -270,7 +407,9 @@ void main() {
     if (r > border_min - edge_w) {
         // grass with two-tone patches
         float gn = noise(p * 0.7) * 0.65 + noise(p * 2.3) * 0.35;
-        vec3 grass = mix(vec3(0.17, 0.36, 0.07), vec3(0.25, 0.45, 0.09), smoothstep(0.46, 0.50, gn));
+        float patches = smoothstep(0.46, 0.50, gn);
+        patches = mix(patches, 0.5, smoothstep(0.3, 2.0, px));  // would flicker in the distance
+        vec3 grass = mix(vec3(0.17, 0.36, 0.07), vec3(0.25, 0.45, 0.09), patches);
         float border = arena_r + (noise(p * 2.5) - 0.5) * 0.35;
         c = mix(c, grass * 0.6, smoothstep(border - edge_w, border - edge_w + px, r));
         c = mix(c, grass, smoothstep(border, border + px, r));

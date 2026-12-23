@@ -536,6 +536,7 @@ static void build_shield(mesh_t* m) {
 }
 
 void knight_mesh_build(mesh_t* m) {
+    const int first = m->num_verts;
     build_torso(m);
     build_limbs(m, 0);
     build_limbs(m, 1);
@@ -544,5 +545,11 @@ void knight_mesh_build(mesh_t* m) {
     for (int i = 0; i < NUM_PUFFS; i++) {
         const style_t st = { 0xE8DCC8, MAT_CLOTH, 0.5f, -1.0f };
         mesh_blob(m, st, mat44_identity(), v3(1, 1, 1), 2, 2, 10, (uint8_t)(BONE_PUFF + i));
+    }
+    // the blue parts have a different color in the crowd
+    const uint32_t blue = mesh_pack_color(BLUE), blue_dark = mesh_pack_color(BLUE_D);
+    for (int i = first; i < m->num_verts; i++) {
+        vertex_t* v = &m->verts[i];
+        v->normal[3] = mesh_pack_snorm(v->color == blue ? 1.0f : (v->color == blue_dark ? 0.4f : 0.0f));
     }
 }

@@ -12,7 +12,7 @@ Web version: https://floooh.github.io/llm-knight-test/
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
 There are no asset files, the meshes and animations are created in code.
 
-WASM size: 179 KB (76 KB gzipped), plus 24 KB of Javascript (10 KB gzipped).
+WASM size: 206 KB (88 KB gzipped), plus 24 KB of Javascript (10 KB gzipped).
 
 ## Build and run
 
@@ -42,8 +42,8 @@ To update the webpage, manually run the `Deploy Webpage` workflow on GitHub.
 
 ## Controls
 
-Starts in demo mode. Press any of the movement or action keys to take over, and Tab to go
-back to demo mode.
+Starts in demo mode, which switches between a single knight and many knights from time to time.
+Press any of the movement or action keys to take over, and Tab to go back to demo mode.
 
 | Input | Action |
 | --- | --- |
@@ -55,6 +55,7 @@ back to demo mode.
 | C | cheer |
 | V | dance |
 | X, tap | switch helmet |
+| M, two-finger tap | many knights |
 | H | toggle help |
 | mouse drag, touch drag | rotate camera |
 | mouse wheel, pinch | zoom |
@@ -69,11 +70,19 @@ knight action=smash freeze=1.3 yaw=45 dist=4
 
 ...or as URL args: https://floooh.github.io/llm-knight-test/?action=smash&freeze=1.3&yaw=45&dist=4
 
+Start with many knights (up to 512):
+
+```
+knight crowd=400
+```
+
 See the comment at the top of `src/main.c` for all args.
 
 ## Source files
 
-- `src/main.c`: rendering, input, camera and demo mode
+- `src/main.c`: rendering, input and camera
+- `src/demo.c`: demo mode
+- `src/crowd.c`: many knights, animated in the vertex shader
 - `src/knight.c`: animation, IK, cape and plume physics
 - `src/knight_mesh.c`: knight and helmet meshes
 - `src/scene_mesh.c`: trees, rocks and grass

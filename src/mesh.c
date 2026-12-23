@@ -38,8 +38,7 @@ uint32_t mesh_pack_color(uint32_t rgb) {
     return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
 }
 
-// make room for more vertices and indices
-static void mesh_reserve(mesh_t* m, int num_verts, int num_indices) {
+void mesh_reserve(mesh_t* m, int num_verts, int num_indices) {
     if (m->num_verts + num_verts > m->cap_verts) {
         m->cap_verts = (m->num_verts + num_verts) * 2;
         m->verts = realloc(m->verts, (size_t)m->cap_verts * sizeof(vertex_t));
@@ -51,9 +50,12 @@ static void mesh_reserve(mesh_t* m, int num_verts, int num_indices) {
     assert(m->verts && m->indices);
 }
 
+static int mesh_lod;
+void mesh_set_lod(int lod) { mesh_lod = lod; }
+
 static bool same_pos(vec3_t a, vec3_t b) { return len3(sub3(a, b)) < 1e-5f; }
 
-void mesh_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, const uint32_t* row_colors, bool closed) {
+static void build_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, const uint32_t* row_colors, bool closed) {
     static pvert_t verts[MAX_PART_VERTS];
     static int weld[MAX_PART_VERTS];
     static int head[MAX_PART_VERTS];
@@ -157,6 +159,35 @@ void mesh_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, cons
         }
     }
     assert(m->num_verts < 0xFFFF);      // 0xFFFF is the primitive restart index in WebGL2
+}
+
+void mesh_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, const uint32_t* row_colors, bool closed) {
+    if (mesh_lod == 0) {
+        build_grid(m, st, v, rows, segs, row_colors, closed);
+        return;
+    }
+    // skip small details
+    vec3_t lo = v[0].p, hi = v[0].p;
+    for (int i = 1; i < rows * segs; i++) {
+        const vec3_t p = v[i].p;
+        lo = v3(fminf(lo.x, p.x), fminf(lo.y, p.y), fminf(lo.z, p.z));
+        hi = v3(fmaxf(hi.x, p.x), fmaxf(hi.y, p.y), fmaxf(hi.z, p.z));
+    }
+    if (len3(sub3(hi, lo)) < (mesh_lod == 1 ? 0.06f : 0.10f)) { return; }
+    // only use some of the rows and segments, the first and last row always remain
+    static pvert_t lod_verts[MAX_PART_VERTS];
+    static uint32_t lod_colors[MAX_PART_VERTS];
+    const int div = mesh_lod == 1 ? 2 : 4, min_rows = (closed ? 8 : 5) - (mesh_lod - 1), min_segs = mesh_lod == 1 ? 6 : 5;
+    const int num_rows = rows <= min_rows ? rows : (rows / div > min_rows ? rows / div : min_rows);
+    const int num_segs = segs <= min_segs ? segs : (segs / div > min_segs ? segs / div : min_segs);
+    for (int r = 0; r < num_rows; r++) {
+        const int row = closed ? r * rows / num_rows : (r * (rows - 1) + (num_rows - 1) / 2) / (num_rows - 1);
+        lod_colors[r] = row_colors ? row_colors[row] : st.color;
+        for (int s = 0; s < num_segs; s++) { lod_verts[r * num_segs + s] = v[row * segs + s * segs / num_segs]; }
+    }
+    // fewer hard edges, because these need more vertices
+    if (mesh_lod > 1) { st.crease = fminf(st.crease, 0.3f); }
+    build_grid(m, st, lod_verts, num_rows, num_segs, lod_colors, closed);
 }
 
 void mesh_tube(mesh_t* m, style_t st, const ring_t* rings, int num, int segs, const uint32_t* row_colors, bool closed) {
