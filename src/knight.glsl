@@ -12,11 +12,10 @@ layout(binding=0) uniform vs_params {
 };
 @end
 
+// NOTE: only has the vertex attributes which are needed by all shaders, GL drops unused
+// attributes, and sokol-gfx then warns that they are missing
 @block vs_skin
 in vec3 pos;
-in vec4 normal;
-in vec4 onormal;
-in vec4 color0;
 in uvec4 skin;
 
 mat4 skin_matrix() {
@@ -95,6 +94,8 @@ void main() { }
 @include_block vs_common
 @include_block vs_skin
 @include_block vs_shadowpos
+in vec4 normal;
+in vec4 color0;
 out vec3 world_pos;
 out vec3 world_normal;
 out vec4 light_pos;
@@ -158,6 +159,8 @@ void main() {
 @glsl_options fixup_clipspace
 @include_block vs_common
 @include_block vs_skin
+in vec4 onormal;
+in vec4 color0;
 out vec3 color;
 void main() {
     mat4 m = skin_matrix();

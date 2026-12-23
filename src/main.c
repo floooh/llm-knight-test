@@ -57,14 +57,15 @@ static struct {
 } state;
 
 //=== rendering ===============================================================
+// vertex attributes of vertex_t, each shader only uses some of them
+static const sg_vertex_attr_state attr_pos = { .offset = offsetof(vertex_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 };
+static const sg_vertex_attr_state attr_normal = { .offset = offsetof(vertex_t, normal), .format = SG_VERTEXFORMAT_BYTE4N };
+static const sg_vertex_attr_state attr_onormal = { .offset = offsetof(vertex_t, outline), .format = SG_VERTEXFORMAT_BYTE4N };
+static const sg_vertex_attr_state attr_color = { .offset = offsetof(vertex_t, color), .format = SG_VERTEXFORMAT_UBYTE4N };
+static const sg_vertex_attr_state attr_skin = { .offset = offsetof(vertex_t, skin), .format = SG_VERTEXFORMAT_UBYTE4 };
+
 static sg_pipeline make_mesh_pipeline(sg_pipeline_desc desc) {
-    // attribute locations are identical in all skinned shaders
     desc.layout.buffers[0].stride = sizeof(vertex_t);
-    desc.layout.attrs[ATTR_toon_pos] = (sg_vertex_attr_state){ .offset = offsetof(vertex_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 };
-    desc.layout.attrs[ATTR_toon_normal] = (sg_vertex_attr_state){ .offset = offsetof(vertex_t, normal), .format = SG_VERTEXFORMAT_BYTE4N };
-    desc.layout.attrs[ATTR_toon_onormal] = (sg_vertex_attr_state){ .offset = offsetof(vertex_t, outline), .format = SG_VERTEXFORMAT_BYTE4N };
-    desc.layout.attrs[ATTR_toon_color0] = (sg_vertex_attr_state){ .offset = offsetof(vertex_t, color), .format = SG_VERTEXFORMAT_UBYTE4N };
-    desc.layout.attrs[ATTR_toon_skin] = (sg_vertex_attr_state){ .offset = offsetof(vertex_t, skin), .format = SG_VERTEXFORMAT_UBYTE4 };
     desc.face_winding = SG_FACEWINDING_CCW;
     desc.depth.write_enabled = true;
     desc.depth.compare = SG_COMPAREFUNC_LESS_EQUAL;
@@ -118,6 +119,10 @@ static void init_gfx(void) {
 
     state.gfx.shadow = make_mesh_pipeline((sg_pipeline_desc){
         .shader = sg_make_shader(shadow_shader_desc(backend)),
+        .layout.attrs = {
+            [ATTR_shadow_pos] = attr_pos,
+            [ATTR_shadow_skin] = attr_skin,
+        },
         .cull_mode = SG_CULLMODE_FRONT,
         .sample_count = 1,
         .depth.pixel_format = SG_PIXELFORMAT_DEPTH,
@@ -126,11 +131,23 @@ static void init_gfx(void) {
     });
     state.gfx.toon = make_mesh_pipeline((sg_pipeline_desc){
         .shader = sg_make_shader(toon_shader_desc(backend)),
+        .layout.attrs = {
+            [ATTR_toon_pos] = attr_pos,
+            [ATTR_toon_skin] = attr_skin,
+            [ATTR_toon_normal] = attr_normal,
+            [ATTR_toon_color0] = attr_color,
+        },
         .cull_mode = SG_CULLMODE_BACK,
         .label = "toon-pipeline",
     });
     state.gfx.outline = make_mesh_pipeline((sg_pipeline_desc){
         .shader = sg_make_shader(outline_shader_desc(backend)),
+        .layout.attrs = {
+            [ATTR_outline_pos] = attr_pos,
+            [ATTR_outline_skin] = attr_skin,
+            [ATTR_outline_onormal] = attr_onormal,
+            [ATTR_outline_color0] = attr_color,
+        },
         .cull_mode = SG_CULLMODE_FRONT,
         .label = "outline-pipeline",
     });
