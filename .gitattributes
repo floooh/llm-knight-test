@@ -1,0 +1,2 @@
+# third-party code, keep it out of the GitHub language statistics
+src/vecmath.h linguist-vendored
