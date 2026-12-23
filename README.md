@@ -1,5 +1,11 @@
 # Sokol Knight
 
+[![Deploy Webpage](https://github.com/floooh/llm-knight-test/actions/workflows/deploy.yml/badge.svg)](https://github.com/floooh/llm-knight-test/actions/workflows/deploy.yml)
+
+**[Run it in the browser](https://floooh.github.io/llm-knight-test/)** (WebGL2, also works on phones)
+
+[![A cartoony knight smashing a sword into the ground](assets/screenshot.png)](https://floooh.github.io/llm-knight-test/)
+
 > **Disclaimer:** this project is LLM generated, all code and this readme were written by
 > Claude Opus 5.6 via Claude Code. Exceptions: `src/vecmath.h` (third-party, see the license
 > in the file) and the `fibs` / `fibs.cmd` wrapper scripts.
@@ -47,6 +53,8 @@ The app starts in demo mode, any game key takes over control, `Tab` returns to t
 To look at a single animation frame, pass arguments to the executable, for example
 `action=smash freeze=1.3 yaw=45 dist=4`, or in the browser as URL query:
 `knight.html?action=smash&freeze=1.3&yaw=45&dist=4`.
+
+The webpage is published by manually running the 'Deploy Webpage' GitHub Actions workflow.
 
 ## License
 
