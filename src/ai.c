@@ -1,7 +1,8 @@
 // DISCLAIMER: this file is LLM generated
 #include "ai.h"
 
-#define WANDER_RADIUS (3.5f)
+#define WANDER_RADIUS (12.0f)
+#define AVOID_DISTANCE (2.2f)
 #define SEARCH_RADIUS (8.0f)
 #define ATTACK_DISTANCE (1.35f)
 
@@ -17,6 +18,7 @@ static void set_state(ai_t* ai, ai_state_t state, float time) {
     ai->timer = time;
     ai->decision_timer = 0;
     ai->combo = 0;
+    ai->num_moves = 0;
     ai->block = false;
 }
 
@@ -48,12 +50,59 @@ static bool find_opponent(ai_t* ais, const knight_t* knights, int num, int self)
         if (dist < best_dist) { best = i; best_dist = dist; }
     }
     if (best < 0) { return false; }
-    const float time = rnd_range(&ais[self], 10.0f, 20.0f);
+    const float time = rnd_range(&ais[self], 6.0f, 12.0f);
     set_state(&ais[self], AI_FIGHT, time);
     set_state(&ais[best], AI_FIGHT, time);
     ais[self].target = best;
     ais[best].target = self;
     return true;
+}
+
+// Looks for somebody who is in the way, and returns the angle for walking around them.
+static float find_way_around(const knight_t* knights, int num, int self, vec3_t dir) {
+    float best = AVOID_DISTANCE, angle = 0;
+    for (int i = 0; i < num; i++) {
+        const vec3_t d = to_knight(&knights[self], &knights[i]);
+        const float ahead = dot3(d, dir), side = d.x * dir.z - d.z * dir.x;
+        if (i == self || ahead <= 0 || ahead >= best || fabsf(side) > 1.1f) { continue; }
+        best = ahead;
+        // when it's a tie, everybody goes to the same side
+        angle = (side > -0.1f ? -1.0f : 1.0f) * mixf(1.2f, 0.4f, ahead / AVOID_DISTANCE);
+    }
+    return angle;
+}
+
+static void start_moves(ai_t* ai) {
+    set_state(ai, AI_PERFORM, 0);
+    ai->num_moves = 1 + (int)(rnd(ai) * 3.0f);
+}
+
+// one of the animations, just for fun
+static void random_move(ai_t* ai, knight_input_t* in) {
+    const float what = rnd(ai);
+    ai->num_moves--;
+    ai->combo = 0;
+    ai->block = false;
+    if (what < 0.30f) {
+        ai->combo = 1 + (int)(rnd(ai) * 3.0f);
+        ai->decision_timer = 0;
+        ai->timer = 0.5f * (float)ai->combo + (ai->combo == 3 ? 0.9f : 0.3f);
+    } else if (what < 0.48f) {
+        in->spin = true;
+        ai->timer = 1.6f;
+    } else if (what < 0.66f) {
+        in->jump = true;
+        ai->timer = 1.0f;
+    } else if (what < 0.80f) {
+        in->cheer = true;
+        ai->timer = 2.2f;
+    } else if (what < 0.92f) {
+        in->dance = true;
+        ai->timer = rnd_range(ai, 3.5f, 7.0f);
+    } else {
+        ai->block = true;
+        ai->timer = rnd_range(ai, 0.6f, 1.4f);
+    }
 }
 
 static void walk_to(const knight_t* k, vec3_t goal, float run_dist, knight_input_t* in) {
@@ -138,31 +187,59 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
         case AI_IDLE:
             if (ai->timer <= 0) {
                 const float what = rnd(ai);
-                if (what < 0.50f && find_opponent(ais, knights, num, self)) { break; }
-                if (what < 0.86f) {
+                if (what < 0.02f && find_opponent(ais, knights, num, self)) { break; }
+                if (what < 0.70f) {
                     const float a = 2.0f * PI * rnd(ai), r = WANDER_RADIUS * sqrtf(rnd(ai));
-                    set_state(ai, AI_WANDER, 6.0f);
+                    set_state(ai, AI_WANDER, 12.0f);
                     ai->goal = add3(ai->home, v3(cosf(a) * r, 0, sinf(a) * r));
-                } else if (what < 0.90f) {
-                    set_state(ai, AI_PERFORM, 1.0f);
-                    in->jump = true;
-                } else if (what < 0.94f) {
-                    set_state(ai, AI_PERFORM, 2.2f);
-                    in->cheer = true;
+                    ai->goal = mul3(ai->goal, fminf(1.0f, (k->max_radius - 1.0f) / fmaxf(len3(ai->goal), 0.001f)));
+                    ai->run = rnd(ai) < 0.45f;
+                    ai->decision_timer = rnd_range(ai, 0.8f, 3.0f);
                 } else {
-                    set_state(ai, AI_PERFORM, 6.9f);
-                    in->dance = true;
+                    start_moves(ai);
                 }
             }
             break;
-        case AI_WANDER:
-            walk_to(k, ai->goal, 3.0f, in);
-            if (ai->timer <= 0 || len3(sub3(ai->goal, k->pos)) < 0.3f) { set_state(ai, AI_IDLE, rnd_range(ai, 0.5f, 3.5f)); }
+        case AI_WANDER: {
+            walk_to(k, ai->goal, ai->run ? 1.0f : 100.0f, in);
+            ai->avoid_timer -= dt;
+            if (ai->avoid_timer <= 0) {
+                ai->avoid_timer = rnd_range(ai, 0.10f, 0.20f);
+                ai->avoid = find_way_around(knights, num, self, in->move);
+            }
+            const float s = sinf(ai->avoid), c = cosf(ai->avoid);
+            in->move = v3(in->move.x * c + in->move.z * s, 0, in->move.z * c - in->move.x * s);
+            // sometimes jump or swing the sword on the way
+            ai->decision_timer -= dt;
+            if (ai->decision_timer <= 0) {
+                ai->decision_timer = rnd_range(ai, 1.0f, 4.0f);
+                const float what = rnd(ai);
+                in->jump = what < 0.30f;
+                in->attack = what > 0.75f;
+            }
+            if (ai->timer <= 0 || len3(sub3(ai->goal, k->pos)) < 0.5f) {
+                if (rnd(ai) < 0.55f) { start_moves(ai); } else { set_state(ai, AI_IDLE, rnd_range(ai, 0.1f, 1.5f)); }
+            }
             break;
+        }
         case AI_PERFORM:
             if (ai->timer <= 0) {
-                in->dance = k->action == ACTION_DANCE;      // stops dancing
-                set_state(ai, AI_IDLE, rnd_range(ai, 0.5f, 2.0f));
+                if (k->action == ACTION_DANCE) {
+                    in->dance = true;       // stops dancing
+                    ai->timer = 0.3f;
+                } else if (ai->num_moves > 0) {
+                    random_move(ai, in);
+                } else {
+                    set_state(ai, AI_IDLE, rnd_range(ai, 0.1f, 1.0f));
+                    break;
+                }
+            }
+            in->block = ai->block;
+            ai->decision_timer -= dt;
+            if (ai->combo > 0 && ai->decision_timer <= 0) {
+                in->attack = true;
+                ai->combo--;
+                ai->decision_timer = 0.4f;
             }
             break;
         case AI_FIGHT:

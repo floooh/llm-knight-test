@@ -12,7 +12,7 @@ Web version: https://floooh.github.io/llm-knight-test/
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
 There are no asset files, the meshes and animations are created in code.
 
-WASM size: 209 KB (86 KB gzipped), plus 24 KB of Javascript (10 KB gzipped).
+WASM size: 210 KB (86 KB gzipped), plus 24 KB of Javascript (10 KB gzipped).
 
 ## Build and run
 
@@ -44,7 +44,8 @@ To update the webpage, manually run the `Deploy Webpage` workflow on GitHub.
 
 Starts in demo mode, which switches between a single knight and many knights from time to time.
 Press any of the movement or action keys to take over, and Tab to go back to demo mode.
-The other knights are controlled by a simple AI, they fight each other and also the player.
+The other knights are controlled by a simple AI. They wander around, play random animations and
+sometimes start a fight.
 
 | Input | Action |
 | --- | --- |

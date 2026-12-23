@@ -89,13 +89,13 @@ static void separate_knights(void) {
 }
 
 // finds out who was hit by the attacks in this tick
-static void resolve_strikes(void) {
+static void resolve_strikes(bool has_player) {
     for (int i = 0; i < crowd.num; i++) {
         knight_t* k = &crowd.knights[i];
         if (k->strike <= 0) { continue; }
         for (int j = 0; j < crowd.num; j++) {
             // the player hits everybody, the others only their opponent
-            if (j == i || (i > 0 && (crowd.ais[i].state != AI_FIGHT || crowd.ais[i].target != j))) { continue; }
+            if (j == i || ((i > 0 || !has_player) && (crowd.ais[i].state != AI_FIGHT || crowd.ais[i].target != j))) { continue; }
             const vec3_t d = v3(crowd.knights[j].pos.x - k->pos.x, 0, crowd.knights[j].pos.z - k->pos.z);
             const float dist = len3(d);
             const bool in_front = d.x * sinf(k->yaw) + d.z * cosf(k->yaw) > 0.4f * dist;
@@ -122,7 +122,7 @@ void crowd_update(const knight_input_t* player_input, bool all, float dt) {
         ai_update(crowd.ais, crowd.knights, crowd.num, i, &in, step);
         knight_update(&crowd.knights[i], &in, step);
     }
-    resolve_strikes();
+    resolve_strikes(player_input != 0);
     separate_knights();
 }
 

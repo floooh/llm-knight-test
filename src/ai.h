@@ -11,7 +11,9 @@ typedef struct {
     float decision_timer;   // until the next decision in a fight
     int target;             // opponent in a fight
     int combo;              // number of attacks which are still to come
-    bool block, saw_attack;
+    int num_moves;          // number of random moves which are still to come
+    bool block, saw_attack, run;
+    float avoid_timer, avoid;   // steers around other knights
     vec3_t home, goal;
     uint32_t rng;
 } ai_t;
