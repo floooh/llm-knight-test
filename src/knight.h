@@ -2,7 +2,6 @@
 #pragma once
 #include "common.h"
 #include "mesh.h"
-#include "audio.h"
 
 #define MAX_BONES (40)      // must match bones[] in knight.glsl
 #define NUM_PUFFS (14)
@@ -11,7 +10,6 @@
 #define CAPE_ROWS (14)
 #define CAPE_NUM_VERTS (6 * (2*(CAPE_COLS-1)*(CAPE_ROWS-1) + 2*(CAPE_COLS-1) + 2*(CAPE_ROWS-1)))
 #define TRAIL_SAMPLES (12)
-#define MAX_SOUND_EVENTS (8)
 
 enum {
     BONE_WORLD,     // always identity, for static scenery and the simulated cape
@@ -102,8 +100,6 @@ typedef struct {
     float blend_time, blend_dur;
     float blink_timer;
     float shake;                // camera shake, set by impacts
-    struct { sound_t sound; float gain, pitch; } sounds[MAX_SOUND_EVENTS];  // sounds started in the last update
-    int num_sounds;
     // skeleton
     mat44_t frames[NUM_BONES];  // world space bone frames
     mat44_t skin[MAX_BONES];

@@ -622,46 +622,6 @@ static void emit_puffs(knight_t* k, vec3_t p, int num, float speed, float size) 
     }
 }
 
-static void emit_sound(knight_t* k, sound_t sound, float gain, float pitch) {
-    if (k->num_sounds < MAX_SOUND_EVENTS) {
-        k->sounds[k->num_sounds].sound = sound;
-        k->sounds[k->num_sounds].gain = gain;
-        k->sounds[k->num_sounds++].pitch = pitch;
-    }
-}
-
-// sounds which are tied to a specific time in an animation clip
-static void emit_clip_sounds(knight_t* k, float prev_time) {
-    static const struct { action_t action; float time; sound_t sound; float gain, pitch; } cues[] = {
-        { ACTION_SLASH, 0.13f, SOUND_WHOOSH, 1.0f, 1.0f },
-        { ACTION_BACKHAND, 0.10f, SOUND_WHOOSH, 1.0f, 1.15f },
-        { ACTION_SMASH, 0.12f, SOUND_JUMP, 0.8f, 0.85f },
-        { ACTION_SMASH, 0.44f, SOUND_WHOOSH, 1.2f, 0.8f },
-        { ACTION_SMASH, 0.62f, SOUND_SMASH, 1.0f, 1.0f },
-        { ACTION_SPIN, 0.24f, SOUND_WHOOSH, 0.9f, 0.75f },
-        { ACTION_SPIN, 0.48f, SOUND_WHOOSH, 1.0f, 0.85f },
-        { ACTION_SPIN, 0.72f, SOUND_WHOOSH, 0.9f, 0.75f },
-        { ACTION_BLOCK, 0.06f, SOUND_SHIELD, 1.0f, 1.0f },
-        // victory fanfare, pitches are relative to C5
-        { ACTION_CHEER, 0.28f, SOUND_HORN, 0.8f, 0.7492f },     // G4
-        { ACTION_CHEER, 0.42f, SOUND_HORN, 0.8f, 0.7492f },     // G4
-        { ACTION_CHEER, 0.56f, SOUND_HORN, 0.9f, 1.0f },        // C5
-        { ACTION_CHEER, 0.86f, SOUND_HORN, 0.9f, 1.1225f },     // D5
-        { ACTION_CHEER, 1.24f, SOUND_HORN, 0.8f, 0.7492f },     // C major chord
-        { ACTION_CHEER, 1.24f, SOUND_HORN, 0.8f, 1.0f },
-        { ACTION_CHEER, 1.24f, SOUND_HORN, 0.9f, 1.2599f },
-        { ACTION_CHEER, 0.64f, SOUND_LAND, 0.5f, 1.2f },        // touching down between hops
-        { ACTION_CHEER, 1.08f, SOUND_LAND, 0.5f, 1.2f },
-    };
-    for (int i = 0; i < COUNTOF(cues); i++) {
-        if (cues[i].action == k->action && prev_time < cues[i].time && k->action_time >= cues[i].time) {
-            emit_sound(k, cues[i].sound, cues[i].gain, cues[i].pitch);
-        }
-    }
-    // foot taps while dancing
-    if (k->action == ACTION_DANCE && floorf(k->action_time * 2.3f) != floorf(prev_time * 2.3f)) { emit_sound(k, SOUND_STEP, 0.9f, 1.1f); }
-}
-
 static void update_trail(knight_t* k, float dt) {
     memmove(&k->trail[1], &k->trail[0], sizeof(k->trail[0]) * (TRAIL_SAMPLES - 1));
     const mat44_t hand = k->frames[BONE_HAND_R];
@@ -708,7 +668,6 @@ const char* knight_state_name(const knight_t* k) {
 static void update_actions(knight_t* k, const knight_input_t* in, float dt) {
     const float prev_time = k->action_time;
     k->action_time += dt;
-    emit_clip_sounds(k, prev_time);
     const clip_t* clip = &clips[k->action];
     const bool airborne = k->action == ACTION_AIR || k->action == ACTION_CROUCH;
     const bool interruptible = k->action == ACTION_NONE || k->action == ACTION_DANCE || k->action == ACTION_BLOCK || k->action == ACTION_LAND || k->action == ACTION_CHEER;
@@ -721,12 +680,10 @@ static void update_actions(knight_t* k, const knight_input_t* in, float dt) {
     if (airborne) {
         if (k->action == ACTION_CROUCH && k->action_time >= clip->duration) {
             k->vel.y = JUMP_SPEED;
-            emit_sound(k, SOUND_JUMP, 1.0f, 1.0f);
             emit_puffs(k, k->pos, 5, 0.9f, 0.08f);
             set_action(k, ACTION_AIR);
         } else if (k->action == ACTION_AIR && k->pos.y <= 0 && k->vel.y <= 0) {
             emit_puffs(k, k->pos, 7, 1.3f, 0.10f);
-            emit_sound(k, SOUND_LAND, 1.0f, 1.0f);
             k->shake = fmaxf(k->shake, 0.25f);
             set_action(k, ACTION_LAND);
         }
@@ -787,11 +744,7 @@ static void update_pose(knight_t* k, float dt) {
     gait_params(run, &stance, &travel);
     const float old_phase = k->phase;
     k->phase += dt * speed * stance / travel;
-    // a foot touches the ground twice per cycle
-    if (k->action != ACTION_AIR && moving > 0.3f && floorf(k->phase * 2.0f) != floorf(old_phase * 2.0f)) {
-        if (run > 0.6f) { emit_puffs(k, k->pos, 1, 0.3f, 0.07f); }
-        emit_sound(k, SOUND_STEP, mixf(0.55f, 1.0f, run), mixf(1.1f, 0.95f, run));
-    }
+    if (run > 0.6f && k->action != ACTION_AIR && floorf(k->phase * 2.0f) != floorf(old_phase * 2.0f)) { emit_puffs(k, k->pos, 1, 0.3f, 0.07f); }
     k->phase -= floorf(k->phase);
     if (moving <= 0) { k->phase = 0; }
 
@@ -822,7 +775,6 @@ static void update_pose(knight_t* k, float dt) {
 
 void knight_update(knight_t* k, const knight_input_t* in, float dt) {
     k->time += dt;
-    k->num_sounds = 0;
     k->blink_timer -= dt;
     if (k->blink_timer < 0) { k->blink_timer = rnd(k) < 0.2f ? 0.25f : 1.5f + 3.0f * rnd(k); }
     k->shake *= 1.0f - dampf(7.0f, dt);

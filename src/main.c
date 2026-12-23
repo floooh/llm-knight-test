@@ -16,7 +16,6 @@
 #include "sokol_args.h"
 #include "sokol_debugtext.h"
 #include "knight.h"
-#include "audio.h"
 #include "knight.glsl.h"
 
 #define SHADOWMAP_SIZE (2048)
@@ -272,8 +271,6 @@ static void render(void) {
         sdtx_origin(1.5f, 1.5f);
         sdtx_color3b(255, 255, 255);
         sdtx_printf("%s%s\n\n", knight_state_name(&state.knight), state.demo ? "  (demo)" : "");
-        // browsers only allow sound after the first input
-        if (audio_suspended()) { sdtx_puts("Click or tap for sound\n\n"); }
         sdtx_color3b(30, 50, 80);
         // the keyboard help neither fits nor makes sense on phones
         const bool narrow = sapp_widthf() / sapp_dpi_scale() < 560.0f;
@@ -286,7 +283,6 @@ static void render(void) {
                   "C / V   cheer / dance\n"
                   "Mouse   orbit and zoom\n"
                   "Tab     demo mode\n"
-                  "M       mute\n"
                   "H       hide help\n");
     }
 
@@ -364,18 +360,9 @@ static void player_input(knight_input_t* in) {
     in->face = false;
 }
 
-static void play_sounds(void) {
-    const knight_t* k = &state.knight;
-    const vec3_t right = v3(cosf(state.cam.yaw), 0, -sinf(state.cam.yaw));
-    const float pan = dot3(sub3(k->pos, state.cam.center), right) * 0.8f;
-    const float gain = clampf(5.2f / state.cam.dist, 0.4f, 1.2f);
-    for (int i = 0; i < k->num_sounds; i++) { audio_play(k->sounds[i].sound, k->sounds[i].gain * gain, k->sounds[i].pitch, pan); }
-}
-
 static void tick(float dt) {
     if (state.demo) { demo_input(&state.input, dt); } else { player_input(&state.input); }
     knight_update(&state.knight, &state.input, dt);
-    play_sounds();
     state.input.jump = state.input.attack = state.input.spin = state.input.cheer = state.input.dance = false;
     const vec3_t target = add3(state.knight.pos, v3(0, 0.92f - state.knight.pos.y * 0.6f, 0));
     state.cam.center = mix3(state.cam.center, target, dampf(5.0f, dt));
@@ -410,7 +397,6 @@ static void init(void) {
     sg_setup(&(sg_desc){ .environment = sglue_environment(), .logger.func = slog_func });
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_kc854(), .logger.func = slog_func });
     init_gfx();
-    audio_init();
     knight_init(&state.knight);
     state.demo = true;
     state.help = !sargs_exists("nohelp");
@@ -426,7 +412,6 @@ static void frame(void) {
     if (!state.frozen) {
         state.accum += fminf((float)sapp_frame_duration(), 0.1f);
         while (state.accum >= TICK) { tick(TICK); state.accum -= TICK; }
-        audio_update();
     }
     render();
 }
@@ -472,7 +457,6 @@ static void event(const sapp_event* ev) {
             switch (ev->key_code) {
                 case SAPP_KEYCODE_ESCAPE: if (!IS_WEB) { sapp_request_quit(); } return;
                 case SAPP_KEYCODE_H: state.help = !state.help; return;
-                case SAPP_KEYCODE_M: audio_toggle_mute(); return;
                 case SAPP_KEYCODE_TAB:
                     state.demo = !state.demo;
                     state.script.step = 0; state.script.time = 0;
@@ -509,7 +493,6 @@ static void event(const sapp_event* ev) {
 }
 
 static void cleanup(void) {
-    audio_shutdown();
     sdtx_shutdown();
     sg_shutdown();
     sargs_shutdown();
