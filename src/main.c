@@ -270,7 +270,8 @@ static void render(void) {
         sdtx_canvas(sapp_widthf() / (sapp_dpi_scale() * 1.5f), sapp_heightf() / (sapp_dpi_scale() * 1.5f));
         sdtx_origin(1.5f, 1.5f);
         sdtx_color3b(255, 255, 255);
-        sdtx_printf("%s%s\n\n", knight_state_name(&state.knight), state.demo ? "  (demo)" : "");
+        sdtx_puts(knight_state_name(&state.knight));
+        sdtx_puts(state.demo ? "  (demo)\n\n" : "\n\n");
         sdtx_color3b(30, 50, 80);
         // the keyboard help neither fits nor makes sense on phones
         const bool narrow = sapp_widthf() / sapp_dpi_scale() < 560.0f;
@@ -368,10 +369,24 @@ static void tick(float dt) {
     state.cam.center = mix3(state.cam.center, target, dampf(5.0f, dt));
 }
 
+// NOTE: atof() would add about 8 KB (gzipped) to the web version
+static float float_arg(const char* name, float def) {
+    if (!sargs_exists(name)) { return def; }
+    const char* s = sargs_value(name);
+    const float sign = *s == '-' ? -1.0f : 1.0f;
+    if (*s == '-' || *s == '+') { s++; }
+    float value = 0, scale = 1;
+    for (; *s >= '0' && *s <= '9'; s++) { value = value * 10.0f + (float)(*s - '0'); }
+    if (*s == '.') {
+        for (s++; *s >= '0' && *s <= '9'; s++) { scale *= 0.1f; value += (float)(*s - '0') * scale; }
+    }
+    return sign * value;
+}
+
 // deterministic fast-forward into a specific animation frame
 static void setup_freeze_frame(void) {
     const char* action = sargs_value("action");
-    const float freeze = (float)atof(sargs_value_def("freeze", "0.5"));
+    const float freeze = float_arg("freeze", 0.5f);
     const bool walk = 0 == strcmp(action, "walk"), run = 0 == strcmp(action, "run"), smash = 0 == strcmp(action, "smash");
     const int warmup = 60;
     for (int i = 0; i < warmup + (int)(freeze / TICK); i++) {
@@ -400,9 +415,9 @@ static void init(void) {
     knight_init(&state.knight);
     state.demo = true;
     state.help = !sargs_exists("nohelp");
-    state.cam.yaw = vecmath_radians((float)atof(sargs_value_def("yaw", "28")));
-    state.cam.pitch = vecmath_radians((float)atof(sargs_value_def("pitch", "12")));
-    state.cam.dist = (float)atof(sargs_value_def("dist", "5.2"));
+    state.cam.yaw = vecmath_radians(float_arg("yaw", 28.0f));
+    state.cam.pitch = vecmath_radians(float_arg("pitch", 12.0f));
+    state.cam.dist = float_arg("dist", 5.2f);
     state.cam.center = v3(0, 0.92f, 0);
     knight_update(&state.knight, &(knight_input_t){ 0 }, TICK);
     if (sargs_exists("freeze")) { setup_freeze_frame(); }
@@ -498,10 +513,11 @@ static void cleanup(void) {
     sargs_shutdown();
 }
 
+// NOTE: the web version never quits, without the callback the cleanup code isn't linked
 sapp_desc sokol_main(int argc, char* argv[]) {
     sargs_setup(&(sargs_desc){ .argc = argc, .argv = argv });
     return (sapp_desc){
-        .init_cb = init, .frame_cb = frame, .cleanup_cb = cleanup, .event_cb = event,
+        .init_cb = init, .frame_cb = frame, .cleanup_cb = IS_WEB ? 0 : cleanup, .event_cb = event,
         .width = 1024, .height = 768,
         .sample_count = 4,
         .high_dpi = true,

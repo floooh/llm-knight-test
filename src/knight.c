@@ -485,23 +485,57 @@ static vec3_t push_sphere(vec3_t p, vec3_t c, float r) {
     return (l < r && l > 1e-5f) ? mad3(c, d, r / l) : p;
 }
 
-static vec3_t push_capsule(vec3_t p, vec3_t a, vec3_t b, float r) {
+typedef struct { vec3_t a, ab; float inv_len2, r; } capsule_t;
+
+static capsule_t make_capsule(vec3_t a, vec3_t b, float r) {
     const vec3_t ab = sub3(b, a);
-    const float t = clampf(dot3(sub3(p, a), ab) / fmaxf(dot3(ab, ab), 1e-6f), 0, 1);
-    return push_sphere(p, mad3(a, ab, t), r);
+    return (capsule_t){ .a = a, .ab = ab, .inv_len2 = 1.0f / fmaxf(dot3(ab, ab), 1e-6f), .r = r };
 }
 
-static void cape_link(knight_t* k, int r0, int c0, int r1, int c1, float stiffness) {
-    vec3_t* a = &k->cape.p[r0][c0];
-    vec3_t* b = &k->cape.p[r1][c1];
-    const float rest = len3(sub3(k->cape.rest[r0][c0], k->cape.rest[r1][c1]));
-    const vec3_t d = sub3(*b, *a);
-    const float l = fmaxf(len3(d), 1e-5f);
-    const float wa = r0 == 0 ? 0.0f : 1.0f, wb = r1 == 0 ? 0.0f : 1.0f;
-    if (wa + wb == 0) { return; }
-    const vec3_t corr = mul3(d, stiffness * (l - rest) / (l * (wa + wb)));
-    *a = mad3(*a, corr, wa);
-    *b = mad3(*b, corr, -wb);
+static vec3_t push_capsule(vec3_t p, const capsule_t* cap) {
+    const float t = clampf(dot3(sub3(p, cap->a), cap->ab) * cap->inv_len2, 0, 1);
+    return push_sphere(p, mad3(cap->a, cap->ab, t), cap->r);
+}
+
+// distance constraints between cape vertices
+#define MAX_CAPE_LINKS (6 * CAPE_ROWS * CAPE_COLS)
+static struct {
+    int num;
+    struct { uint8_t a, b; float rest, wa, wb; } items[MAX_CAPE_LINKS];     // wa, wb: how much each end moves
+} cape_links;
+_Static_assert(CAPE_ROWS * CAPE_COLS <= 256, "cape vertex index doesn't fit into uint8_t");
+
+// Link each vertex with the one 'dr' rows and 'dc' columns away. The order matters for performance:
+// when consecutive links share a vertex, the CPU must wait for the result of the previous link.
+static void add_cape_links(int dr, int dc, float stiffness) {
+    const int num_passes = dr == 0 ? 2 : 1;     // links along a row need to alternate
+    for (int pass = 0; pass < num_passes; pass++) {
+        for (int r = 0; r + dr < CAPE_ROWS; r++) {
+            for (int c = 0; c < CAPE_COLS; c++) {
+                const int r1 = r + dr, c1 = c + dc;
+                if (c1 < 0 || c1 >= CAPE_COLS || (dr == 0 && ((c / dc) & 1) != pass)) { continue; }
+                // the first row is attached to the body
+                const float wa = r == 0 ? 0.0f : 1.0f, wb = r1 == 0 ? 0.0f : 1.0f;
+                if (wa + wb == 0) { continue; }
+                const int i = cape_links.num++;
+                cape_links.items[i].a = (uint8_t)(r * CAPE_COLS + c);
+                cape_links.items[i].b = (uint8_t)(r1 * CAPE_COLS + c1);
+                cape_links.items[i].rest = len3(sub3(cape_rest(r, c), cape_rest(r1, c1)));
+                cape_links.items[i].wa = stiffness * wa / (wa + wb);
+                cape_links.items[i].wb = stiffness * wb / (wa + wb);
+            }
+        }
+    }
+}
+
+static void build_cape_links(void) {
+    cape_links.num = 0;
+    add_cape_links(1, 0, 1.0f);
+    add_cape_links(0, 1, 1.0f);
+    add_cape_links(1, 1, 0.5f);
+    add_cape_links(1, -1, 0.5f);
+    add_cape_links(2, 0, 0.12f);
+    add_cape_links(0, 2, 0.35f);
 }
 
 static void update_cape(knight_t* k, float dt) {
@@ -529,32 +563,32 @@ static void update_cape(knight_t* k, float dt) {
     const vec3_t hips = point44(k->frames[BONE_HIPS], v3(0, -0.08f, 0));
     const vec3_t chest_top = point44(chest, v3(0, 0.20f, 0));
     const vec3_t head = point44(k->frames[BONE_HEAD], v3(0, 0.29f, 0));
+    const capsule_t body = make_capsule(hips, chest_top, 0.245f);
+    capsule_t legs[4];
+    for (int i = 0; i < 2; i++) {
+        const vec3_t hip = row3(k->frames[BONE_LEG + i].w), knee = row3(k->frames[BONE_SHIN + i].w), ankle = row3(k->frames[BONE_FOOT + i].w);
+        legs[i*2 + 0] = make_capsule(hip, knee, 0.135f);
+        legs[i*2 + 1] = make_capsule(knee, ankle, 0.125f);
+    }
+    vec3_t* verts = &k->cape.p[0][0];
     for (int iter = 0; iter < 8; iter++) {
-        for (int r = 0; r < CAPE_ROWS; r++) {
-            for (int c = 0; c < CAPE_COLS; c++) {
-                if (r + 1 < CAPE_ROWS) { cape_link(k, r, c, r + 1, c, 1.0f); }
-                if (c + 1 < CAPE_COLS) { cape_link(k, r, c, r, c + 1, 1.0f); }
-                if (r + 1 < CAPE_ROWS && c + 1 < CAPE_COLS) {
-                    cape_link(k, r, c, r + 1, c + 1, 0.5f);
-                    cape_link(k, r + 1, c, r, c + 1, 0.5f);
-                }
-                if (r + 2 < CAPE_ROWS) { cape_link(k, r, c, r + 2, c, 0.12f); }
-                if (c + 2 < CAPE_COLS) { cape_link(k, r, c, r, c + 2, 0.35f); }
-            }
+        for (int i = 0; i < cape_links.num; i++) {
+            vec3_t* a = &verts[cape_links.items[i].a];
+            vec3_t* b = &verts[cape_links.items[i].b];
+            const vec3_t d = sub3(*b, *a);
+            const float l = fmaxf(len3(d), 1e-5f);
+            const vec3_t corr = mul3(d, (l - cape_links.items[i].rest) / l);
+            *a = mad3(*a, corr, cape_links.items[i].wa);
+            *b = mad3(*b, corr, -cape_links.items[i].wb);
         }
-        for (int r = 1; r < CAPE_ROWS; r++) {
-            for (int c = 0; c < CAPE_COLS; c++) {
-                vec3_t* p = &k->cape.p[r][c];
-                *p = push_capsule(*p, hips, chest_top, 0.245f);
-                *p = push_sphere(*p, hips, 0.285f);
-                *p = push_sphere(*p, head, 0.415f);
-                for (int s = 0; s < 2; s++) {
-                    const vec3_t hip = row3(k->frames[BONE_LEG + s].w), knee = row3(k->frames[BONE_SHIN + s].w), ankle = row3(k->frames[BONE_FOOT + s].w);
-                    *p = push_capsule(*p, hip, knee, 0.135f);
-                    *p = push_capsule(*p, knee, ankle, 0.125f);
-                }
-                if (p->y < 0.02f) { p->y = 0.02f; }
-            }
+        // the first row is attached to the body and doesn't collide
+        for (int i = CAPE_COLS; i < CAPE_ROWS * CAPE_COLS; i++) {
+            vec3_t p = push_capsule(verts[i], &body);
+            p = push_sphere(p, hips, 0.285f);
+            p = push_sphere(p, head, 0.415f);
+            for (int n = 0; n < COUNTOF(legs); n++) { p = push_capsule(p, &legs[n]); }
+            p.y = fmaxf(p.y, 0.02f);
+            verts[i] = p;
         }
     }
 }
@@ -651,6 +685,7 @@ static void set_action(knight_t* k, action_t a) {
 void knight_init(knight_t* k) {
     *k = (knight_t){ .rng = 0x87654321, .blink_timer = 2.0f };
     build_clips();
+    build_cape_links();
     for (int r = 0; r < CAPE_ROWS; r++) {
         for (int c = 0; c < CAPE_COLS; c++) { k->cape.rest[r][c] = cape_rest(r, c); }
     }

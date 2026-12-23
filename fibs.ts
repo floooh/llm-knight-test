@@ -40,7 +40,17 @@ export function build(b: Builder) {
     });
     t.addIncludeDirectories([shdcOutDir]);
     if (b.isEmscripten()) {
-      t.addLinkOptions([`--shell-file=${b.projectDir()}/web/shell.html`]);
+      t.addLinkOptions([
+        `--shell-file=${b.projectDir()}/web/shell.html`,
+        // smaller Javascript file: only support browsers with WebGL2
+        "-sENVIRONMENT=web",
+        "-sMIN_WEBGL_VERSION=2",
+        "-sMAX_WEBGL_VERSION=2",
+        "-sINCOMING_MODULE_JS_API=canvas",
+      ]);
+      // optimize for size, this overrides the default -O3
+      t.addCompileOptions({ opts: ["-Os"], buildMode: "release" });
+      t.addLinkOptions({ opts: ["-Os"], buildMode: "release" });
     }
   });
 }

@@ -54,27 +54,7 @@
         <script type="text/javascript">
             // NOTE: Module must remain var, otherwise the Emscripten shim throws an error
             var Module = {
-                preRun: [],
-                postRun: [],
-                print: (() => {
-                    return function (text) {
-                        text = Array.prototype.slice.call(arguments).join(' ');
-                        console.log(text);
-                    };
-                })(),
-                printErr: (text) => {
-                    text = Array.prototype.slice.call(arguments).join(' ');
-                    console.error(text);
-                },
-                canvas: (() => {
-                    return document.getElementById('canvas');
-                })(),
-                setStatus: (text) => {
-                    console.log('status: ' + text);
-                },
-                monitorRunDependencies: (left) => {
-                    console.log('monitor run deps: ' + left);
-                },
+                canvas: document.getElementById('canvas'),
             };
             window.onerror = () => {
                 console.log('onerror: ' + event.message);

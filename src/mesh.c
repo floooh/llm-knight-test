@@ -31,7 +31,8 @@ vec3_t superellipse(vec3_t c, vec3_t u, vec3_t v, float power, float angle) {
     return mad3(mad3(c, u, spow(cosf(angle), e)), v, spow(sinf(angle), e));
 }
 
-int8_t mesh_pack_snorm(float v) { return (int8_t)lroundf(clampf(v, -1, 1) * 127.0f); }
+// NOTE: lroundf() is slow in WASM
+int8_t mesh_pack_snorm(float v) { return (int8_t)(clampf(v, -1, 1) * 127.0f + copysignf(0.5f, v)); }
 
 uint32_t mesh_pack_color(uint32_t rgb) {
     return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
