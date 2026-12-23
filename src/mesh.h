@@ -15,10 +15,12 @@ typedef struct {
     uint8_t skin[4];    // bone0, bone1, bone1 weight, material
 } vertex_t;
 
+// indexed triangle list
 typedef struct {
     vertex_t* verts;
-    int num;
-    int cap;
+    uint16_t* indices;
+    int num_verts, cap_verts;
+    int num_indices, cap_indices;
 } mesh_t;
 
 typedef struct {

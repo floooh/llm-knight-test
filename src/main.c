@@ -34,7 +34,7 @@ _Static_assert(sizeof(((vs_params_t*)0)->bones) == sizeof(((knight_t*)0)->skin),
 #endif
 
 typedef struct { float pos[3], alpha, across; } trail_vertex_t;
-typedef struct { sg_buffer buf; int num; } drawable_t;
+typedef struct { sg_buffer vbuf, ibuf; int num_indices; } drawable_t;
 
 static struct {
     struct {
@@ -65,30 +65,40 @@ static const sg_vertex_attr_state attr_skin = { .offset = offsetof(vertex_t, ski
 
 static sg_pipeline make_mesh_pipeline(sg_pipeline_desc desc) {
     desc.layout.buffers[0].stride = sizeof(vertex_t);
+    desc.index_type = SG_INDEXTYPE_UINT16;
     desc.face_winding = SG_FACEWINDING_CCW;
     desc.depth.write_enabled = true;
     desc.depth.compare = SG_COMPAREFUNC_LESS_EQUAL;
     return sg_make_pipeline(&desc);
 }
 
-static drawable_t make_drawable(void (*build)(mesh_t*), const char* label) {
+static drawable_t make_drawable(void (*build)(mesh_t*), const char* vertices_label, const char* indices_label) {
     mesh_t mesh = { 0 };
     build(&mesh);
     const drawable_t res = {
-        .buf = sg_make_buffer(&(sg_buffer_desc){ .data = { mesh.verts, (size_t)mesh.num * sizeof(vertex_t) }, .label = label }),
-        .num = mesh.num,
+        .vbuf = sg_make_buffer(&(sg_buffer_desc){ .data = { mesh.verts, (size_t)mesh.num_verts * sizeof(vertex_t) }, .label = vertices_label }),
+        .ibuf = sg_make_buffer(&(sg_buffer_desc){
+            .usage.index_buffer = true,
+            .data = { mesh.indices, (size_t)mesh.num_indices * sizeof(uint16_t) },
+            .label = indices_label,
+        }),
+        .num_indices = mesh.num_indices,
     };
     free(mesh.verts);
+    free(mesh.indices);
     return res;
 }
 
 static void init_gfx(void) {
     const sg_backend backend = sg_query_backend();
-    state.gfx.knight = make_drawable(knight_mesh_build, "knight-vertices");
-    state.gfx.scene = make_drawable(scene_mesh_build, "scene-vertices");
+    state.gfx.knight = make_drawable(knight_mesh_build, "knight-vertices", "knight-indices");
+    state.gfx.scene = make_drawable(scene_mesh_build, "scene-vertices", "scene-indices");
+    uint16_t cape_indices[CAPE_NUM_INDICES];
+    knight_cape_indices(cape_indices);
     state.gfx.cape = (drawable_t){
-        .buf = sg_make_buffer(&(sg_buffer_desc){ .usage.write_transient = true, .size = CAPE_NUM_VERTS * sizeof(vertex_t), .label = "cape-vertices" }),
-        .num = CAPE_NUM_VERTS,
+        .vbuf = sg_make_buffer(&(sg_buffer_desc){ .usage.write_transient = true, .size = CAPE_NUM_VERTS * sizeof(vertex_t), .label = "cape-vertices" }),
+        .ibuf = sg_make_buffer(&(sg_buffer_desc){ .usage.index_buffer = true, .data = SG_RANGE(cape_indices), .label = "cape-indices" }),
+        .num_indices = CAPE_NUM_INDICES,
     };
     state.gfx.trail_buf = sg_make_buffer(&(sg_buffer_desc){
         .usage.write_transient = true,
@@ -212,7 +222,7 @@ static void draw_meshes(sg_pipeline pip, bool textured, const vs_params_t* vs_pa
     sg_apply_pipeline(pip);
     const drawable_t* items[] = { &state.gfx.knight, &state.gfx.cape, &state.gfx.scene };
     for (int i = 0; i < COUNTOF(items); i++) {
-        sg_bindings bind = { .vertex_buffers[0] = items[i]->buf };
+        sg_bindings bind = { .vertex_buffers[0] = items[i]->vbuf, .index_buffer = items[i]->ibuf };
         if (textured) {
             bind.views[VIEW_shadow_map] = state.gfx.shadow_tex;
             bind.samplers[SMP_shadow_smp] = state.gfx.shadow_smp;
@@ -222,7 +232,7 @@ static void draw_meshes(sg_pipeline pip, bool textured, const vs_params_t* vs_pa
             sg_apply_uniforms(UB_vs_params, &(sg_range){ vs_params, sizeof(*vs_params) });
             if (fs_params) { sg_apply_uniforms(UB_fs_params, &(sg_range){ fs_params, sizeof(*fs_params) }); }
         }
-        sg_draw(0, items[i]->num, 1);
+        sg_draw(0, items[i]->num_indices, 1);
     }
 }
 
@@ -263,7 +273,7 @@ static void render(void) {
 
     static vertex_t cape[CAPE_NUM_VERTS];
     knight_cape_vertices(&state.knight, cape);
-    sg_write_buffer_transient(&(sg_write_buffer_desc){ .src.data = SG_RANGE(cape), .dst.buffer = state.gfx.cape.buf });
+    sg_write_buffer_transient(&(sg_write_buffer_desc){ .src.data = SG_RANGE(cape), .dst.buffer = state.gfx.cape.vbuf });
     const int num_trail_verts = update_trail_buffer();
 
     if (state.help) {

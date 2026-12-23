@@ -38,15 +38,17 @@ uint32_t mesh_pack_color(uint32_t rgb) {
     return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
 }
 
-static vertex_t* mesh_alloc(mesh_t* m, int n) {
-    if (m->num + n > m->cap) {
-        m->cap = (m->num + n) * 2;
-        m->verts = realloc(m->verts, (size_t)m->cap * sizeof(vertex_t));
-        assert(m->verts);
+// make room for more vertices and indices
+static void mesh_reserve(mesh_t* m, int num_verts, int num_indices) {
+    if (m->num_verts + num_verts > m->cap_verts) {
+        m->cap_verts = (m->num_verts + num_verts) * 2;
+        m->verts = realloc(m->verts, (size_t)m->cap_verts * sizeof(vertex_t));
     }
-    vertex_t* res = m->verts + m->num;
-    m->num += n;
-    return res;
+    if (m->num_indices + num_indices > m->cap_indices) {
+        m->cap_indices = (m->num_indices + num_indices) * 2;
+        m->indices = realloc(m->indices, (size_t)m->cap_indices * sizeof(uint16_t));
+    }
+    assert(m->verts && m->indices);
 }
 
 static bool same_pos(vec3_t a, vec3_t b) { return len3(sub3(a, b)) < 1e-5f; }
@@ -57,6 +59,7 @@ void mesh_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, cons
     static int head[MAX_PART_VERTS];
     static struct { int i[3]; uint32_t color; vec3_t n; } tris[MAX_PART_TRIS];
     static int next[MAX_PART_TRIS * 3];
+    static int first_out[MAX_PART_VERTS], next_out[MAX_PART_TRIS * 3];
     const int num_grid = rows * segs;
     int num_verts = num_grid;
     assert(num_grid + 2 <= MAX_PART_VERTS);
@@ -117,7 +120,12 @@ void mesh_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, cons
         tris[i].n = cross3(sub3(b, a), sub3(c, a));
         for (int j = 0; j < 3; j++) { next[i*3 + j] = head[tris[i].i[j]]; head[tris[i].i[j]] = i*3 + j; }
     }
-    vertex_t* out = mesh_alloc(m, num_tris * 3);
+
+    // Triangles only share a vertex when everything is identical, the normal and color may differ.
+    // All output vertices created from the same grid vertex are in a linked list.
+    mesh_reserve(m, num_tris * 3, num_tris * 3);
+    const int base = m->num_verts;
+    for (int i = 0; i < num_verts; i++) { first_out[i] = -1; }
     for (int i = 0; i < num_tris; i++) {
         const vec3_t fn = norm3(tris[i].n);
         for (int j = 0; j < 3; j++) {
@@ -129,15 +137,26 @@ void mesh_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, cons
                 if (dot3(norm3(tn), fn) >= st.crease) { n = add3(n, tn); }
             }
             n = norm3(n); on = norm3(on);
-            *out++ = (vertex_t){
+            const vertex_t vtx = {
                 .pos = { pv->p.x, pv->p.y, pv->p.z },
                 .normal = { mesh_pack_snorm(n.x), mesh_pack_snorm(n.y), mesh_pack_snorm(n.z), 0 },
                 .outline = { mesh_pack_snorm(on.x), mesh_pack_snorm(on.y), mesh_pack_snorm(on.z), mesh_pack_snorm(st.outline) },
                 .color = mesh_pack_color(tris[i].color),
                 .skin = { pv->b0, pv->b1, (uint8_t)lroundf(clampf(pv->w, 0, 1) * 255.0f), (uint8_t)st.mat },
             };
+            int* first = &first_out[tris[i].i[j]];
+            int index = *first;
+            while (index >= 0 && memcmp(&m->verts[base + index], &vtx, sizeof(vtx)) != 0) { index = next_out[index]; }
+            if (index < 0) {
+                index = m->num_verts++ - base;
+                m->verts[base + index] = vtx;
+                next_out[index] = *first;
+                *first = index;
+            }
+            m->indices[m->num_indices++] = (uint16_t)(base + index);
         }
     }
+    assert(m->num_verts < 0xFFFF);      // 0xFFFF is the primitive restart index in WebGL2
 }
 
 void mesh_tube(mesh_t* m, style_t st, const ring_t* rings, int num, int segs, const uint32_t* row_colors, bool closed) {

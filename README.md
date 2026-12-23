@@ -12,7 +12,7 @@ Web version: https://floooh.github.io/llm-knight-test/
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
 There are no asset files, the meshes and animations are created in code.
 
-WASM size: 174 KB (74 KB gzipped), plus 24 KB of Javascript (10 KB gzipped).
+WASM size: 173 KB (74 KB gzipped), plus 24 KB of Javascript (10 KB gzipped).
 
 ## Build and run
 

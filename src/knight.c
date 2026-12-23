@@ -1,4 +1,5 @@
 // DISCLAIMER: this file is LLM generated
+#include <assert.h>
 #include <string.h>
 #include <stddef.h>
 #include "knight.h"
@@ -616,20 +617,19 @@ void knight_cape_vertices(const knight_t* k, vertex_t out[CAPE_NUM_VERTS]) {
             .color = col, .skin = { BONE_WORLD, BONE_WORLD, 0, MAT_CLOTH }, \
         }; }
     const uint32_t outer = mesh_pack_color(0xD8302F), lining = mesh_pack_color(0x8E1F35), hem = mesh_pack_color(0xF2B632);
-    for (int r = 0; r < CAPE_ROWS - 1; r++) {
-        for (int c = 0; c < CAPE_COLS - 1; c++) {
-            const uint32_t col1 = r == CAPE_ROWS - 2 ? hem : outer;
-            const int rc[4][2] = { { r, c }, { r+1, c }, { r+1, c+1 }, { r, c+1 } };
-            static const int front[6] = { 0, 1, 2, 0, 2, 3 }, rear[6] = { 0, 2, 1, 0, 3, 2 };
-            for (int i = 0; i < 6; i++) { const int* q = rc[front[i]]; VTX(0, q[0], q[1], nrm[q[0]][q[1]], lining); }
-            for (int i = 0; i < 6; i++) { const int* q = rc[rear[i]]; VTX(1, q[0], q[1], mul3(nrm[q[0]][q[1]], -1), col1); }
-        }
+    for (int r = 0; r < CAPE_ROWS; r++) {
+        for (int c = 0; c < CAPE_COLS; c++) { VTX(0, r, c, nrm[r][c], lining); }
+    }
+    for (int i = 0; i < CAPE_ROWS + 1; i++) {
+        // the second last row exists twice, with the outer and with the hem color
+        const bool is_hem = i >= CAPE_ROWS - 1;
+        const int r = is_hem ? i - 1 : i;
+        for (int c = 0; c < CAPE_COLS; c++) { VTX(1, r, c, mul3(nrm[r][c], -1), is_hem ? hem : outer); }
     }
     // close the borders
     #define EDGE(r0, c0, r1, c1, col) { \
         const vec3_t en = norm3(cross3(sub3(pos[0][r1][c1], pos[0][r0][c0]), nrm[r0][c0])); \
-        VTX(0, r0, c0, en, col); VTX(1, r0, c0, en, col); VTX(1, r1, c1, en, col); \
-        VTX(0, r0, c0, en, col); VTX(1, r1, c1, en, col); VTX(0, r1, c1, en, col); }
+        VTX(0, r0, c0, en, col); VTX(1, r0, c0, en, col); VTX(1, r1, c1, en, col); VTX(0, r1, c1, en, col); }
     for (int c = 0; c < CAPE_COLS - 1; c++) {
         EDGE(0, c + 1, 0, c, outer);
         EDGE(CAPE_ROWS - 1, c, CAPE_ROWS - 1, c + 1, hem);
@@ -640,6 +640,25 @@ void knight_cape_vertices(const knight_t* k, vertex_t out[CAPE_NUM_VERTS]) {
     }
     #undef EDGE
     #undef VTX
+    assert(num == CAPE_NUM_VERTS);
+}
+
+void knight_cape_indices(uint16_t out[CAPE_NUM_INDICES]) {
+    int num = 0;
+    #define QUAD(a, b, c, d) { \
+        const int quad[6] = { a, b, c, a, c, d }; \
+        for (int q = 0; q < 6; q++) { out[num++] = (uint16_t)quad[q]; } }
+    const int layer1 = CAPE_ROWS * CAPE_COLS, edges = layer1 + (CAPE_ROWS + 1) * CAPE_COLS;
+    for (int r = 0; r < CAPE_ROWS - 1; r++) {
+        for (int c = 0; c < CAPE_COLS - 1; c++) {
+            const int i0 = r * CAPE_COLS + c, i1 = layer1 + (r == CAPE_ROWS - 2 ? r + 1 : r) * CAPE_COLS + c;
+            QUAD(i0, i0 + CAPE_COLS, i0 + CAPE_COLS + 1, i0 + 1);
+            QUAD(i1, i1 + 1, i1 + CAPE_COLS + 1, i1 + CAPE_COLS);
+        }
+    }
+    for (int i = 0; i < CAPE_NUM_EDGES; i++) { QUAD(edges + i*4, edges + i*4 + 1, edges + i*4 + 2, edges + i*4 + 3); }
+    #undef QUAD
+    assert(num == CAPE_NUM_INDICES);
 }
 
 static void emit_puffs(knight_t* k, vec3_t p, int num, float speed, float size) {

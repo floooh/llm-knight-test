@@ -8,7 +8,10 @@
 #define NUM_PLUME (4)
 #define CAPE_COLS (16)
 #define CAPE_ROWS (14)
-#define CAPE_NUM_VERTS (6 * (2*(CAPE_COLS-1)*(CAPE_ROWS-1) + 2*(CAPE_COLS-1) + 2*(CAPE_ROWS-1)))
+// two layers (the outer one has an additional row because the hem has a different color), and quads along the borders
+#define CAPE_NUM_EDGES (2*(CAPE_COLS-1) + 2*(CAPE_ROWS-1))
+#define CAPE_NUM_VERTS (CAPE_COLS*(2*CAPE_ROWS + 1) + 4*CAPE_NUM_EDGES)
+#define CAPE_NUM_INDICES (6 * (2*(CAPE_COLS-1)*(CAPE_ROWS-1) + CAPE_NUM_EDGES))
 #define TRAIL_SAMPLES (12)
 
 enum {
@@ -117,4 +120,5 @@ typedef struct {
 void knight_init(knight_t* k);
 void knight_update(knight_t* k, const knight_input_t* in, float dt);
 void knight_cape_vertices(const knight_t* k, vertex_t out[CAPE_NUM_VERTS]);
+void knight_cape_indices(uint16_t out[CAPE_NUM_INDICES]);   // these never change
 const char* knight_state_name(const knight_t* k);
