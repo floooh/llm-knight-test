@@ -3,7 +3,7 @@
 //  A cartoony animated knight, everything is procedural: mesh, animation,
 //  shading. Optional command line args (mainly for testing):
 //
-//  action=[slash|smash|spin|cheer|dance|block|jump|walk|run]  trigger an action...
+//  action=[slash|smash|spin|cheer|dance|block|jump|walk|run|hit|fall]  trigger an action...
 //  freeze=[seconds]    ...and freeze the simulation at that time
 //  yaw=, pitch=, dist= camera position in degrees and meters
 //  helmet=[bucket|round]
@@ -32,7 +32,7 @@
 #define DEFAULT_CROWD_SIZE (400)
 #define CROWD_CAM_DIST (11.5f)
 #define CROWD_CAM_PITCH (20.0f)
-#define DEMO_MIN_VIEW_TIME (20.0f)      // see update_demo()
+#define DEMO_MIN_VIEW_TIME (20.0f)      // see tick()
 
 // in the browser, ESC and pointer lock are better left alone
 #if defined(__EMSCRIPTEN__)
@@ -564,19 +564,18 @@ static void toggle_crowd(void) {
     }
 }
 
-// at the end of the demo loop, switch between a single knight and the crowd
-static void update_demo(float radius, float dt) {
-    demo_input(&state.script, state.player, &state.input, v3(0, 0, 0), radius, state.cam.yaw + 0.35f, dt);
-    state.view_time += dt;
-    const bool loop_end = state.script.step == 0 && state.script.time == 0;
-    if (loop_end && state.view_time > DEMO_MIN_VIEW_TIME) { toggle_crowd(); }
-}
-
 static void tick(float dt) {
-    // there's less room for running around in the crowd
-    const float radius = state.crowd.on ? 0.65f : 1.0f;
-    if (state.demo) { update_demo(radius, dt); } else { player_input(&state.input); }
-    crowd_update(&state.input, state.crowd.on, dt);
+    if (state.demo) {
+        demo_input(&state.script, state.player, &state.input, state.cam.yaw + 0.35f, dt);
+        state.view_time += dt;
+        // switch between a single knight and the crowd at the end of the demo loop
+        const bool loop_end = state.script.step == 0 && state.script.time == 0;
+        if (loop_end && state.view_time > DEMO_MIN_VIEW_TIME) { toggle_crowd(); }
+    } else {
+        player_input(&state.input);
+    }
+    // in the crowd, the AI plays the demo
+    crowd_update(state.demo && state.crowd.on ? 0 : &state.input, state.crowd.on, dt);
     state.cape_dt += dt;
     state.input.jump = state.input.attack = state.input.spin = state.input.cheer = state.input.dance = false;
     const vec3_t target = add3(state.player->pos, v3(0, 0.92f - state.player->pos.y * 0.6f, 0));
@@ -624,6 +623,8 @@ static void tick_freeze_frame(void) {
     crowd_update(&in, state.crowd.on, TICK);
     state.cape_dt += TICK;
     state.cam.center = add3(state.player->pos, v3(0, 0.92f, 0));
+    const bool fall = 0 == strcmp(action, "fall");
+    if (start && (fall || 0 == strcmp(action, "hit"))) { knight_hit(state.player, v3(0, 0, 5), fall ? 3.0f : 1.0f); }
     state.freeze_tick++;
     state.frozen = state.freeze_tick >= warmup + (int)(float_arg("freeze", 0.5f) / TICK);
 }

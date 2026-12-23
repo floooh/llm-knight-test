@@ -1,6 +1,6 @@
 // DISCLAIMER: this file is LLM generated
 #pragma once
-// All knights: the first one is controlled by the player, the others are the crowd. Each knight
+// All knights: the first one is controlled by the player, the others by a simple AI. Each knight
 // is fully simulated on the CPU (except the cape) and gets its commands from a knight_input_t.
 #include "knight.h"
 
@@ -29,7 +29,8 @@ typedef struct {
 
 void crowd_init(int num);       // including the player
 knight_t* crowd_knights(void);
-// 'player_input' is for the first knight, the others are only updated if 'all' is true
+// The first knight is also controlled by the AI if 'player_input' is 0, and the others
+// are only updated if 'all' is true.
 void crowd_update(const knight_input_t* player_input, bool all, float dt);
 void crowd_write_poses(int num, texel_t* out);
 // Collects the visible knights sorted by helmet and level of detail. The player is always

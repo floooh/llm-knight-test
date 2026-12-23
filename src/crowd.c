@@ -1,20 +1,17 @@
 // DISCLAIMER: this file is LLM generated
 #include <string.h>
 #include "crowd.h"
-#include "demo.h"
+#include "ai.h"
 
 #define SPACING (4.1f)
 #define FREE_RADIUS (3.9f)          // the middle belongs to the player
-#define DEMO_RADIUS (0.65f)         // see demo_input()
 #define MIN_DISTANCE (0.95f)        // between knights
 #define KNIGHT_RADIUS (1.3f)        // bounding sphere
+#define STRIKE_DISTANCE (1.65f)
 
 typedef struct {
     int helmet, lod;
     float tint[3];
-    vec3_t home;
-    float home_yaw;
-    demo_t demo;
 } member_t;
 
 static struct {
@@ -22,6 +19,7 @@ static struct {
     int tick;
     knight_t knights[MAX_KNIGHTS];
     member_t members[MAX_KNIGHTS];
+    ai_t ais[MAX_KNIGHTS];
 } crowd;
 
 static float rnd(uint32_t* s) {
@@ -40,19 +38,21 @@ void crowd_init(int num) {
     for (int i = 0; i < crowd.num; i++) {
         member_t* m = &crowd.members[i];
         uint32_t tint = tints[0];
+        vec3_t pos = v3(0, 0, 0);
+        float yaw = 0;
         if (i > 0) {
             const float r = FREE_RADIUS + (float)ring * SPACING * 0.88f;
             const int max_num = (int)(2.0f * PI * r / SPACING);
             const float a = 2.0f * PI * ((float)ring_pos + ring_offset) / (float)max_num;
-            m->home = v3(sinf(a) * r, 0, cosf(a) * r);
-            m->home_yaw = 2.0f * PI * rnd(&s);
-            m->demo = demo_start_at(rnd(&s));
+            pos = v3(sinf(a) * r, 0, cosf(a) * r);
+            yaw = 2.0f * PI * rnd(&s);
             m->helmet = rnd(&s) < 0.5f ? 0 : 1;
             tint = tints[(int)(rnd(&s) * COUNTOF(tints))];
             if (++ring_pos == max_num) { ring++; ring_pos = 0; ring_offset = rnd(&s); }
         }
         for (int c = 0; c < 3; c++) { m->tint[c] = powf((float)((tint >> (16 - c * 8)) & 0xFF) / 255.0f, 2.2f); }
-        knight_init(&crowd.knights[i], m->home, m->home_yaw, (uint32_t)i);
+        knight_init(&crowd.knights[i], pos, yaw, (uint32_t)i);
+        ai_init(&crowd.ais[i], pos, (uint32_t)i);
         crowd.knights[i].max_radius = CROWD_RADIUS;
         knight_update(&crowd.knights[i], &(knight_input_t){ 0 }, 1.0f / 60.0f);
     }
@@ -88,20 +88,41 @@ static void separate_knights(void) {
     }
 }
 
+// finds out who was hit by the attacks in this tick
+static void resolve_strikes(void) {
+    for (int i = 0; i < crowd.num; i++) {
+        knight_t* k = &crowd.knights[i];
+        if (k->strike <= 0) { continue; }
+        for (int j = 0; j < crowd.num; j++) {
+            // the player hits everybody, the others only their opponent
+            if (j == i || (i > 0 && (crowd.ais[i].state != AI_FIGHT || crowd.ais[i].target != j))) { continue; }
+            const vec3_t d = v3(crowd.knights[j].pos.x - k->pos.x, 0, crowd.knights[j].pos.z - k->pos.z);
+            const float dist = len3(d);
+            const bool in_front = d.x * sinf(k->yaw) + d.z * cosf(k->yaw) > 0.4f * dist;
+            if (dist > STRIKE_DISTANCE || (!in_front && k->action != ACTION_SPIN)) { continue; }
+            knight_hit(&crowd.knights[j], k->pos, k->strike);
+            ai_provoke(&crowd.ais[j], i);
+        }
+        k->strike = 0;
+    }
+}
+
 void crowd_update(const knight_input_t* player_input, bool all, float dt) {
-    knight_update(&crowd.knights[0], player_input, dt);
+    if (player_input) { knight_update(&crowd.knights[0], player_input, dt); }
     if (!all) { return; }
     crowd.tick++;
-    for (int i = 1; i < crowd.num; i++) {
+    if (player_input) { ai_update_player(crowd.ais, 0, dt); }
+    for (int i = player_input ? 1 : 0; i < crowd.num; i++) {
         member_t* m = &crowd.members[i];
         // half the update rate is good enough in the distance
         const int rate = m->lod > 0 ? 2 : 1;
         if (rate == 2 && ((crowd.tick + i) & 1)) { continue; }
         const float step = dt * (float)rate;
         knight_input_t in;
-        demo_input(&m->demo, &crowd.knights[i], &in, m->home, DEMO_RADIUS, m->home_yaw, step);
+        ai_update(crowd.ais, crowd.knights, crowd.num, i, &in, step);
         knight_update(&crowd.knights[i], &in, step);
     }
+    resolve_strikes();
     separate_knights();
 }
 

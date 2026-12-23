@@ -330,6 +330,44 @@ static void build_clips(void) {
     p.hand_l = v3(0.50f, 0.18f, 0.12f); p.hand_r = v3(-0.50f, 0.18f, 0.12f); p.blade = v3(-0.6f, 0.6f, 0.4f); p.shield = v3(0.8f, 0, 0.5f); p.squash = -0.14f; p.eye_open = 0.5f;
     key(c, 0, p); key(c, 0.08f, p); key(c, 0.34f, stand);
 
+    // hit by a weapon
+    c = &clips[ACTION_HIT];
+    *c = (clip_t){ .name = "ouch", .duration = 0.42f, .blend_in = 0.04f, .blend_out = 0.15f, .legs_free = 0.25f, .combo_time = 3.0f };
+    p = stand;
+    p.eye_open = 0.25f; p.eye_angry = -0.5f;
+    p.hips = v3(0, -0.07f, -0.07f); p.hips_rot = v3(-0.22f, 0.10f, 0); p.chest_rot = v3(-0.30f, 0.30f, 0.08f); p.head_rot = v3(0.35f, -0.15f, -0.12f);
+    p.foot_l = v3(0.03f, 0, 0.10f); p.foot_r = v3(-0.05f, 0, -0.17f);
+    p.hand_l = v3(0.52f, 0.10f, 0.10f); p.hand_r = v3(-0.52f, 0.16f, 0.06f); p.blade = v3(-0.7f, 0.7f, 0.1f); p.shield = v3(0.9f, 0.1f, 0.4f); p.squash = -0.05f;
+    key(c, 0, p); key(c, 0.10f, p); key(c, 0.42f, stand);
+
+    // The helmet is so large that the body doesn't lie flat on the ground.
+    c = &clips[ACTION_FALL];
+    *c = (clip_t){ .name = "knocked down", .duration = 2.7f, .blend_in = 0.06f, .blend_out = 0.15f, .legs_free = 100.0f, .combo_time = 100.0f };
+    p.hips = v3(0, 0.03f, -0.12f); p.hips_rot = v3(-0.65f, 0, 0); p.chest_rot = v3(-0.10f, 0, 0); p.head_rot = v3(0.35f, 0, 0);
+    p.foot_l = v3(0.04f, 0.18f, 0.14f); p.foot_r = v3(-0.04f, 0.10f, 0.08f); p.foot_l_rot = v3(-0.7f, 0.2f, 0); p.foot_r_rot = v3(-0.5f, -0.2f, 0);
+    p.hand_l = v3(0.55f, 0.30f, 0.18f); p.hand_r = v3(-0.55f, 0.32f, 0.18f); p.blade = v3(-0.8f, 0.6f, 0.3f); p.squash = 0.04f;
+    key(c, 0, p);
+    key(c, 0.12f, p);
+    p.hips = v3(0, -0.27f, -0.24f); p.hips_rot = v3(-1.25f, 0, 0); p.chest_rot = v3(-0.02f, 0, 0); p.head_rot = v3(0.05f, 0, 0);
+    p.foot_l = v3(0.07f, 0.00f, 0.14f); p.foot_r = v3(-0.07f, -0.01f, 0.10f); p.foot_l_rot = v3(-1.15f, 0.3f, 0); p.foot_r_rot = v3(-1.15f, -0.3f, 0);
+    p.hand_l = v3(0.56f, 0.06f, 0.06f); p.hand_r = v3(-0.56f, 0.10f, 0.02f); p.blade = v3(-0.95f, 0.25f, 0.12f); p.shield = v3(0.35f, 0, 1.0f); p.squash = -0.06f;
+    p.eye_open = 0.08f;
+    key(c, 0.36f, p);
+    p.squash = 0; p.head_rot.z = 0.10f;
+    key(c, 0.50f, p);
+    p.head_rot.z = -0.08f;
+    key(c, 1.35f, p);
+    // sit up, and then get up from a crouch
+    p.eye_open = 0.7f;
+    p.hips = v3(0, -0.29f, -0.18f); p.hips_rot = v3(-0.35f, 0, 0); p.chest_rot = v3(0.30f, 0.15f, 0); p.head_rot = v3(-0.05f, -0.1f, 0);
+    p.foot_l = v3(0.06f, 0, 0.14f); p.foot_r = v3(-0.06f, 0, 0.05f); p.foot_l_rot = v3(-0.3f, 0.3f, 0); p.foot_r_rot = v3(0, -0.3f, 0);
+    p.hand_l = v3(0.46f, -0.05f, 0.12f); p.hand_r = v3(-0.48f, -0.06f, 0.08f); p.blade = v3(-0.6f, 0.35f, 0.7f); p.shield = v3(0.8f, 0, 0.6f);
+    key(c, 1.80f, p);
+    p.hips = v3(0, -0.20f, 0.02f); p.hips_rot = v3(0.35f, 0, 0); p.chest_rot = v3(0.20f, 0, 0); p.head_rot = v3(-0.35f, 0, 0);
+    p.foot_l = v3(0.03f, 0, 0.10f); p.foot_l_rot = v3(0, 0.2f, 0); p.foot_r = v3(-0.05f, 0, -0.06f); p.squash = -0.04f;
+    key(c, 2.20f, p);
+    key(c, 2.70f, stand);
+
     clips[ACTION_BLOCK] = (clip_t){ .name = "block", .blend_in = 0.10f, .blend_out = 0.15f, .combo_time = 3.0f };
     clips[ACTION_DANCE] = (clip_t){ .name = "dance", .blend_in = 0.20f, .blend_out = 0.20f, .combo_time = 3.0f };
     clips[ACTION_AIR] = (clip_t){ .name = "jump", .blend_in = 0.08f, .legs_free = 100.0f, .combo_time = 3.0f };
@@ -467,7 +505,11 @@ static void update_plume(knight_t* k, float dt) {
         vec3_t np = mad3(*p, *v, dt);
         // keep the segment length, and don't dip into the top of the helmet
         const float len = len3(sub3(joint_plume[i], joint_plume[i-1]));
+        const float max_offset = 0.55f * len3(sub3(joint_plume[i], joint_plume[0]));
         for (int iter = 0; iter < 2; iter++) {
+            // don't fold up when the knight gets hit
+            const vec3_t offset = sub3(np, goal);
+            np = mad3(goal, offset, fminf(1.0f, max_offset / fmaxf(len3(offset), 0.001f)));
             const float height = dot3(sub3(np, row3(head.w)), up);
             np = mad3(np, up, fmaxf(min_height - height, 0.0f));
             np = mad3(k->plume.p[i-1], norm3(sub3(np, k->plume.p[i-1])), len);
@@ -530,10 +572,32 @@ static void set_action(knight_t* k, action_t a) {
 
 void knight_init(knight_t* k, vec3_t pos, float yaw, uint32_t seed) {
     *k = (knight_t){ .pos = pos, .yaw = yaw, .rng = 0x87654321 ^ (seed * 0x9E3779B1), .blink_timer = 2.0f, .time = (float)(seed % 97), .max_radius = 5.8f };
-    build_clips();
+    if (clips[ACTION_SLASH].num_keys == 0) { build_clips(); }
     k->pose = pose_idle(0);
     k->blend_from = k->pose;
     k->blend_time = k->blend_dur = 1.0f;
+}
+
+bool knight_hit(knight_t* k, vec3_t from, float strength) {
+    if (k->action == ACTION_FALL) { return false; }
+    const vec3_t d = v3(from.x - k->pos.x, 0, from.z - k->pos.z), dir = norm3(d);
+    const bool in_front = dir.x * sinf(k->yaw) + dir.z * cosf(k->yaw) > 0.2f;
+    const bool blocked = k->action == ACTION_BLOCK && in_front;
+    const float push = blocked ? 1.0f + 0.5f * strength : 1.8f + 0.7f * strength;
+    k->vel.x = -dir.x * push; k->vel.z = -dir.z * push;
+    emit_puffs(k, add3(k->pos, v3(dir.x * 0.4f, 0.75f, dir.z * 0.4f)), blocked ? 3 : 5, 1.0f, 0.06f);
+    if (blocked) { return false; }
+    k->hits += (int)strength;
+    if (k->hits >= 3 || k->action == ACTION_AIR) {
+        k->hits = 0;
+        // always falls backwards
+        if (in_front) { k->yaw = atan2f(dir.x, dir.z); }
+        k->pos.y = 0; k->vel.y = 0;
+        set_action(k, ACTION_FALL);
+    } else {
+        set_action(k, ACTION_HIT);
+    }
+    return true;
 }
 
 const char* knight_state_name(const knight_t* k) {
@@ -543,6 +607,7 @@ const char* knight_state_name(const knight_t* k) {
 }
 
 static void update_actions(knight_t* k, const knight_input_t* in, float dt) {
+    k->strike = 0;
     const float prev_time = k->action_time;
     k->action_time += dt;
     const clip_t* clip = &clips[k->action];
@@ -553,6 +618,13 @@ static void update_actions(knight_t* k, const knight_input_t* in, float dt) {
         const vec3_t hit = add3(k->pos, v3(sinf(k->yaw) * 0.7f, 0, cosf(k->yaw) * 0.7f));
         emit_puffs(k, hit, 9, 1.8f, 0.13f);
         k->shake = 1.0f;
+    }
+    // the moments when the weapon hits something
+    static const struct { action_t action; float time, strength; } strikes[] = {
+        { ACTION_SLASH, 0.26f, 1.0f }, { ACTION_BACKHAND, 0.23f, 1.0f }, { ACTION_SMASH, 0.62f, 3.0f }, { ACTION_SPIN, 0.45f, 1.0f }, { ACTION_SPIN, 0.75f, 1.0f },
+    };
+    for (int i = 0; i < COUNTOF(strikes); i++) {
+        if (k->action == strikes[i].action && prev_time < strikes[i].time && k->action_time >= strikes[i].time) { k->strike = strikes[i].strength; }
     }
     if (airborne) {
         if (k->action == ACTION_CROUCH && k->action_time >= clip->duration) {
@@ -588,7 +660,7 @@ static void update_movement(knight_t* k, const knight_input_t* in, float dt) {
     float max_speed = in->run ? RUN_SPEED : WALK_SPEED;
     switch (k->action) {
         case ACTION_SLASH: case ACTION_BACKHAND: max_speed = k->action_time < clips[k->action].legs_free ? 0.0f : max_speed * 0.5f; break;
-        case ACTION_SMASH: case ACTION_CHEER: case ACTION_SPIN: max_speed = 0.0f; break;
+        case ACTION_SMASH: case ACTION_CHEER: case ACTION_SPIN: case ACTION_HIT: case ACTION_FALL: max_speed = 0.0f; break;
         case ACTION_BLOCK: max_speed = WALK_SPEED * 0.8f; break;
         default: break;
     }

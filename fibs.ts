@@ -25,6 +25,8 @@ export function build(b: Builder) {
       "knight.c",
       "knight.h",
       "knight_mesh.c",
+      "ai.c",
+      "ai.h",
       "crowd.c",
       "crowd.h",
       "demo.c",

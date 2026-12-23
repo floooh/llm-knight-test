@@ -56,6 +56,8 @@ typedef enum {
     ACTION_CROUCH,      // jump anticipation
     ACTION_AIR,
     ACTION_LAND,
+    ACTION_HIT,         // flinch
+    ACTION_FALL,        // fall on the back and get up again
     NUM_ACTIONS,
 } action_t;
 
@@ -94,6 +96,8 @@ typedef struct {
     action_t action;
     float action_time;
     bool combo_queued;
+    float strike;               // strength of an attack at the moment when the weapon hits, otherwise 0
+    int hits;                   // number of hits taken since the last fall
     pose_t pose, blend_from;
     float blend_time, blend_dur;
     float blink_timer;
@@ -114,4 +118,6 @@ typedef struct {
 // 'seed' makes the small random details different for each knight
 void knight_init(knight_t* k, vec3_t pos, float yaw, uint32_t seed);
 void knight_update(knight_t* k, const knight_input_t* in, float dt);
+// Gets hit by an attack which comes from 'from', returns false if the knight wasn't hurt.
+bool knight_hit(knight_t* k, vec3_t from, float strength);
 const char* knight_state_name(const knight_t* k);
