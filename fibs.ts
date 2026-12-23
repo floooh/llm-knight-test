@@ -22,6 +22,8 @@ export function build(b: Builder) {
     t.setDir("src");
     t.addSources([
       "main.c",
+      "audio.c",
+      "audio.h",
       "knight.c",
       "knight.h",
       "knight_mesh.c",
