@@ -261,9 +261,9 @@ static void render(void) {
         // the keyboard help neither fits nor makes sense on phones
         const bool narrow = sapp_widthf() / sapp_dpi_scale() < 560.0f;
         sdtx_puts(narrow ? "Drag: orbit\nPinch: zoom\n" :
-                  "WASD    run (Shift: walk)\n"
+                  "WASD    run (Right Shift: walk)\n"
                   "Space   jump\n"
-                  "J       attack, repeat for combo\n"
+                  "LShift  attack, repeat for combo\n"
                   "K       whirlwind\n"
                   "L       block (hold)\n"
                   "C / V   cheer / dance\n"
@@ -342,7 +342,7 @@ static void player_input(knight_input_t* in) {
     const float y = (float)(state.keys[SAPP_KEYCODE_W] || state.keys[SAPP_KEYCODE_UP]) - (float)(state.keys[SAPP_KEYCODE_S] || state.keys[SAPP_KEYCODE_DOWN]);
     const vec3_t right = v3(cosf(state.cam.yaw), 0, -sinf(state.cam.yaw)), fwd = v3(-sinf(state.cam.yaw), 0, -cosf(state.cam.yaw));
     in->move = norm3(add3(mul3(right, x), mul3(fwd, y)));
-    in->run = !(state.keys[SAPP_KEYCODE_LEFT_SHIFT] || state.keys[SAPP_KEYCODE_RIGHT_SHIFT]);
+    in->run = !state.keys[SAPP_KEYCODE_RIGHT_SHIFT];
     in->block = state.keys[SAPP_KEYCODE_L];
     in->face = false;
 }
@@ -467,6 +467,7 @@ static void event(const sapp_event* ev) {
             if (state.demo) { state.demo = false; state.input = (knight_input_t){ 0 }; }
             switch (ev->key_code) {
                 case SAPP_KEYCODE_SPACE: state.input.jump = true; break;
+                case SAPP_KEYCODE_LEFT_SHIFT:
                 case SAPP_KEYCODE_J: state.input.attack = true; break;
                 case SAPP_KEYCODE_K: state.input.spin = true; break;
                 case SAPP_KEYCODE_C: state.input.cheer = true; break;

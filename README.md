@@ -47,9 +47,9 @@ back to demo mode.
 
 | Input | Action |
 | --- | --- |
-| WASD, cursor keys | run (with Shift: walk) |
+| WASD, cursor keys | run (with Right Shift: walk) |
 | Space | jump |
-| J | attack (press again for combo) |
+| Left Shift, J | attack (press again for combo) |
 | K | whirlwind |
 | L | block |
 | C | cheer |
