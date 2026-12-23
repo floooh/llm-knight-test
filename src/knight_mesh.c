@@ -1,5 +1,5 @@
 // DISCLAIMER: this file is LLM generated
-// builds the skinned knight mesh in the rest pose (facing +Z)
+// builds the skinned knight and helmet meshes in the rest pose (facing +Z)
 #include "knight.h"
 
 #define STEEL   (0xB9C4D6)
@@ -48,39 +48,52 @@ static void lathe(mesh_t* m, style_t st, float x, const lathe_t* pts, int num, f
 }
 
 //=== helmet ==================================================================
-static const knot_t helm_profile[] = {
+// radius over height
+typedef struct { const knot_t* knots; int num; } helm_t;
+
+static const knot_t round_profile[] = {
     { 1.00f, 0.315f }, { 1.05f, 0.350f }, { 1.14f, 0.388f }, { 1.26f, 0.405f }, { 1.38f, 0.395f },
     { 1.48f, 0.352f }, { 1.57f, 0.275f }, { 1.64f, 0.170f }, { 1.68f, 0.0f },
 };
-#define HELM_TOP (1.68f)
+static const helm_t round_helm = { round_profile, COUNTOF(round_profile) };
+#define ROUND_TOP (1.68f)
+
+static const knot_t bucket_profile[] = {
+    { 1.00f, 0.305f }, { 1.05f, 0.326f }, { 1.15f, 0.347f }, { 1.255f, 0.352f }, { 1.39f, 0.345f }, { 1.57f, 0.316f },
+};
+static const helm_t bucket_helm = { bucket_profile, COUNTOF(bucket_profile) };
+
+// height and distance of the eyes from the center, must match joint_eye
+#define EYE_Y (1.255f)
+#define EYE_X (0.125f)
 
 // point on the helmet surface, angle 0 is the front
-static vec3_t helm_point(float angle, float y, float offset) {
-    const float r = curve(helm_profile, COUNTOF(helm_profile), y) + offset;
+static vec3_t helm_point(const helm_t* h, float angle, float y, float offset) {
+    const float r = curve(h->knots, h->num, y) + offset;
     return v3(sinf(angle) * r, y, cosf(angle) * r);
 }
 
 // flat patch which hugs the helmet surface, outline is a superellipse in (angle, height) space
-static void helm_patch(mesh_t* m, style_t st, float angle, float y, float ha, float hy, float power, float offset, float dome, uint8_t bone) {
+static void helm_patch(mesh_t* m, const helm_t* h, style_t st, float angle, float y, float ha, float hy, float power, float offset, float dome, uint8_t bone) {
     enum { ROWS = 7, SEGS = 40 };
     pvert_t v[ROWS * SEGS];
     for (int r = 0; r < ROWS; r++) {
         const float t = (float)r / (float)(ROWS - 1);
         for (int s = 0; s < SEGS; s++) {
             const vec3_t e = superellipse(v3(angle, y, 0), v3(ha * t, 0, 0), v3(0, hy * t, 0), power, 2.0f * PI * (float)s / SEGS);
-            v[r * SEGS + s] = (pvert_t){ helm_point(e.x, e.y, offset + dome * (1.0f - t * t)), bone, bone, 0 };
+            v[r * SEGS + s] = (pvert_t){ helm_point(h, e.x, e.y, offset + dome * (1.0f - t * t)), bone, bone, 0 };
         }
     }
     mesh_grid(m, st, v, ROWS, SEGS, 0, false);
 }
 
-static void helm_frame(mesh_t* m, style_t st, float y, float ha, float hy, float power, float radius) {
+static void helm_frame(mesh_t* m, const helm_t* h, style_t st, float y, float ha, float hy, float power, float radius) {
     enum { N = 56 };
     ring_t rings[N];
     vec3_t p[N];
     for (int i = 0; i < N; i++) {
         const vec3_t e = superellipse(v3(0, y, 0), v3(ha, 0, 0), v3(0, hy, 0), power, 2.0f * PI * (float)i / N);
-        p[i] = helm_point(e.x, e.y, 0.006f);
+        p[i] = helm_point(h, e.x, e.y, 0.006f);
     }
     for (int i = 0; i < N; i++) {
         const vec3_t tangent = norm3(sub3(p[(i + 1) % N], p[(i + N - 1) % N]));
@@ -91,28 +104,29 @@ static void helm_frame(mesh_t* m, style_t st, float y, float ha, float hy, float
     mesh_tube(m, st, rings, N, 10, 0, true);
 }
 
-static void build_head(mesh_t* m) {
+// helmet with a visor and a plume
+void knight_round_helmet_build(mesh_t* m) {
+    const helm_t* h = &round_helm;
     ring_t rings[28];
     for (int i = 0; i < COUNTOF(rings); i++) {
         const float t = (float)i / (float)(COUNTOF(rings) - 1);
-        const float y = mixf(1.0f, HELM_TOP, sinf(t * PI * 0.5f));  // more rows near the top
-        const float r = curve(helm_profile, COUNTOF(helm_profile), y);
+        const float y = mixf(1.0f, ROUND_TOP, sinf(t * PI * 0.5f));  // more rows near the top
+        const float r = curve(h->knots, h->num, y);
         rings[i] = (ring_t){ v3(0, y, 0), v3(r, 0, 0), v3(0, 0, r), 2, BONE_HEAD, BONE_HEAD, 0 };
     }
     mesh_tube(m, metal(STEEL), rings, COUNTOF(rings), 48, 0, false);
     mesh_hoop(m, trim(GOLD), v3(0, 1.025f, 0), 0.338f, 0.338f, 0.022f, 0.030f, 3, BONE_HEAD);
 
     // visor opening, eyes and breathing holes
-    const float vy = 1.255f;
-    helm_patch(m, unlit(DARK), 0, vy, 0.80f, 0.118f, 3.2f, 0.007f, 0, BONE_HEAD);
-    helm_frame(m, trim(GOLD), vy, 0.82f, 0.128f, 3.2f, 0.020f);
+    const float vy = EYE_Y;
+    helm_patch(m, h, unlit(DARK), 0, vy, 0.80f, 0.118f, 3.2f, 0.007f, 0, BONE_HEAD);
+    helm_frame(m, h, trim(GOLD), vy, 0.82f, 0.128f, 3.2f, 0.020f);
     for (int side = 0; side < 2; side++) {
         const float sx = side ? -1.0f : 1.0f;
-        helm_patch(m, unlit(EYE), sx * 0.315f, vy, 0.125f, 0.082f, 2.3f, 0.016f, 0.006f, (uint8_t)(BONE_EYE + side));
+        helm_patch(m, h, unlit(EYE), sx * 0.315f, vy, 0.125f, 0.082f, 2.3f, 0.016f, 0.006f, (uint8_t)(BONE_EYE + side));
         for (int i = 0; i < 3; i++) {
-            helm_patch(m, unlit(DARK), sx * (0.17f + 0.13f * (float)i), 1.083f + 0.004f * (float)i, 0.034f, 0.015f, 2, 0.004f, 0, BONE_HEAD);
+            helm_patch(m, h, unlit(DARK), sx * (0.17f + 0.13f * (float)i), 1.083f + 0.004f * (float)i, 0.034f, 0.015f, 2, 0.004f, 0, BONE_HEAD);
         }
-        mesh_blob(m, trim(GOLD), trans44(helm_point(sx * 1.35f, vy, -0.005f)), v3(0.045f, 0.045f, 0.045f), 2, 2, 10, BONE_HEAD);
     }
 
     // golden crest from the visor over the top to the back
@@ -124,8 +138,8 @@ static void build_head(mesh_t* m) {
         // project a ray from the helmet center onto the profile
         float r = 0.2f;
         for (int j = 0; j < 12; j++) {
-            const float y = clampf(1.26f + r * sinf(a), 1.0f, HELM_TOP - 0.0005f);
-            const float pr = curve(helm_profile, COUNTOF(helm_profile), y);
+            const float y = clampf(1.26f + r * sinf(a), 1.0f, ROUND_TOP - 0.0005f);
+            const float pr = curve(h->knots, h->num, y);
             const float d = sqrtf(pr * pr + (y - 1.26f) * (y - 1.26f));
             r = mixf(r, d, 0.5f);
         }
@@ -162,6 +176,77 @@ static void build_head(mesh_t* m) {
         colors[i] = t < 0.72f ? RED : 0xF2643C;
     }
     mesh_tube(m, cloth(RED), plume, P, 18, colors, false);
+
+    // the shadows of small details would look like mesh errors
+    m->num_shadow_indices = m->num_indices;
+    mesh_blob(m, trim(GOLD), trans44(helm_point(h, 1.35f, vy, -0.005f)), v3(0.045f, 0.045f, 0.045f), 2, 2, 10, BONE_HEAD);
+    mesh_blob(m, trim(GOLD), trans44(helm_point(h, -1.35f, vy, -0.005f)), v3(0.045f, 0.045f, 0.045f), 2, 2, 10, BONE_HEAD);
+}
+
+// a slightly raised metal strip which follows the helmet surface, wider at the ends
+static void helm_strip(mesh_t* m, const helm_t* h, style_t st, bool vertical, float from, float to, float half_w, float flare) {
+    enum { N = 24 };
+    ring_t rings[N];
+    for (int i = 0; i < N; i++) {
+        const float t = (float)i / (N - 1), s = mixf(from, to, t);
+        const float angle = vertical ? 0.0f : s, y = vertical ? s : EYE_Y;
+        const float w = half_w + flare * powf(fabsf(2.0f * t - 1.0f), 5.0f);
+        const vec3_t out = v3(sinf(angle), 0, cosf(angle));
+        rings[i] = (ring_t){ helm_point(h, angle, y, 0), vertical ? v3(w, 0, 0) : v3(0, w, 0), mul3(out, vertical ? 0.016f : 0.021f), 6, BONE_HEAD, BONE_HEAD, 0 };
+    }
+    mesh_tube(m, st, rings, N, 20, 0, false);
+}
+
+static void helm_rivet(mesh_t* m, const helm_t* h, uint32_t color, float angle, float y, float offset) {
+    mesh_blob(m, trim(color), trans44(helm_point(h, angle, y, offset)), v3(0.015f, 0.015f, 0.015f), 2, 2, 6, BONE_HEAD);
+}
+
+// crusader style bucket helmet: flat top, a cross on the front and two eye slits
+void knight_bucket_helmet_build(mesh_t* m) {
+    const helm_t* h = &bucket_helm;
+    enum { SIDE = 16 };
+    // the top plate has a beveled edge
+    static const struct { float r, y; } top[] = { { 0.314f, 1.584f }, { 0.306f, 1.598f }, { 0.289f, 1.607f }, { 0.268f, 1.610f }, { 0.140f, 1.618f }, { 0.0f, 1.620f } };
+    ring_t rings[SIDE + COUNTOF(top)];
+    for (int i = 0; i < COUNTOF(rings); i++) {
+        const float y = i < SIDE ? mixf(1.0f, 1.57f, (float)i / (SIDE - 1)) : top[i - SIDE].y;
+        const float r = i < SIDE ? curve(h->knots, h->num, y) : top[i - SIDE].r;
+        rings[i] = (ring_t){ v3(0, y, 0), v3(r, 0, 0), v3(0, 0, r), 2, BONE_HEAD, BONE_HEAD, 0 };
+    }
+    mesh_tube(m, metal(STEEL), rings, COUNTOF(rings), 48, 0, false);
+
+    // all the flat details don't cast shadows, these would look like mesh errors
+    m->num_shadow_indices = m->num_indices;
+
+    // riveted seams, and a golden rim at the bottom
+    mesh_hoop(m, trim(STEEL_D), v3(0, 1.547f, 0), 0.321f, 0.321f, 0.011f, 0.031f, 5, BONE_HEAD);
+    mesh_hoop(m, trim(STEEL_D), v3(0, EYE_Y, 0), 0.352f, 0.352f, 0.009f, 0.026f, 5, BONE_HEAD);
+    mesh_hoop(m, trim(GOLD), v3(0, 1.022f, 0), 0.318f, 0.318f, 0.020f, 0.027f, 3, BONE_HEAD);
+
+    // the cross, the horizontal bar is thicker to cover the vertical bar
+    helm_strip(m, h, trim(GOLD), true, 1.03f, 1.584f, 0.031f, 0.020f);
+    helm_strip(m, h, trim(GOLD), false, -1.12f, 1.12f, 0.090f, 0.024f);
+
+    for (int i = 0; i < 12; i++) {
+        helm_rivet(m, h, STEEL, 2.0f * PI * ((float)i + 0.5f) / 12.0f, 1.547f, 0.013f);
+    }
+    for (int i = 0; i < 7; i++) {
+        helm_rivet(m, h, STEEL, mixf(1.45f, 2.0f * PI - 1.45f, (float)i / 6.0f), EYE_Y, 0.008f);
+    }
+    for (int side = 0; side < 2; side++) {
+        const float sx = side ? -1.0f : 1.0f;
+        const float angle = asinf(EYE_X / 0.352f);
+        helm_patch(m, h, unlit(DARK), sx * (angle + 0.050f), EYE_Y, 0.30f, 0.068f, 3.5f, 0.028f, 0, BONE_HEAD);
+        helm_patch(m, h, unlit(EYE), sx * angle, EYE_Y, 0.115f, 0.050f, 2.3f, 0.033f, 0.005f, (uint8_t)(BONE_EYE + side));
+        helm_rivet(m, h, STEEL, sx * 1.03f, EYE_Y + 0.066f, 0.019f);
+        helm_rivet(m, h, STEEL, sx * 1.03f, EYE_Y - 0.066f, 0.019f);
+        // breathing holes
+        for (int i = 0; i < 7; i++) {
+            const bool upper = i < 4;
+            const float a = upper ? 0.20f + 0.13f * (float)i : 0.265f + 0.13f * (float)(i - 4);
+            helm_patch(m, h, unlit(DARK), sx * a, upper ? 1.122f : 1.075f, 0.032f, 0.013f, 2, 0.004f, 0, BONE_HEAD);
+        }
+    }
 }
 
 //=== torso ===================================================================
@@ -407,7 +492,6 @@ static void build_shield(mesh_t* m) {
 }
 
 void knight_mesh_build(mesh_t* m) {
-    build_head(m);
     build_torso(m);
     build_limbs(m, 0);
     build_limbs(m, 1);

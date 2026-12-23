@@ -21,6 +21,7 @@ typedef struct {
     uint16_t* indices;
     int num_verts, cap_verts;
     int num_indices, cap_indices;
+    int num_shadow_indices; // everything after this doesn't cast a shadow, 0 means that everything does
 } mesh_t;
 
 typedef struct {
@@ -60,5 +61,7 @@ void mesh_blob(mesh_t* m, style_t st, mat44_t xf, vec3_t half, float pow_xz, flo
 // horizontal ring around the Y axis
 void mesh_hoop(mesh_t* m, style_t st, vec3_t c, float rx, float rz, float half_w, float half_h, float power, uint8_t bone);
 
-void knight_mesh_build(mesh_t* m);
+void knight_mesh_build(mesh_t* m);              // without a helmet
+void knight_round_helmet_build(mesh_t* m);
+void knight_bucket_helmet_build(mesh_t* m);
 void scene_mesh_build(mesh_t* m);

@@ -6,6 +6,7 @@
 //  action=[slash|smash|spin|cheer|dance|block|jump|walk|run]  trigger an action...
 //  freeze=[seconds]    ...and freeze the simulation at that time
 //  yaw=, pitch=, dist= camera position in degrees and meters
+//  helmet=[bucket|round]
 //------------------------------------------------------------------------------
 #include <stdlib.h>
 #include <string.h>
@@ -34,7 +35,9 @@ _Static_assert(sizeof(((vs_params_t*)0)->bones) == sizeof(((knight_t*)0)->skin),
 #endif
 
 typedef struct { float pos[3], alpha, across; } trail_vertex_t;
-typedef struct { sg_buffer vbuf, ibuf; int num_indices; } drawable_t;
+typedef struct { sg_buffer vbuf, ibuf; int num_indices, num_shadow_indices; } drawable_t;
+
+typedef enum { HELMET_BUCKET, HELMET_ROUND, NUM_HELMETS } helmet_t;
 
 static struct {
     struct {
@@ -42,15 +45,17 @@ static struct {
         sg_pipeline shadow, toon, outline, sky, ground, trail;
         sg_view shadow_tex;
         sg_sampler shadow_smp;
-        drawable_t knight, scene, cape;
+        drawable_t knight, helmets[NUM_HELMETS], scene, cape;
         sg_buffer trail_buf;
     } gfx;
     knight_t knight;
     knight_input_t input;
     struct { float yaw, pitch, dist; vec3_t center; } cam;
     struct { int num; float x, y, spread; } touch;  // center and spread of all active touches
+    struct { bool active; float x, y; } tap;
     bool keys[SAPP_MAX_KEYCODES];
     bool frozen, demo, help;
+    helmet_t helmet;
     float accum;
     struct { int step; float time; } script;
 } state;
@@ -83,6 +88,7 @@ static drawable_t make_drawable(void (*build)(mesh_t*), const char* vertices_lab
             .label = indices_label,
         }),
         .num_indices = mesh.num_indices,
+        .num_shadow_indices = mesh.num_shadow_indices > 0 ? mesh.num_shadow_indices : mesh.num_indices,
     };
     free(mesh.verts);
     free(mesh.indices);
@@ -92,6 +98,8 @@ static drawable_t make_drawable(void (*build)(mesh_t*), const char* vertices_lab
 static void init_gfx(void) {
     const sg_backend backend = sg_query_backend();
     state.gfx.knight = make_drawable(knight_mesh_build, "knight-vertices", "knight-indices");
+    state.gfx.helmets[HELMET_BUCKET] = make_drawable(knight_bucket_helmet_build, "bucket-helmet-vertices", "bucket-helmet-indices");
+    state.gfx.helmets[HELMET_ROUND] = make_drawable(knight_round_helmet_build, "round-helmet-vertices", "round-helmet-indices");
     state.gfx.scene = make_drawable(scene_mesh_build, "scene-vertices", "scene-indices");
     uint16_t cape_indices[CAPE_NUM_INDICES];
     knight_cape_indices(cape_indices);
@@ -99,6 +107,7 @@ static void init_gfx(void) {
         .vbuf = sg_make_buffer(&(sg_buffer_desc){ .usage.write_transient = true, .size = CAPE_NUM_VERTS * sizeof(vertex_t), .label = "cape-vertices" }),
         .ibuf = sg_make_buffer(&(sg_buffer_desc){ .usage.index_buffer = true, .data = SG_RANGE(cape_indices), .label = "cape-indices" }),
         .num_indices = CAPE_NUM_INDICES,
+        .num_shadow_indices = CAPE_NUM_INDICES,
     };
     state.gfx.trail_buf = sg_make_buffer(&(sg_buffer_desc){
         .usage.write_transient = true,
@@ -218,9 +227,9 @@ static int update_trail_buffer(void) {
     return num;
 }
 
-static void draw_meshes(sg_pipeline pip, bool textured, const vs_params_t* vs_params, const fs_params_t* fs_params) {
+static void draw_meshes(sg_pipeline pip, bool shadow_pass, bool textured, const vs_params_t* vs_params, const fs_params_t* fs_params) {
     sg_apply_pipeline(pip);
-    const drawable_t* items[] = { &state.gfx.knight, &state.gfx.cape, &state.gfx.scene };
+    const drawable_t* items[] = { &state.gfx.knight, &state.gfx.helmets[state.helmet], &state.gfx.cape, &state.gfx.scene };
     for (int i = 0; i < COUNTOF(items); i++) {
         sg_bindings bind = { .vertex_buffers[0] = items[i]->vbuf, .index_buffer = items[i]->ibuf };
         if (textured) {
@@ -232,7 +241,7 @@ static void draw_meshes(sg_pipeline pip, bool textured, const vs_params_t* vs_pa
             sg_apply_uniforms(UB_vs_params, &(sg_range){ vs_params, sizeof(*vs_params) });
             if (fs_params) { sg_apply_uniforms(UB_fs_params, &(sg_range){ fs_params, sizeof(*fs_params) }); }
         }
-        sg_draw(0, items[i]->num_indices, 1);
+        sg_draw(0, shadow_pass ? items[i]->num_shadow_indices : items[i]->num_indices, 1);
     }
 }
 
@@ -289,25 +298,26 @@ static void render(void) {
         sdtx_color3b(30, 50, 80);
         // the keyboard help neither fits nor makes sense on phones
         const bool narrow = sapp_widthf() / sapp_dpi_scale() < 560.0f;
-        sdtx_puts(narrow ? "Drag: orbit\nPinch: zoom\n" :
+        sdtx_puts(narrow ? "Drag: orbit\nPinch: zoom\nTap: switch helmet\n" :
                   "WASD    run (Right Shift: walk)\n"
                   "Space   jump\n"
                   "LShift  attack, repeat for combo\n"
                   "K       whirlwind\n"
                   "L       block (hold)\n"
                   "C / V   cheer / dance\n"
+                  "X       switch helmet\n"
                   "Mouse   orbit and zoom\n"
                   "Tab     demo mode\n"
                   "H       hide help\n");
     }
 
     sg_begin_pass(&state.gfx.shadow_pass);
-    draw_meshes(state.gfx.shadow, false, &vs_params, 0);
+    draw_meshes(state.gfx.shadow, true, false, &vs_params, 0);
     sg_end_pass();
 
     sg_begin_pass(&(sg_pass){ .action.colors[0].load_action = SG_LOADACTION_DONTCARE, .swapchain = sglue_swapchain(), .label = "display-pass" });
-    draw_meshes(state.gfx.toon, true, &vs_params, &fs_params);
-    draw_meshes(state.gfx.outline, false, &vs_params, 0);
+    draw_meshes(state.gfx.toon, false, true, &vs_params, &fs_params);
+    draw_meshes(state.gfx.outline, false, false, &vs_params, 0);
     sg_apply_pipeline(state.gfx.ground);
     sg_apply_bindings(&shadow_bind);
     sg_apply_uniforms(UB_vs_params, &SG_RANGE(vs_params));
@@ -430,6 +440,7 @@ static void init(void) {
     knight_init(&state.knight);
     state.demo = true;
     state.help = !sargs_exists("nohelp");
+    state.helmet = 0 == strcmp(sargs_value("helmet"), "round") ? HELMET_ROUND : HELMET_BUCKET;
     state.cam.yaw = vecmath_radians(float_arg("yaw", 28.0f));
     state.cam.pitch = vecmath_radians(float_arg("pitch", 12.0f));
     state.cam.dist = float_arg("dist", 5.2f);
@@ -455,7 +466,9 @@ static void zoom_camera(float scale) {
     state.cam.dist = clampf(state.cam.dist * scale, 1.8f, 12.0f);
 }
 
-// drag to orbit, pinch to zoom
+static void switch_helmet(void) { state.helmet = (state.helmet + 1) % NUM_HELMETS; }
+
+// drag to orbit, pinch to zoom, tap to switch the helmet
 static void touch_camera(const sapp_event* ev) {
     const bool ended = ev->type == SAPP_EVENTTYPE_TOUCHES_ENDED || ev->type == SAPP_EVENTTYPE_TOUCHES_CANCELLED;
     int num = 0;
@@ -476,6 +489,15 @@ static void touch_camera(const sapp_event* ev) {
         orbit_camera((x - state.touch.x) * to_points, (y - state.touch.y) * to_points);
         if (num > 1 && spread > 1.0f) { zoom_camera(state.touch.spread / spread); }
     }
+    // a tap is a single finger which hardly moves
+    if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN) {
+        state.tap.active = num == 1; state.tap.x = x; state.tap.y = y;
+    } else if (ev->type == SAPP_EVENTTYPE_TOUCHES_MOVED) {
+        if (hypotf(x - state.tap.x, y - state.tap.y) > 10.0f * sapp_dpi_scale()) { state.tap.active = false; }
+    } else {
+        if (state.tap.active && ev->type == SAPP_EVENTTYPE_TOUCHES_ENDED) { switch_helmet(); }
+        state.tap.active = false;
+    }
     state.touch.num = num; state.touch.x = x; state.touch.y = y; state.touch.spread = spread;
 }
 
@@ -487,6 +509,7 @@ static void event(const sapp_event* ev) {
             switch (ev->key_code) {
                 case SAPP_KEYCODE_ESCAPE: if (!IS_WEB) { sapp_request_quit(); } return;
                 case SAPP_KEYCODE_H: state.help = !state.help; return;
+                case SAPP_KEYCODE_X: switch_helmet(); return;
                 case SAPP_KEYCODE_TAB:
                     state.demo = !state.demo;
                     state.script.step = 0; state.script.time = 0;

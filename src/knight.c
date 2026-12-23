@@ -406,7 +406,8 @@ static void solve_skeleton(knight_t* k) {
         const float blink = k->blink_timer < 0.14f ? fabsf(k->blink_timer / 0.07f - 1.0f) : 1.0f;
         const vec3_t eye = mirror_x(joint_eye, side);
         mat44_t e = mul44(scale44(1.0f, fmaxf(p->eye_open * blink, 0.06f), 1.0f), euler44(v3(0, 0, sx * p->eye_angry)));
-        e = mul44(e, trans44(add3(sub3(eye, joint_head), v3(p->look_x, p->look_y, -fabsf(p->look_x) * 0.25f))));
+        e = mul44(e, trans44(add3(sub3(eye, joint_head), v3(0, p->look_y, 0))));
+        e = mul44(e, euler44(v3(0, p->look_x / joint_eye.z, 0)));     // slide around the helmet
         f[BONE_EYE + side] = mul44(e, f[BONE_HEAD]);
     }
     for (int i = BONE_HIPS; i < BONE_PLUME; i++) { k->frames[i] = mul44(f[i], model); }
