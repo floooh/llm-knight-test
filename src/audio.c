@@ -57,6 +57,22 @@ static float metal(float t, float base, float time) {
     return v * 0.35f;
 }
 
+// heavy iron: low partials which ring for a long time, each one is a slightly
+// detuned pair so that the sound is slowly beating
+static float clong(float t) {
+    static const struct { float freq, gain, time; } partials[] = {
+        { 98, 0.55f, 0.75f }, { 187, 1.00f, 0.70f }, { 271, 0.80f, 0.55f }, { 394, 0.65f, 0.42f },
+        { 533, 0.45f, 0.30f }, { 742, 0.30f, 0.18f }, { 1130, 0.18f, 0.09f }, { 1720, 0.10f, 0.04f },
+    };
+    float v = 0;
+    for (int i = 0; i < COUNTOF(partials); i++) {
+        const float w = 2.0f * PI * partials[i].freq * t;
+        v += partials[i].gain * decay(t, partials[i].time) * (sinf(w) + 0.6f * sinf(w * 1.009f));
+    }
+    // a soft attack avoids a click
+    return 0.35f * v * smoothf(0, 0.004f, t);
+}
+
 // low drum-like hit with falling pitch
 static float thump(float t, float f0, float f1, float pitch_time, float time) {
     const float phase = f1 * t + (f0 - f1) * pitch_time * (1.0f - decay(t, pitch_time));
@@ -68,7 +84,7 @@ static void synthesize(sound_t sound, float duration, float level, float rate) {
     free(s->samples);
     s->num = (int)(duration * rate);
     s->samples = calloc((size_t)s->num + 1, sizeof(float));     // one extra sample for interpolation
-    filter_t f = { 0 }, f2 = { 0 };
+    filter_t f = { 0 };
     float phase = 0, peak = 0;
     for (int i = 0; i < s->num; i++) {
         const float t = (float)i / rate, u = t / duration;
@@ -85,10 +101,9 @@ static void synthesize(sound_t sound, float duration, float level, float rate) {
                 break;
             }
             case SOUND_SMASH:
-                filter(&f, noise(), 200.0f + 2600.0f * decay(t, 0.07f), 0.7f, rate);
-                filter(&f2, rnd() < 0.012f ? noise() * 6.0f : 0.0f, 1500.0f, 1.2f, rate);   // falling rubble
-                v = 1.1f * thump(t, 170, 42, 0.05f, 0.20f) + 0.8f * f.low * decay(t, 0.10f)
-                  + 0.5f * f2.band * decay(t - 0.05f, 0.18f) + 0.28f * metal(t, 620, 0.30f);
+                // a short dull burst for the ground hit, and a big slab of iron
+                filter(&f, noise(), 120.0f + 900.0f * decay(t, 0.03f), 0.7f, rate);
+                v = 0.9f * thump(t, 190, 48, 0.04f, 0.16f) + 0.6f * f.low * decay(t, 0.045f) + 0.9f * clong(t);
                 break;
             case SOUND_JUMP:
                 phase += (210.0f + 330.0f * u) / rate;
@@ -129,7 +144,7 @@ void audio_synthesize(float rate) {
     memset(audio.voices, 0, sizeof(audio.voices));
     synthesize(SOUND_STEP, 0.18f, 0.30f, rate);
     synthesize(SOUND_WHOOSH, 0.30f, 0.45f, rate);
-    synthesize(SOUND_SMASH, 1.00f, 0.95f, rate);
+    synthesize(SOUND_SMASH, 2.20f, 0.95f, rate);
     synthesize(SOUND_JUMP, 0.20f, 0.30f, rate);
     synthesize(SOUND_LAND, 0.35f, 0.65f, rate);
     synthesize(SOUND_SHIELD, 0.55f, 0.45f, rate);
