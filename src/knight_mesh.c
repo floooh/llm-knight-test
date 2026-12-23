@@ -165,20 +165,66 @@ static void build_head(mesh_t* m) {
 }
 
 //=== torso ===================================================================
-static void build_torso(mesh_t* m) {
-    static const lathe_t torso[] = {
-        { 0.52f, 0.0f, 0.0f, 0 }, { 0.525f, 0.18f, 0.15f, 0 }, { 0.60f, 0.215f, 0.180f, 0.004f }, { 0.70f, 0.240f, 0.205f, 0.010f },
-        { 0.79f, 0.245f, 0.205f, 0.008f }, { 0.88f, 0.215f, 0.170f, 0 }, { 0.95f, 0.15f, 0.13f, 0 }, { 1.0f, 0.12f, 0.12f, 0 },
+static const lathe_t torso[] = {
+    { 0.52f, 0.0f, 0.0f, 0 }, { 0.525f, 0.18f, 0.15f, 0 }, { 0.60f, 0.215f, 0.180f, 0.004f }, { 0.70f, 0.240f, 0.205f, 0.010f },
+    { 0.79f, 0.245f, 0.205f, 0.008f }, { 0.88f, 0.215f, 0.170f, 0 }, { 0.95f, 0.15f, 0.13f, 0 }, { 1.0f, 0.12f, 0.12f, 0 },
+};
+#define TORSO_POWER (2.3f)
+
+// the front side of the torso
+static float torso_z(float x, float y) {
+    knot_t kx[COUNTOF(torso)], kz[COUNTOF(torso)], ko[COUNTOF(torso)];
+    for (int i = 0; i < COUNTOF(torso); i++) {
+        kx[i] = (knot_t){ torso[i].y, torso[i].rx };
+        kz[i] = (knot_t){ torso[i].y, torso[i].rz };
+        ko[i] = (knot_t){ torso[i].y, torso[i].z };
+    }
+    const float u = fminf(fabsf(x) / curve(kx, COUNTOF(kx), y), 1.0f);
+    return curve(ko, COUNTOF(ko), y) + curve(kz, COUNTOF(kz), y) * powf(1.0f - powf(u, TORSO_POWER), 1.0f / TORSO_POWER);
+}
+
+// a flat block on the chest, bent along the torso
+static void chest_block(mesh_t* m, uint32_t color, float x0, float x1, float y0, float y1, float height) {
+    enum { N = 9 };
+    pvert_t v[N][4];
+    for (int i = 0; i < N; i++) {
+        const float x = mixf(x0, x1, (float)i / (N - 1));
+        for (int j = 0; j < 4; j++) {
+            const float y = (j == 0 || j == 3) ? y0 : y1;
+            v[i][j] = (pvert_t){ v3(x, y, torso_z(x, y) + (j < 2 ? height : -0.02f)), BONE_CHEST, BONE_CHEST, 0 };
+        }
+    }
+    mesh_grid(m, (style_t){ color, MAT_CLOTH, 0.0f, HARD }, &v[0][0], N, 4, 0, false);
+}
+
+// the sokol logo: a pixelated 'S' with a drop shadow
+static void build_logo(mesh_t* m) {
+    static const struct { int row, col, num; uint32_t color; } runs[] = {
+        { 0, 1, 4, 0xFF7043 },
+        { 1, 0, 2, 0xFFA726 }, { 1, 4, 2, 0xFFA726 },
+        { 2, 0, 2, 0xFFEE58 },
+        { 3, 1, 4, 0xD4E157 },
+        { 4, 4, 2, 0x9CCC65 },
+        { 5, 0, 2, 0x66BB6A }, { 5, 4, 2, 0x66BB6A },
+        { 6, 1, 4, 0x42A5F5 },
     };
-    lathe(m, cloth(BLUE), 0, torso, COUNTOF(torso), 2.3f, BONE_CHEST);
+    const float size = 0.029f, left = -3.0f * size, top = 0.735f + 3.5f * size, shadow = size / 3.0f;
+    for (int i = 0; i < COUNTOF(runs); i++) {
+        const float x0 = left + (float)runs[i].col * size, x1 = x0 + (float)runs[i].num * size;
+        const float y1 = top - (float)runs[i].row * size, y0 = y1 - size;
+        chest_block(m, runs[i].color, x0, x1, y0, y1, 0.012f);
+        chest_block(m, DARK, x0 + shadow, x1 + shadow, y0 - shadow, y1 - shadow, 0.005f);
+    }
+}
+
+static void build_torso(mesh_t* m) {
+    lathe(m, cloth(BLUE), 0, torso, COUNTOF(torso), TORSO_POWER, BONE_CHEST);
     mesh_hoop(m, metal(STEEL), v3(0, 0.935f, 0), 0.175f, 0.15f, 0.045f, 0.035f, 2.2f, BONE_CHEST);
 
-    // emblem on the chest
-    const style_t gold = trim(GOLD);
-    mesh_blob(m, gold, mul44(euler44(v3(-0.03f, 0, 0)), trans44(v3(0, 0.735f, 0.208f))), v3(0.024f, 0.088f, 0.016f), 4, 5, 8, BONE_CHEST);
-    mesh_blob(m, gold, trans44(v3(0, 0.76f, 0.206f)), v3(0.070f, 0.024f, 0.016f), 4, 5, 8, BONE_CHEST);
+    build_logo(m);
 
     // belt and buckle
+    const style_t gold = trim(GOLD);
     mesh_hoop(m, cloth(LEATHER), v3(0, 0.555f, 0), 0.207f, 0.175f, 0.020f, 0.036f, 5, BONE_HIPS);
     mesh_blob(m, gold, trans44(v3(0, 0.555f, 0.192f)), v3(0.052f, 0.046f, 0.018f), 5, 5, 8, BONE_HIPS);
     mesh_blob(m, cloth(LEATHER), mul44(euler44(v3(0, 0.95f, 0)), trans44(v3(0.185f, 0.50f, 0.115f))), v3(0.052f, 0.052f, 0.034f), 4, 3.5f, 10, BONE_HIPS);
