@@ -104,9 +104,9 @@ static pose_t pose_gait(float phase, float run) {
     p.hand_l = v3(0.33f, mixf(0.02f, 0.08f, run) - 0.25f * swing, mixf(0.12f, 0.12f, run) - swing);
     p.hand_r = v3(-0.37f, mixf(-0.01f, 0.05f, run) + 0.25f * swing, mixf(0.08f, 0.02f, run) + swing);
     p.shield = v3(mixf(0.75f, 0.85f, run), 0.08f, mixf(0.60f, 0.45f, run));
-    // sword points up when walking, and trails low behind the body when running,
+    // sword points up when walking, and low and forward when running,
     // the torso twist is mostly removed so that the blade stays calm
-    const vec3_t blade = v3(-0.38f, mixf(0.80f, -0.62f, run), mixf(0.45f + swing, -0.68f, run));
+    const vec3_t blade = v3(mixf(-0.35f, -0.28f, run), mixf(0.80f, -0.16f, run), mixf(0.45f + swing, 0.95f, run));
     p.blade = dir44(euler44(v3(0, -0.8f * run * (p.hips_rot.y + p.chest_rot.y), 0)), blade);
     return p;
 }
