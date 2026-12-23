@@ -49,6 +49,7 @@ The app starts in demo mode, any game key takes over control, `Tab` returns to t
 - `src/mesh.c`: the mesh builder (superellipse tubes, crease-angle normals)
 - `src/knight.glsl`: skinning, toon shading, outlines, shadows, ground, sword trail
 - `src/main.c`: rendering, camera, input, demo script
+- `web/shell.html`: the HTML page around the web version
 
 To look at a single animation frame, pass arguments to the executable, for example
 `action=smash freeze=1.3 yaw=45 dist=4`, or in the browser as URL query:

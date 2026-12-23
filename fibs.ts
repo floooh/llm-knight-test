@@ -2,6 +2,8 @@
 import { Builder, Configurer } from "jsr:@floooh/fibs@^1";
 
 export function configure(c: Configurer) {
+  // the web version uses its own shell.html, see below
+  c.addImportOptions({ emscripten: { useMinimalShellFile: false } });
   c.addImport({
     name: "extras",
     url: "https://github.com/floooh/fibs-extras",
@@ -37,5 +39,8 @@ export function build(b: Builder) {
       args: { src: "knight.glsl", outDir: shdcOutDir },
     });
     t.addIncludeDirectories([shdcOutDir]);
+    if (b.isEmscripten()) {
+      t.addLinkOptions([`--shell-file=${b.projectDir()}/web/shell.html`]);
+    }
   });
 }
