@@ -12,6 +12,9 @@
 
 A small 3D character animation test: a cartoony knight, entirely procedural (no asset files).
 
+The web version is a 249 KB WASM file (100 KB gzipped) plus 30 KB of Javascript (11 KB gzipped),
+and that's everything: mesh, animations and shaders are all in there.
+
 Needs [Deno](https://deno.com), CMake and a C compiler:
 
 ```
