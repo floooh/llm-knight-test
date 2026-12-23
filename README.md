@@ -25,7 +25,9 @@ cd llm-knight-test
 ./fibs run knight
 ```
 
-So far only tested on macOS and in Chrome.
+Tested on macOS, Windows, Linux and in Chrome.
+
+On Linux, the X11, OpenGL and PulseAudio development packages are also needed.
 
 For the web version, also install http-server (`npm install -g http-server`), then:
 
