@@ -530,7 +530,6 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         .init_cb = init, .frame_cb = frame, .cleanup_cb = IS_WEB ? 0 : cleanup, .event_cb = event,
         .width = 1024, .height = 768,
         .sample_count = 4,
-        .high_dpi = true,
         .window_title = "Sokol Knight",
         .icon.sokol_default = true,
         .logger.func = slog_func,
