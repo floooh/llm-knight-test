@@ -101,9 +101,10 @@ static pose_t pose_gait(float phase, float run) {
     p.chest_rot = v3(mixf(0.03f, 0.10f, run), mixf(0.34f, 0.55f, run) * c, mixf(0.07f, 0.05f, run) * s);
     p.head_rot = v3(mixf(-0.03f, -0.20f, run) + 0.03f * sinf(2.0f * w * phase), mixf(-0.16f, -0.28f, run) * c, mixf(-0.05f, -0.03f, run) * s);
     const float swing = mixf(0.10f, 0.15f, run) * c;
-    p.hand_l = v3(0.33f, mixf(0.02f, 0.08f, run) - 0.25f * swing, mixf(0.12f, 0.12f, run) - swing);
+    // shield arm hangs lower and swings less, to keep the shield's top edge away from shoulder and helmet
+    p.hand_l = v3(mixf(0.36f, 0.40f, run), -0.02f - 0.25f * swing, 0.13f - mixf(0.8f, 0.65f, run) * swing);
     p.hand_r = v3(-0.37f, mixf(-0.01f, 0.05f, run) + 0.25f * swing, mixf(0.08f, 0.02f, run) + swing);
-    p.shield = v3(mixf(0.75f, 0.85f, run), 0.08f, mixf(0.60f, 0.45f, run));
+    p.shield = v3(mixf(0.75f, 0.85f, run), mixf(0.04f, 0.0f, run), mixf(0.60f, 0.45f, run));
     // sword points up when walking, and low and forward when running,
     // the torso twist is mostly removed so that the blade stays calm
     const vec3_t blade = v3(mixf(-0.35f, -0.28f, run), mixf(0.80f, -0.16f, run), mixf(0.45f + swing, 0.95f, run));
@@ -158,7 +159,7 @@ static pose_t pose_dance(float t) {
     p.foot_l_rot = v3(0.4f * smoothf(0.3f, 1, -s), 0.35f, 0); p.foot_r_rot = v3(0.4f * smoothf(0.3f, 1, s), -0.35f, 0);
     p.chest_rot = v3(0.04f, -0.20f * s, 0.24f * s);
     p.head_rot = v3(0.08f * cosf(2.0f * w), 0.1f * s, -0.26f * s);
-    p.hand_l = v3(0.46f, 0.30f + 0.20f * s, 0.18f); p.hand_r = v3(-0.49f, 0.29f - 0.19f * s, 0.20f);
+    p.hand_l = v3(0.54f, 0.13f + 0.12f * s, 0.20f); p.hand_r = v3(-0.49f, 0.29f - 0.19f * s, 0.20f);
     p.shield = v3(0.55f, 0.15f, 0.85f);
     p.blade = v3(-0.35f + 0.35f * s, 1.0f, 0.25f);
     p.squash = 0.05f * (bounce - 0.6f);
@@ -247,12 +248,12 @@ static void build_clips(void) {
     p = stand;
     p.eye_open = 0.52f; p.eye_angry = 0.42f;
     p.hips = v3(0, -0.14f, -0.02f); p.hips_rot = v3(0.25f, 0, 0); p.chest_rot = v3(0.25f, -0.2f, 0); p.head_rot = v3(-0.25f, 0.15f, 0);
-    p.hand_r = v3(-0.34f, 0.00f, -0.12f); p.blade = v3(-0.35f, 0.2f, -0.9f); p.hand_l = v3(0.40f, 0.02f, 0.02f); p.squash = -0.10f;
+    p.hand_r = v3(-0.34f, 0.00f, -0.12f); p.blade = v3(-0.35f, 0.2f, -0.9f); p.hand_l = v3(0.47f, 0.08f, 0.10f); p.squash = -0.10f;
     key(c, 0, p);
     key(c, 0.12f, p);
     p.hips = v3(0, 0.42f, 0.02f); p.hips_rot = v3(-0.22f, 0, 0); p.chest_rot = v3(-0.30f, 0, 0); p.head_rot = v3(0.30f, 0, 0);
     p.foot_l = v3(0.04f, 0.50f, -0.02f); p.foot_r = v3(-0.04f, 0.42f, -0.16f); p.foot_l_rot = v3(0.5f, 0.2f, 0); p.foot_r_rot = v3(0.8f, -0.2f, 0);
-    p.hand_r = v3(-0.49f, 0.53f, 0.08f); p.blade = v3(-0.08f, 0.45f, -0.9f); p.hand_l = v3(0.42f, 0.42f, 0.16f); p.squash = 0.10f;
+    p.hand_r = v3(-0.49f, 0.53f, 0.08f); p.blade = v3(-0.08f, 0.45f, -0.9f); p.hand_l = v3(0.54f, 0.22f, 0.12f); p.squash = 0.10f;
     key(c, 0.34f, p);
     p.hips.y = 0.50f; p.hips_rot.x = -0.26f; p.blade = v3(-0.08f, 0.20f, -1.0f); p.squash = 0.02f;
     p.foot_l = v3(0.04f, 0.56f, 0.06f); p.foot_r = v3(-0.04f, 0.52f, -0.10f);
@@ -281,14 +282,14 @@ static void build_clips(void) {
     key(c, 0.20f, p);
     p.hips = v3(0, 0.02f, 0); p.hips_rot = v3(0, 0, 0.06f); p.chest_rot = v3(0, 0, 0.10f); p.head_rot = v3(0, 0.25f, 0);
     p.foot_l = v3(-0.05f, 0.06f, 0.02f); p.foot_l_rot = v3(0.45f, 0, 0); p.foot_r = v3(-0.02f, 0.18f, -0.10f); p.foot_r_rot = v3(0.8f, 0, 0);
-    p.hand_r = v3(-0.62f, 0.26f, 0.06f); p.blade = v3(-1, 0.02f, 0.10f); p.hand_l = v3(0.58f, 0.26f, 0.06f); p.shield = v3(0.9f, 0, 0.35f);
+    p.hand_r = v3(-0.62f, 0.26f, 0.06f); p.blade = v3(-1, 0.02f, 0.10f); p.hand_l = v3(0.60f, 0.17f, 0.06f); p.shield = v3(0.9f, 0, 0.35f);
     p.spin = 1.0f; p.squash = 0.04f;
     key(c, 0.34f, p);
     p.spin = 2.0f * 2.0f * PI - 0.8f;
     key(c, 0.94f, p);
     p = stand;
     p.hips = v3(0.01f, -0.10f, 0); p.chest_rot = v3(0.08f, 0.35f, 0.05f); p.head_rot = v3(0, -0.35f, 0); p.foot_l = v3(0.06f, 0, 0.10f); p.foot_r = v3(-0.08f, 0, -0.10f);
-    p.hand_r = v3(-0.45f, 0.14f, 0.22f); p.blade = v3(-0.55f, 0.02f, 0.80f); p.hand_l = v3(0.44f, 0.10f, 0.08f);
+    p.hand_r = v3(-0.45f, 0.14f, 0.22f); p.blade = v3(-0.55f, 0.02f, 0.80f); p.hand_l = v3(0.50f, 0.02f, 0.14f);
     p.spin = 2.0f * 2.0f * PI; p.squash = -0.05f;
     key(c, 1.08f, p);
     p = stand; p.spin = 2.0f * 2.0f * PI;
