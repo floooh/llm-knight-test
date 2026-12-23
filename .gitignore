@@ -1,0 +1,6 @@
+# DISCLAIMER: this file is LLM generated
+.fibs/
+.vscode/
+CMakeLists.txt
+CMakePresets.json
+.DS_Store
