@@ -104,6 +104,27 @@ static void helm_frame(mesh_t* m, const helm_t* h, style_t st, float y, float ha
     mesh_tube(m, st, rings, N, 10, 0, true);
 }
 
+// center line of the plume, 's' is the position in the bone chain
+static vec3_t plume_point(float s) {
+    knot_t ky[NUM_PLUME + 1], kz[NUM_PLUME + 1];
+    for (int i = 0; i <= NUM_PLUME; i++) {
+        ky[i] = (knot_t){ (float)i, joint_plume[i].y };
+        kz[i] = (knot_t){ (float)i, joint_plume[i].z };
+    }
+    return v3(0, curve(ky, NUM_PLUME + 1, s), curve(kz, NUM_PLUME + 1, s));
+}
+
+// a cross section of the plume at t = 0..1, skinned along the bone chain
+static ring_t plume_ring(float t, float half_x, float half_up) {
+    const float s = t * NUM_PLUME;
+    const vec3_t tangent = norm3(sub3(plume_point(s + 0.05f), plume_point(s - 0.05f)));
+    const vec3_t up = cross3(tangent, v3(1, 0, 0));
+    // each vertex blends between the two bones whose segment centers it lies in between
+    const float bs = clampf(s - 0.5f, 0, NUM_PLUME - 1.001f);
+    const int b = (int)bs;
+    return (ring_t){ plume_point(s), v3(half_x, 0, 0), mul3(up, half_up), 2, (uint8_t)(BONE_PLUME + b), (uint8_t)(BONE_PLUME + b + 1), bs - (float)b };
+}
+
 // helmet with a visor and a plume
 void knight_round_helmet_build(mesh_t* m) {
     const helm_t* h = &round_helm;
@@ -157,22 +178,8 @@ void knight_round_helmet_build(mesh_t* m) {
     static const knot_t width[] = { { 0, 0.025f }, { 0.15f, 0.055f }, { 0.5f, 0.085f }, { 0.8f, 0.07f }, { 1, 0.0f } };
     for (int i = 0; i < P; i++) {
         const float t = (float)i / (P - 1);
-        const float seg = t * NUM_PLUME;
-        knot_t ky[NUM_PLUME + 1], kz[NUM_PLUME + 1];
-        for (int j = 0; j <= NUM_PLUME; j++) {
-            ky[j] = (knot_t){ (float)j, joint_plume[j].y };
-            kz[j] = (knot_t){ (float)j, joint_plume[j].z };
-        }
-        #define PLUME_POS(s) v3(0, curve(ky, NUM_PLUME + 1, s), curve(kz, NUM_PLUME + 1, s))
-        const vec3_t p = PLUME_POS(seg);
-        const vec3_t tangent = norm3(sub3(PLUME_POS(seg + 0.05f), PLUME_POS(seg - 0.05f)));
-        #undef PLUME_POS
-        const vec3_t up = cross3(tangent, v3(1, 0, 0));
         const float w = curve(width, COUNTOF(width), t);
-        // each vertex blends between the two bones whose segment centers it lies in between
-        const float bs = clampf(seg - 0.5f, 0, NUM_PLUME - 1.001f);
-        const int b = (int)bs;
-        plume[i] = (ring_t){ p, v3(w * 0.75f, 0, 0), mul3(up, w * 1.15f), 2, (uint8_t)(BONE_PLUME + b), (uint8_t)(BONE_PLUME + b + 1), bs - (float)b };
+        plume[i] = plume_ring(t, w * 0.75f, w * 1.15f);
         colors[i] = t < 0.72f ? RED : 0xF2643C;
     }
     mesh_tube(m, cloth(RED), plume, P, 18, colors, false);
@@ -201,6 +208,37 @@ static void helm_rivet(mesh_t* m, const helm_t* h, uint32_t color, float angle, 
     mesh_blob(m, trim(color), trans44(helm_point(h, angle, y, offset)), v3(0.015f, 0.015f, 0.015f), 2, 2, 6, BONE_HEAD);
 }
 
+// a flat feather with a notched edge, leaning sideways by 'lean'
+static void build_feather(mesh_t* m, uint32_t color, uint32_t tip_color, float lean, float size) {
+    enum { N = 48, Q = 20 };
+    static const knot_t width[] = { { 0, 0.012f }, { 0.10f, 0.030f }, { 0.25f, 0.080f }, { 0.55f, 0.105f }, { 0.80f, 0.085f }, { 0.93f, 0.045f }, { 1, 0.0f } };
+    ring_t rings[N];
+    uint32_t colors[N];
+    for (int pass = 0; pass < 2; pass++) {
+        // first the vane, then the quill
+        const int num = pass ? Q : N;
+        for (int i = 0; i < num; i++) {
+            const float t = (float)i / (float)(num - 1), len = pass ? t * 0.88f : t;
+            const float notch = t * 6.0f - floorf(t * 6.0f);
+            const float w = curve(width, COUNTOF(width), t) * (t > 0.2f && t < 0.95f ? 1.0f - 0.22f * notch * notch * notch : 1.0f) * size;
+            const float q = 0.009f * (1.0f - 0.6f * t);
+            ring_t ring = pass ? plume_ring(len, 0.026f * size + 0.004f, q) : plume_ring(len, fminf(w, 0.026f * size), w);
+            if (pass == 0) {
+                // narrower on the inside of the bend, otherwise the mesh would fold over there
+                ring.c = add3(ring.c, mul3(ring.v, 0.35f));
+                ring.v = mul3(ring.v, 0.80f);
+            }
+            // scale from the base, lean outwards, and move the base down to the flat top of the helmet
+            const vec3_t base = plume_point(0), d = mul3(sub3(ring.c, base), size);
+            ring.c = add3(v3(0, base.y - 0.055f, base.z), v3(lean * len * (0.5f + 0.5f * len), d.y, d.z));
+            ring.v = add3(ring.v, v3(lean * 2.5f * len3(ring.v) * len, 0, 0));
+            rings[i] = ring;
+            colors[i] = t < 0.75f ? color : tip_color;
+        }
+        mesh_tube(m, pass ? trim(0xFFF0D0) : cloth(color), rings, num, pass ? 8 : 16, pass ? 0 : colors, false);
+    }
+}
+
 // crusader style bucket helmet: flat top, a cross on the front and two eye slits
 void knight_bucket_helmet_build(mesh_t* m) {
     const helm_t* h = &bucket_helm;
@@ -214,6 +252,12 @@ void knight_bucket_helmet_build(mesh_t* m) {
         rings[i] = (ring_t){ v3(0, y, 0), v3(r, 0, 0), v3(0, 0, r), 2, BONE_HEAD, BONE_HEAD, 0 };
     }
     mesh_tube(m, metal(STEEL), rings, COUNTOF(rings), 48, 0, false);
+
+    // three feathers in a golden socket
+    build_feather(m, RED, 0xF2643C, 0.0f, 1.0f);
+    build_feather(m, 0xF4EEE0, 0xD5DCEB, 0.30f, 0.85f);
+    build_feather(m, 0xF4EEE0, 0xD5DCEB, -0.30f, 0.85f);
+    mesh_blob(m, trim(GOLD), trans44(v3(0, 1.632f, -0.03f)), v3(0.055f, 0.035f, 0.055f), 2, 2.5f, 10, BONE_HEAD);
 
     // all the flat details don't cast shadows, these would look like mesh errors
     m->num_shadow_indices = m->num_indices;

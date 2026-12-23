@@ -442,6 +442,8 @@ static void solve_skin(knight_t* k) {
 //=== secondary motion ========================================================
 static void update_plume(knight_t* k, float dt) {
     const mat44_t head = k->frames[BONE_HEAD];
+    const vec3_t up = norm3(row3(head.y));
+    const float min_height = joint_plume[NUM_PLUME].y - joint_head.y;    // the tip is the lowest point
     for (int i = 0; i <= NUM_PLUME; i++) {
         const vec3_t goal = point44(head, sub3(joint_plume[i], joint_head));
         vec3_t* p = &k->plume.p[i];
@@ -455,9 +457,13 @@ static void update_plume(knight_t* k, float dt) {
         const vec3_t acc = sub3(mul3(sub3(goal, *p), stiffness), mul3(*v, damping));
         *v = mad3(*v, acc, dt);
         vec3_t np = mad3(*p, *v, dt);
-        // keep segment length
+        // keep the segment length, and don't dip into the top of the helmet
         const float len = len3(sub3(joint_plume[i], joint_plume[i-1]));
-        np = mad3(k->plume.p[i-1], norm3(sub3(np, k->plume.p[i-1])), len);
+        for (int iter = 0; iter < 2; iter++) {
+            const float height = dot3(sub3(np, row3(head.w)), up);
+            np = mad3(np, up, fmaxf(min_height - height, 0.0f));
+            np = mad3(k->plume.p[i-1], norm3(sub3(np, k->plume.p[i-1])), len);
+        }
         *v = mul3(sub3(np, *p), 1.0f / dt);
         *p = np;
     }
