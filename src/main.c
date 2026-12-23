@@ -238,13 +238,17 @@ static void draw_meshes(sg_pipeline pip, bool textured, const vs_params_t* vs_pa
 
 static vec4_t v4(vec3_t v, float w) { return (vec4_t){ v.x, v.y, v.z, w }; }
 
+// 1.0 in landscape mode, and less the narrower the window gets in portrait mode
+static float portrait_factor(void) { return fminf(sapp_widthf() / sapp_heightf(), 1.0f); }
+
 static void render(void) {
     const float aspect = sapp_widthf() / sapp_heightf();
     const float tan_fov = tanf(vecmath_radians(36.0f) * 0.5f);
     const float shake = state.knight.shake * 0.05f, st = state.knight.time;
     const vec3_t center = add3(state.cam.center, v3(shake * sinf(st * 71.0f), shake * sinf(st * 83.0f), shake * sinf(st * 67.0f)));
     const vec3_t back = v3(sinf(state.cam.yaw) * cosf(state.cam.pitch), sinf(state.cam.pitch), cosf(state.cam.yaw) * cosf(state.cam.pitch));
-    const vec3_t eye = mad3(center, back, state.cam.dist);
+    // move the camera back in portrait mode, otherwise the knight doesn't fit into the frame
+    const vec3_t eye = mad3(center, back, state.cam.dist * powf(portrait_factor(), -0.7f));
     const vec3_t right = norm3(cross3(v3(0, 1, 0), back)), up = cross3(back, right);
     const mat44_t view = mat44_look_at_rh(eye, center, v3(0, 1, 0));
     const mat44_t proj = mat44_perspective_fov_rh(vecmath_radians(36.0f), aspect, 0.1f, 120.0f);
@@ -376,7 +380,8 @@ static void tick(float dt) {
     knight_update(&state.knight, &state.input, dt);
     state.input.jump = state.input.attack = state.input.spin = state.input.cheer = state.input.dance = false;
     const vec3_t target = add3(state.knight.pos, v3(0, 0.92f - state.knight.pos.y * 0.6f, 0));
-    state.cam.center = mix3(state.cam.center, target, dampf(5.0f, dt));
+    // there's less room for trailing behind in portrait mode
+    state.cam.center = mix3(state.cam.center, target, dampf(5.0f * powf(portrait_factor(), -1.5f), dt));
 }
 
 // NOTE: atof() would add about 8 KB (gzipped) to the web version
@@ -530,6 +535,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         .init_cb = init, .frame_cb = frame, .cleanup_cb = IS_WEB ? 0 : cleanup, .event_cb = event,
         .width = 1024, .height = 768,
         .sample_count = 4,
+        .high_dpi = true,
         .window_title = "Sokol Knight",
         .icon.sokol_default = true,
         .logger.func = slog_func,
