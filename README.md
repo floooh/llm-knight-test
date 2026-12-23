@@ -1,14 +1,14 @@
 # Sokol Knight
 
+> **Disclaimer:** this project is LLM generated, all code and this readme were written by
+> Claude Opus 5.6 via Claude Code. Exceptions: `src/vecmath.h` (third-party, see the license
+> in the file) and the `fibs` / `fibs.cmd` wrapper scripts.
+
 [![Deploy Webpage](https://github.com/floooh/llm-knight-test/actions/workflows/deploy.yml/badge.svg)](https://github.com/floooh/llm-knight-test/actions/workflows/deploy.yml)
 
 **[Run it in the browser](https://floooh.github.io/llm-knight-test/)** (WebGL2, also works on phones)
 
-[![A cartoony knight smashing a sword into the ground](assets/screenshot.png)](https://floooh.github.io/llm-knight-test/)
-
-> **Disclaimer:** this project is LLM generated, all code and this readme were written by
-> Claude Opus 5.6 via Claude Code. Exceptions: `src/vecmath.h` (third-party, see the license
-> in the file) and the `fibs` / `fibs.cmd` wrapper scripts.
+[![A cartoony knight smashing a sword into the ground](screenshots/screenshot.png)](https://floooh.github.io/llm-knight-test/)
 
 A small 3D character animation test: a cartoony knight, entirely procedural (no asset files).
 
