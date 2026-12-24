@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #pragma once
 // vecmath.h with type-generic functions, and a few helpers which are missing there
 // (row-vector convention: a*b means 'first a, then b')

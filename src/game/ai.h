@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #pragma once
 // A simple state machine which controls a knight in the same way as the player (via knight_input_t)
 #include "knight/knight.h"

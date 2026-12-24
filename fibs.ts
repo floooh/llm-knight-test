@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 import { Builder, Configurer } from "jsr:@floooh/fibs@^1";
 
 export function configure(c: Configurer) {

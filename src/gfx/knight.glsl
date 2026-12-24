@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 @ctype mat4 mat44_t
 @ctype vec4 vec4_t
 

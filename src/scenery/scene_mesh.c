@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 // static scenery around the arena, everything is attached to the identity bone
 #include "scenery/scene_mesh.h"
 #include "knight/knight.h"

@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 //------------------------------------------------------------------------------
 //  A cartoony animated knight, everything is procedural: mesh, animation,
 //  shading. Optional command line args (mainly for testing):

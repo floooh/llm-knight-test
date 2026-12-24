@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #pragma once
 // All knights: the first one is controlled by the player, the others by a simple AI. Each knight
 // is fully simulated on the CPU (except the cape) and gets its commands from a knight_input_t.

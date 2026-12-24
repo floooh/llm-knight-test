@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #pragma once
 // Renders the knights and the scenery.
 #include "gfx/camera.h"

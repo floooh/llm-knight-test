@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #pragma once
 // An orbit camera which follows a character.
 #include "base/common.h"

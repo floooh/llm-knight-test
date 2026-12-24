@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #include "sokol_app.h"
 #include "gfx/camera.h"
 

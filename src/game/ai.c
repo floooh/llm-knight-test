@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #include "game/ai.h"
 
 #define WANDER_RADIUS (12.0f)

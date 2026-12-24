@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 //------------------------------------------------------------------------------
 //  Cloth simulation for the capes. Each knight has a tile in a float texture with
 //  one texel per cloth point (world space position). There are no compute shaders in

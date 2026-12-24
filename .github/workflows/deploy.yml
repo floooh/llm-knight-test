@@ -1,4 +1,4 @@
-# DISCLAIMER: this file is LLM generated
+# LLM maintained
 name: Deploy Webpage
 
 on: workflow_dispatch

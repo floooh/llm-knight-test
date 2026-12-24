@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>

@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #pragma once
 // A small random number generator (xorshift32), the same seed always gives the same numbers.
 #include "base/common.h"

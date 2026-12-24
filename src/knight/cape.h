@@ -1,4 +1,4 @@
-// DISCLAIMER: this file is LLM generated
+// LLM maintained
 #pragma once
 // Capes for all knights, the cloth is simulated on the GPU (see cape.glsl).
 #include "sokol_gfx.h"

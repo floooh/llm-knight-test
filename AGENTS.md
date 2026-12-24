@@ -1,6 +1,6 @@
 # AGENTS.md
 
-DISCLAIMER: this file is LLM generated
+LLM maintained
 
 ## Project goals
 
@@ -107,4 +107,4 @@ Don't mix style cleanups with functional changes.
 
 - The source files are described in `README.md`. Keep this list, the controls and the command
   line args there up to date.
-- New files start with the same 'LLM generated' disclaimer as the existing files.
+- New files start with a `// LLM maintained` comment, like the existing files.
