@@ -1,0 +1,94 @@
+# AGENTS.md
+
+DISCLAIMER: this file is LLM generated
+
+## Project goals
+
+- Explore procedural 3D characters and animation. Prefer work that moves this forward over
+  general engine or game features.
+- Everything is created in code: meshes, animations, shading. No asset files.
+- Runs natively (macOS, Windows, Linux) and in the browser. The web version must stay a small
+  download.
+
+## Art theme
+
+Cartoony medieval era: knights, helmets, capes, swords and shields.
+
+- Chunky proportions, big heads, simple readable shapes. Not realistic.
+- Toon shading, dark outlines, bright and saturated colors.
+- Exaggerated animation: anticipation, squash and stretch, overshoot, secondary motion.
+- New characters, props and scenery must fit this theme.
+
+## Sokol headers
+
+- Use the sokol headers for everything platform specific: window, input, rendering, logging,
+  args, debug text. Ask before you add any other dependency.
+- The headers are imported into `.fibs/imports/sokol/`. Never edit files in `.fibs/`.
+- The sokol APIs change. Read the documentation in the imported headers, don't rely on memory.
+- `src/sokol.c` is the only file with `SOKOL_IMPL`. New sokol headers are also added there.
+- Shaders are GLSL with sokol-shdc annotations (`src/*.glsl`), compiled in the build. Use the
+  generated constants (`ATTR_*`, `UB_*`, `VIEW_*`, `SMP_*`), not numbers.
+- The web version uses WebGL2: no compute shaders, no storage buffers. If a feature needs an
+  optional GPU capability, check for it and add a fallback (example: `cape_init()`).
+- No sokol validation errors or warnings in the log.
+
+## C style
+
+Modern C (C11, no compiler extensions), in the coding style of the
+[sokol-samples](https://github.com/floooh/sokol-samples) (`sapp/*.c`). When in doubt, look at
+how the samples do it.
+
+- Designated init and struct literals instead of assigning struct members one by one:
+
+  ```c
+  state.pip = sg_make_pipeline(&(sg_pipeline_desc){
+      .shader = sg_make_shader(toon_shader_desc(sg_query_backend())),
+      .layout.attrs = {
+          [ATTR_toon_pos].format = SG_VERTEXFORMAT_FLOAT3,
+          [ATTR_toon_normal].format = SG_VERTEXFORMAT_BYTE4N,
+      },
+      .index_type = SG_INDEXTYPE_UINT16,
+      .cull_mode = SG_CULLMODE_BACK,
+      .label = "toon-pipeline",
+  });
+  ```
+
+- Don't write out values which are the zero-init default.
+- Functions with many parameters take a pointer to a desc struct, called with a struct literal.
+- Module state lives in one `static struct { ... } state;`, with nested structs for grouping.
+- Everything that isn't in a header is `static`. Functions without parameters take `(void)`.
+- `const` for locals which don't change, declared where they are first used.
+- `snake_case` for functions and variables, `_t` suffix for types, `UPPER_CASE` for macros and
+  enum items, parentheses around macro values: `#define NUM_LODS (3)`.
+- 4 spaces, opening brace on the same line, always braces, one statement per line.
+- All sokol-gfx objects have a `.label`.
+- Math types and functions come from `src/vecmath.h` (vendored, don't edit). Row-vector
+  convention: `a * b` means 'first a, then b'.
+- Comments are short, in simple English, and explain why, not what.
+
+The existing code doesn't follow all of this yet. New code does. Don't mix style cleanups with
+functional changes.
+
+## Build and run
+
+```
+./fibs build
+./fibs run knight
+./fibs list configs
+./fibs config [config-name]
+```
+
+- Add new source files and shaders to `fibs.ts`, then run `./fibs config [config-name]` again.
+  `CMakeLists.txt` is generated.
+- The build must be free of warnings.
+- After changes to shaders or rendering, also build the web version (`emsc-ninja-release`), then
+  switch back to the previous config (`./fibs config --get` before the switch).
+- To look at an animation, freeze it at a specific time:
+  `./fibs run knight action=smash freeze=1.3 yaw=45 dist=4`. All args are listed at the top of
+  `src/main.c`.
+
+## Files
+
+- The source files are described in `README.md`. Keep this list, the controls and the command
+  line args there up to date.
+- New files start with the same 'LLM generated' disclaimer as the existing files.
