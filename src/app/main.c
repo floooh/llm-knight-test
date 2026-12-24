@@ -1,25 +1,17 @@
 // LLM maintained
 //------------------------------------------------------------------------------
 //  A cartoony animated knight, everything is procedural: mesh, animation,
-//  shading. Optional command line args (mainly for testing):
-//
-//  action=[slash|smash|spin|cheer|dance|block|jump|walk|run|hit|fall]  trigger an action...
-//  freeze=[seconds]    ...and freeze the simulation at that time
-//  yaw=, pitch=, dist= camera position in degrees and meters
-//  helmet=[bucket|round]
-//  crowd=[number]      start with many knights (up to 512)
-//  cape=simple         no cloth simulation, for testing the fallback
+//  shading. The command line args are described in args.h.
 //------------------------------------------------------------------------------
-#include <string.h>
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_log.h"
-#include "sokol_args.h"
 #include "sokol_debugtext.h"
 #include "knight/knight.h"
 #include "game/demo.h"
 #include "game/crowd.h"
 #include "knight/cape.h"
+#include "app/args.h"
 #include "app/camera.h"
 #include "app/input.h"
 #include "gfx/gfx.h"
@@ -27,6 +19,8 @@
 #define TICK (1.0f / 120.0f)
 #define ARENA_RADIUS (5.8f)
 #define DEFAULT_CROWD_SIZE (400)
+#define CAM_DIST (5.2f)
+#define CAM_PITCH (12.0f)
 #define CROWD_CAM_DIST (11.5f)
 #define CROWD_CAM_PITCH (20.0f)
 #define DEMO_MIN_VIEW_TIME (20.0f)      // see tick()
@@ -38,6 +32,7 @@
 #endif
 
 static struct {
+    args_t args;
     knight_t* player;
     knight_input_t input;
     camera_t cam;
@@ -135,63 +130,39 @@ static void tick(float dt) {
     camera_update(&state.cam, state.player->pos, dt);
 }
 
-// NOTE: atof() would add about 8 KB (gzipped) to the web version
-static float float_arg(const char* name, float def) {
-    if (!sargs_exists(name)) {
-        return def;
-    }
-    const char* s = sargs_value(name);
-    const float sign = *s == '-' ? -1.0f : 1.0f;
-    if (*s == '-' || *s == '+') {
-        s++;
-    }
-    float value = 0, scale = 1;
-    for (; *s >= '0' && *s <= '9'; s++) {
-        value = value * 10.0f + (float)(*s - '0');
-    }
-    if (*s == '.') {
-        for (s++; *s >= '0' && *s <= '9'; s++) {
-            scale *= 0.1f;
-            value += (float)(*s - '0') * scale;
-        }
-    }
-    return sign * value;
-}
-
 // Plays an action and then freezes the simulation. NOTE: this isn't a fast-forward because
 // the capes are simulated on the GPU once per frame.
 static void tick_freeze_frame(void) {
-    const char* action = sargs_value("action");
+    const arg_action_t action = state.args.action;
     const int warmup = 60;
     const bool warm = state.freeze_tick >= warmup, start = state.freeze_tick == warmup;
-    const bool walk = 0 == strcmp(action, "walk");
-    const bool run = 0 == strcmp(action, "run");
-    const bool smash = 0 == strcmp(action, "smash");
+    const bool walk = action == ARG_ACTION_WALK, run = action == ARG_ACTION_RUN;
     const knight_input_t in = {
-        .jump = start && 0 == strcmp(action, "jump"),
-        .attack = (start && 0 == strcmp(action, "slash")) || (smash && warm),
-        .spin = start && 0 == strcmp(action, "spin"),
-        .cheer = start && 0 == strcmp(action, "cheer"),
-        .dance = start && 0 == strcmp(action, "dance"),
-        .block = 0 == strcmp(action, "block"),
+        .jump = start && action == ARG_ACTION_JUMP,
+        .attack = (start && action == ARG_ACTION_SLASH) || (warm && action == ARG_ACTION_SMASH),
+        .spin = start && action == ARG_ACTION_SPIN,
+        .cheer = start && action == ARG_ACTION_CHEER,
+        .dance = start && action == ARG_ACTION_DANCE,
+        .block = action == ARG_ACTION_BLOCK,
         .move = (warm && (walk || run)) ? vec3(0, 0, 1) : vec3(0, 0, 0),
         .run = run,
     };
     crowd_update(&in, state.crowd.on, TICK);
     state.draw_dt += TICK;
     state.cam.center = vm_add(state.player->pos, vec3(0, CAMERA_HEIGHT, 0));
-    const bool fall = 0 == strcmp(action, "fall");
-    if (start && (fall || 0 == strcmp(action, "hit"))) {
+    const bool fall = action == ARG_ACTION_FALL;
+    if (start && (fall || action == ARG_ACTION_HIT)) {
         knight_hit(state.player, vec3(0, 0, 5), fall ? 3.0f : 1.0f);
     }
     state.freeze_tick++;
-    state.frozen = state.freeze_tick >= warmup + (int)(float_arg("freeze", 0.5f) / TICK);
+    state.frozen = state.freeze_tick >= warmup + (int)(state.args.freeze.value / TICK);
 }
 
 static void init(void) {
-    gfx_init(0 == strcmp(sargs_value("cape"), "simple"));
-    state.crowd.on = sargs_exists("crowd");
-    state.crowd.size = (int)float_arg("crowd", DEFAULT_CROWD_SIZE);
+    const args_t* args = &state.args;
+    gfx_init(args->simple_cloth);
+    state.crowd.on = args->crowd.is_set;
+    state.crowd.size = (int)args->crowd.value;
     if (state.crowd.size < 2) {
         state.crowd.size = DEFAULT_CROWD_SIZE;
     }
@@ -202,27 +173,21 @@ static void init(void) {
     cape_reset(0);
     state.player = &crowd_knights()[0];
     state.player->max_radius = state.crowd.on ? CROWD_RADIUS : ARENA_RADIUS;
-    state.demo = !sargs_exists("freeze");
-    state.help = !sargs_exists("nohelp");
-    state.helmet = 0 == strcmp(sargs_value("helmet"), "round") ? HELMET_ROUND : HELMET_BUCKET;
-    state.cam.yaw = vm_radians(float_arg("yaw", 28.0f));
-    state.cam.pitch = vm_radians(float_arg("pitch", 12.0f));
-    state.cam.dist = float_arg("dist", 5.2f);
-    state.cam.center = vec3(0, CAMERA_HEIGHT, 0);
-    if (state.crowd.on) {
-        state.crowd.old_pitch = vm_radians(12.0f);
-        state.crowd.old_dist = 5.2f;
-        if (!sargs_exists("dist")) {
-            state.cam.dist = CROWD_CAM_DIST;
-        }
-        if (!sargs_exists("pitch")) {
-            state.cam.pitch = vm_radians(CROWD_CAM_PITCH);
-        }
-    }
+    state.demo = !args->freeze.is_set;
+    state.help = !args->no_help;
+    state.helmet = args->helmet;
+    state.crowd.old_pitch = vm_radians(CAM_PITCH);
+    state.crowd.old_dist = CAM_DIST;
+    state.cam = (camera_t){
+        .yaw = vm_radians(args_number(args->yaw, 28.0f)),
+        .pitch = vm_radians(args_number(args->pitch, state.crowd.on ? CROWD_CAM_PITCH : CAM_PITCH)),
+        .dist = args_number(args->dist, state.crowd.on ? CROWD_CAM_DIST : CAM_DIST),
+        .center = vec3(0, CAMERA_HEIGHT, 0),
+    };
 }
 
 static void frame(void) {
-    if (sargs_exists("freeze")) {
+    if (state.args.freeze.is_set) {
         // always the same number of steps per frame, so that the result is always the same
         for (int i = 0; i < 2 && !state.frozen; i++) {
             tick_freeze_frame();
@@ -284,12 +249,11 @@ static void event(const sapp_event* ev) {
 
 static void cleanup(void) {
     gfx_shutdown();
-    sargs_shutdown();
 }
 
 // NOTE: the web version never quits, without the callback the cleanup code isn't linked
 sapp_desc sokol_main(int argc, char* argv[]) {
-    sargs_setup(&(sargs_desc){ .argc = argc, .argv = argv });
+    state.args = args_parse(argc, argv);
     return (sapp_desc){
         .init_cb = init,
         .frame_cb = frame,

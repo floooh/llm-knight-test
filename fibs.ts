@@ -78,6 +78,8 @@ export function build(b: Builder) {
       "gfx/culling.c",
       "gfx/culling.h",
       "app/main.c",
+      "app/args.c",
+      "app/args.h",
       "app/camera.c",
       "app/camera.h",
       "app/input.c",

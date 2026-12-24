@@ -121,7 +121,7 @@ Don't mix style cleanups with functional changes.
   switch back to the previous config (`./fibs config --get` before the switch).
 - To look at an animation, freeze it at a specific time:
   `./fibs run knight action=smash freeze=1.3 yaw=45 dist=4`. All args are listed at the top of
-  `src/app/main.c`.
+  `src/app/args.h`.
 
 ## Files
 

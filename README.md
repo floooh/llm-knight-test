@@ -78,7 +78,7 @@ Start with many knights (up to 512):
 knight crowd=400
 ```
 
-See the comment at the top of `src/app/main.c` for all args.
+See the comment at the top of `src/app/args.h` for all args.
 
 ## Source files
 
@@ -114,7 +114,8 @@ See the comment at the top of `src/app/main.c` for all args.
   - `gfx.c`: draws a frame of the game
   - `culling.c`: finds the visible knights and their level of detail
 - `src/app/`
-  - `main.c`: app state and command line args
+  - `main.c`: app state and main loop
+  - `args.c`: command line args
   - `camera.c`: orbit camera
   - `input.c`: keyboard, mouse and touch input
 - `web/shell.html`: HTML shell file for the web version
