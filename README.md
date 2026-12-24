@@ -137,6 +137,9 @@ See the comment at the top of `src/app/args.h` for all args.
 - `ext/`: code from other projects, not LLM generated
   - `vecmath.h`: vector and matrix math
 - `web/shell.html`: HTML shell file for the web version
+- `docs/`
+  - `decisions.md`: why things are the way they are
+  - `external_todo.md`: what should be fixed in other projects
 
 ## License
 

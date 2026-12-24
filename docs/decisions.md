@@ -1,0 +1,49 @@
+# Decisions
+
+LLM maintained
+
+Why things are the way they are, when that isn't obvious from the code. The rules which follow from
+this are in `AGENTS.md`. New entries go to the end. When a decision changes, update its entry.
+
+## Generic modules are separate from their special usage
+
+For example `character` and `knight`, or `cloth` and the capes. There will be more variations of
+characters, helmets, weapons and scenery later.
+
+## Layers
+
+High-level code calls into low-level code, never the opposite. That's why `gfx` has its own type for
+the view instead of using the camera from `app`, and why the renderer doesn't know about knights.
+
+## The cloth is simulated with fragment shaders
+
+The web version uses WebGL2, which has no compute shaders. When the GPU can't render to float
+textures, the cloth is only animated on the CPU.
+
+Capes and banners have separate textures. They have different sizes and numbers of capsules, and the
+banners aren't simulated in the crowd. Sharing the textures would hardly save any memory.
+
+## One coarse shadow map for everything
+
+It covers the whole scene up to the trees. A second map with more detail around the player was tried
+and removed, the shadows close to the knight were too sharp anyway.
+
+The knights in the crowd had flat stencil shadows before, which looked different from the real ones.
+They are removed. Knights outside of the shadow map have no shadow, if we want these later, we'll use
+cascaded shadow maps.
+
+## The included files of shaders are listed by hand
+
+A dependency file would be better, but this first needs changes in fibs, see `external_todo.md`.
+
+## The debug UI is a separate target
+
+Like in the sokol-samples, `knight-ui` is the same program with the debug UI compiled in. The web
+version must stay a small download, and the debug UI makes it about four times as large.
+
+`sg_setup()` is called in `main.c` instead of the renderer, because the debug UI must be initialized
+between `sg_setup()` and the first sokol-gfx object.
+
+## The cleanup callback is also set in the web version
+
+It's never called there and costs about 5 KB, but doesn't need a special case in the code.

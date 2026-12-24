@@ -135,3 +135,6 @@ Don't mix style cleanups with functional changes.
 - The source files are described in `README.md`. Keep this list, the controls and the command
   line args there up to date.
 - New files start with a `// LLM maintained` comment, like the existing files.
+- Add decisions to `docs/decisions.md` when the reason isn't obvious from the code. Only write down
+  reasons which are known, don't make them up.
+- Problems which need a fix in another project (fibs, sokol, ...) go into `docs/external_todo.md`.
