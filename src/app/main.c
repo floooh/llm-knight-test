@@ -20,7 +20,7 @@
 #include "game/demo.h"
 #include "game/crowd.h"
 #include "knight/cape.h"
-#include "gfx/camera.h"
+#include "app/camera.h"
 #include "app/input.h"
 #include "gfx/gfx.h"
 

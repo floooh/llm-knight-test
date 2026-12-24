@@ -25,9 +25,11 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   blending, IK, clips) vs 'knight' (its proportions, moves and armour). There will be more
   variations of characters, helmets, weapons and scenery later.
 - Dependencies only go from special to generic: generic modules don't know about knights.
-- The source is grouped by topic in one level of directories under `src/`. A directory only
-  includes from the ones before it: `base`, `procgen`, `knight`, `scenery`, `game`, `gfx`, `app`.
-  A new character type gets its own directory next to `knight`.
+- The source is grouped by topic in one level of directories under `src/`. These are also the
+  layers, from low to high: `base`, `procgen`, `knight`, `scenery`, `game`, `gfx`, `app`.
+- High-level layers call into low-level layers, never the opposite. This also applies to includes
+  and types: a directory only includes from itself and the ones before it.
+- A new character type gets its own directory next to `knight`.
 - Includes are relative to `src/`: `#include "procgen/mesh.h"`.
 - Move code into a generic module when a second user exists or is planned, not just in case.
 

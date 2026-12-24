@@ -444,7 +444,7 @@ static void upload_knights(batches_t batches) {
         .dst.image = state.pose_img,
         .size = { .width = POSE_WIDTH, .height = num, .num_slices = 1 },
     });
-    const camera_view_t* cam = &state.frame.view;
+    const gfx_view_t* cam = &state.frame.view;
     const crowd_view_t view = {
         .eye = cam->eye,
         .right = cam->right,
@@ -468,7 +468,7 @@ static vec4_t v4(vec3_t v, float w) {
 
 void gfx_draw(const gfx_frame_t* frame) {
     state.frame = *frame;
-    const camera_view_t* view = &state.frame.view;
+    const gfx_view_t* view = &state.frame.view;
 
     // the shadow map follows the knight
     const vec3_t player_pos = crowd_knights()[0].pos;

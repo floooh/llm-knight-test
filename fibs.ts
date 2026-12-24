@@ -44,10 +44,10 @@ export function build(b: Builder) {
       "game/demo.h",
       "gfx/gfx.c",
       "gfx/gfx.h",
-      "gfx/camera.c",
-      "gfx/camera.h",
       "gfx/knight.glsl",
       "app/main.c",
+      "app/camera.c",
+      "app/camera.h",
       "app/input.c",
       "app/input.h",
     ]);

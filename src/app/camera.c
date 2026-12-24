@@ -1,6 +1,6 @@
 // LLM maintained
 #include "sokol_app.h"
-#include "gfx/camera.h"
+#include "app/camera.h"
 
 #define FOV (36.0f)
 #define MIN_DIST (1.8f)
@@ -40,7 +40,7 @@ void camera_update(camera_t* cam, vec3_t pos, float dt) {
     }
 }
 
-camera_view_t camera_view(const camera_t* cam, float shake, float time) {
+gfx_view_t camera_view(const camera_t* cam, float shake, float time) {
     const float aspect = sapp_widthf() / sapp_heightf();
     const float tan_fov = tanf(vm_radians(FOV) * 0.5f);
     const float amp = shake * 0.05f;
@@ -55,7 +55,7 @@ camera_view_t camera_view(const camera_t* cam, float shake, float time) {
     const vec3_t right = vm_normalize(vm_cross(vec3(0, 1, 0), back));
     const mat44_t view = mat44_look_at_rh(eye, center, vec3(0, 1, 0));
     const mat44_t proj = mat44_perspective_fov_rh(vm_radians(FOV), aspect, 0.1f, 250.0f);
-    return (camera_view_t){
+    return (gfx_view_t){
         .eye = eye,
         .right = right,
         .up = vm_cross(back, right),

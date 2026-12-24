@@ -101,10 +101,10 @@ See the comment at the top of `src/app/main.c` for all args.
   - `demo.c`: demo mode
 - `src/gfx/`
   - `gfx.c`: rendering
-  - `camera.c`: orbit camera
   - `knight.glsl`: shaders
 - `src/app/`
   - `main.c`: app state and command line args
+  - `camera.c`: orbit camera
   - `input.c`: keyboard, mouse and touch input
 - `web/shell.html`: HTML shell file for the web version
 
