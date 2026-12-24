@@ -48,6 +48,7 @@ function addKnight(b: Builder, name: string, { dbgui }: { dbgui: boolean }) {
     t.setDir("src");
     t.addSources([
       "base/common.h",
+      "base/params.c",
       "base/params.h",
       "base/rng.h",
       "base/sokol.c",

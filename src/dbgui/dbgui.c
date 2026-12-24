@@ -1,6 +1,5 @@
 // LLM maintained
 #include <stdarg.h>
-#include <string.h>
 #include "sokol_gfx.h"
 #include "sokol_app.h"
 #include "sokol_log.h"
@@ -161,10 +160,6 @@ bool dbgui_params(const params_desc_t* desc, void* values) {
         }
     }
     igPopItemWidth();
-    if (igButton("Reset")) {
-        memcpy(values, desc->defaults, desc->size);
-        changed = true;
-    }
     igPopID();
     return changed;
 }
@@ -172,6 +167,14 @@ bool dbgui_params(const params_desc_t* desc, void* values) {
 bool dbgui_combo(const char* label, int* value, const char* const* names, int num) {
     igSetNextItemWidth(igGetContentRegionAvail().x * 0.55f);
     return igComboChar(label, value, names, num);
+}
+
+bool dbgui_button(const char* label) {
+    return igButton(label);
+}
+
+void dbgui_same_line(void) {
+    igSameLine();
 }
 
 bool dbgui_event(const sapp_event* ev) {

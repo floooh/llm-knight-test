@@ -9,9 +9,11 @@
 // on the webpage, there are buttons in the lower right corner
 #define BOTTOM (0.92f)
 #define MAX_ITEMS (8)           // in a combo box
+#define SHUFFLE_TIME (0.5f)
 
 static struct {
     bool renderer;      // is the window open?
+    struct { bool active; float time_left; rng_t rng; } shuffle;
 } state;
 
 // relative to the app window, the windows take the whole width on phones
@@ -29,11 +31,16 @@ static void draw_renderer(void) {
     });
     if (visible) {
         gfx_params_t gfx = *gfx_params();
-        if (dbgui_params(&gfx_params_desc, &gfx)) {
+        render_params_t render = *render_params();
+        const bool reset = dbgui_button("Reset");
+        if (reset) {
+            params_reset(&gfx_params_desc, &gfx);
+            params_reset(&render_params_desc, &render);
+        }
+        if (dbgui_params(&gfx_params_desc, &gfx) || reset) {
             gfx_set_params(&gfx);
         }
-        render_params_t render = *render_params();
-        if (dbgui_params(&render_params_desc, &render)) {
+        if (dbgui_params(&render_params_desc, &render) || reset) {
             render_set_params(&render);
         }
     }
@@ -60,7 +67,42 @@ static vec2_t free_center(dbgui_rect_t r) {
     return vec2(vm_clamp(best.x0 + best.x1 - 1.0f, -0.8f, 0.8f), vm_clamp(1.0f - best.y0 - best.y1, -0.8f, 0.8f));
 }
 
+static void update_shape(const character_type_t* type) {
+    character_update_shape(type);
+    character_render_update_shape(type);
+}
+
+// switches to another random look of the same character from time to time
+static void update_shuffle(const character_type_t* type, look_t* look) {
+    state.shuffle.time_left -= (float)sapp_frame_duration();
+    if (!state.shuffle.active || state.shuffle.time_left > 0) {
+        return;
+    }
+    state.shuffle.time_left = SHUFFLE_TIME;
+    rng_t* rng = &state.shuffle.rng;
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        look->items[i] = (int)(rng_float(rng) * (float)type->slots[i].num_items);
+    }
+    params_randomize(type->params_desc, type->params, rng);
+    update_shape(type);
+}
+
+static void draw_designer_buttons(const character_type_t* type) {
+    if (dbgui_button("Reset")) {
+        state.shuffle.active = false;
+        params_reset(type->params_desc, type->params);
+        update_shape(type);
+    }
+    dbgui_same_line();
+    if (dbgui_button(state.shuffle.active ? "Stop Shuffle" : "Random Shuffle")) {
+        state.shuffle.active = !state.shuffle.active;
+        state.shuffle.time_left = 0;
+        state.shuffle.rng = rng_init((uint32_t)sapp_frame_count());
+    }
+}
+
 static vec2_t draw_designer(const debug_windows_t* desc) {
+    update_shuffle(cast_types[*desc->character], &desc->looks[*desc->character]);
     // next to the character, or below it on phones
     const bool portrait = sapp_width() < sapp_height();
     const bool visible = dbgui_begin_window(&(dbgui_window_t){
@@ -72,6 +114,7 @@ static vec2_t draw_designer(const debug_windows_t* desc) {
         .height = portrait ? 0.42f : BOTTOM,
     });
     if (visible) {
+        draw_designer_buttons(cast_types[*desc->character]);
         const char* names[MAX_ITEMS];
         for (int i = 0; i < NUM_CAST; i++) {
             names[i] = cast_types[i]->name.name;
@@ -86,8 +129,7 @@ static vec2_t draw_designer(const debug_windows_t* desc) {
             dbgui_combo(slot->name.name, &desc->looks[*desc->character].items[s], names, slot->num_items);
         }
         if (dbgui_params(type->params_desc, type->params)) {
-            character_update_shape(type);
-            character_render_update_shape(type);
+            update_shape(type);
         }
     }
     const vec2_t center = free_center(dbgui_window_rect());
@@ -105,5 +147,9 @@ vec2_t debug_windows_draw(const debug_windows_t* desc) {
     if (state.renderer) {
         draw_renderer();
     }
-    return *desc->designer ? draw_designer(desc) : vec2(0, 0);
+    if (!*desc->designer) {
+        state.shuffle.active = false;
+        return vec2(0, 0);
+    }
+    return draw_designer(desc);
 }

@@ -3,6 +3,7 @@
 // Describes the tweakable values in a struct, so that a generic UI can edit them (see dbgui_params()).
 #include <stddef.h>
 #include "base/common.h"
+#include "base/rng.h"
 
 typedef enum {
     PARAM_FLOAT,
@@ -25,3 +26,7 @@ typedef struct {
     const void* defaults;   // struct with the default values
     size_t size;            // of the struct
 } params_desc_t;
+
+void params_reset(const params_desc_t* desc, void* values);
+// Random values around the defaults, and the default colors with a random hue. Linear colors don't change.
+void params_randomize(const params_desc_t* desc, void* values, rng_t* rng);

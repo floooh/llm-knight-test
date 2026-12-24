@@ -50,6 +50,7 @@ The target `knight-ui` is the same program with a debug UI (Dear ImGui):
 - `Windows > Character Designer`: change the equipment, proportions and colors of the characters. The
   character stays in the middle of the arena while this window is open, drag with the mouse to look at it
   from all sides. The action keys still work, and it runs on the spot.
+  `Random Shuffle` switches to another random look every half second, until you stop it.
 
 On the webpage, use the button in the lower right corner to switch between the two versions.
 
@@ -108,7 +109,7 @@ See the comment at the top of `src/app/args.h` for all args.
 
 - `src/base/`: used everywhere
   - `common.h`: small additions to `vecmath.h`
-  - `params.h`: describes the values in a struct which can be changed in the debug UI
+  - `params.c`: describes the values in a struct which can be changed in the debug UI
   - `rng.h`: random numbers
   - `sokol.c`: implementation of the sokol headers
 - `src/procgen/`: building blocks for procedural meshes

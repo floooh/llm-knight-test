@@ -42,6 +42,10 @@ dbgui_rect_t dbgui_window_rect(void);
 // These return true if a value has changed. 'values' is the struct which is described by 'desc'.
 bool dbgui_params(const params_desc_t* desc, void* values);
 bool dbgui_combo(const char* label, int* value, const char* const* names, int num);
+// returns true when it was clicked
+bool dbgui_button(const char* label);
+// the next item is on the right side of the previous one
+void dbgui_same_line(void);
 // returns true if the UI has used the event, the game should ignore it then
 bool dbgui_event(const sapp_event* ev);
 #else
@@ -81,6 +85,11 @@ static inline bool dbgui_combo(const char* label, int* value, const char* const*
     (void)num;
     return false;
 }
+static inline bool dbgui_button(const char* label) {
+    (void)label;
+    return false;
+}
+static inline void dbgui_same_line(void) { }
 static inline bool dbgui_event(const sapp_event* ev) {
     (void)ev;
     return false;
