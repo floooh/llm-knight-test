@@ -177,6 +177,7 @@ See the comment at the top of `src/app/args.h` for all args.
 - `docs/`
   - `decisions.md`: why things are the way they are
   - `external_todo.md`: what should be fixed in other projects
+  - `known-issues.md`: problems which aren't fixed yet
 
 ## License
 
