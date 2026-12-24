@@ -26,10 +26,11 @@ void camera_move_to(camera_t* cam, float pitch, float dist) {
     cam->move.dist = dist;
 }
 
-void camera_update(camera_t* cam, vec3_t pos, float dt) {
-    const vec3_t target = vm_add(pos, vec3(0, CAMERA_HEIGHT - pos.y * 0.6f, 0));
+void camera_update(camera_t* cam, vec3_t pos, float height, float dt) {
+    const vec3_t target = vm_add(pos, vec3(0, height - pos.y * 0.6f, 0));
     // there's less room for trailing behind in portrait mode
     cam->center = vm_lerp(cam->center, target, dampf(5.0f * powf(camera_portrait_factor(), -1.5f), dt));
+    cam->shift = vm_lerp(cam->shift, cam->want_shift, dampf(6.0f, dt));
     if (cam->move.active) {
         const float f = dampf(3.0f, dt);
         cam->pitch = vm_lerp(cam->pitch, cam->move.pitch, f);
@@ -55,6 +56,7 @@ render_view_t camera_view(const camera_t* cam, float shake, float time) {
     const vec3_t right = vm_normalize(vm_cross(vec3(0, 1, 0), back));
     const mat44_t view = mat44_look_at_rh(eye, center, vec3(0, 1, 0));
     const mat44_t proj = mat44_perspective_fov_rh(vm_radians(FOV), aspect, 0.1f, 250.0f);
+    const mat44_t shift = mat44_translation(cam->shift.x, cam->shift.y, 0);
     return (render_view_t){
         .eye = eye,
         .right = right,
@@ -62,7 +64,8 @@ render_view_t camera_view(const camera_t* cam, float shake, float time) {
         .fwd = vm_mul(back, -1.0f),
         .tan_x = tan_fov * aspect,
         .tan_y = tan_fov,
+        .shift = cam->shift,
         .dist = dist,
-        .view_proj = vm_mul(view, proj),
+        .view_proj = vm_mul(vm_mul(view, proj), shift),
     };
 }

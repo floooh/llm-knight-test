@@ -264,3 +264,46 @@ void mesh_tube(mesh_t* m, style_t st, const ring_t* rings, int num, int segs, co
     }
     mesh_grid(m, st, v, num, segs, row_colors, closed);
 }
+
+//=== deformation =============================================================
+static float taper_at(const deform_t* d, float y) {
+    return d->taper * fmaxf(y - d->from.y, 0.0f);
+}
+
+vec3_t deform_point(const deform_t* d, vec3_t p) {
+    // only adds the difference, so that the result is exactly the same point with the scale 1
+    const vec3_t rel = vm_sub(p, d->from), move = vm_sub(d->to, d->from);
+    const float taper = taper_at(d, p.y);
+    return vec3(
+        p.x + (rel.x * (d->scale.x + taper - 1.0f) + move.x),
+        p.y + (rel.y * (d->scale.y - 1.0f) + move.y),
+        p.z + (rel.z * (d->scale.z + taper - 1.0f) + move.z)
+    );
+}
+
+// multiplies with the inverse transpose of the derivative of deform_point()
+static void deform_normal(const deform_t* d, vec3_t p, int8_t* normal) {
+    const float taper = taper_at(d, p.y), slope = p.y > d->from.y ? d->taper : 0.0f;
+    const float x = (float)normal[0] / (d->scale.x + taper);
+    const float z = (float)normal[2] / (d->scale.z + taper);
+    const float y = ((float)normal[1] - slope * ((p.x - d->from.x) * x + (p.z - d->from.z) * z)) / d->scale.y;
+    const vec3_t n = vm_normalize(vec3(x, y, z));
+    normal[0] = mesh_pack_snorm(n.x);
+    normal[1] = mesh_pack_snorm(n.y);
+    normal[2] = mesh_pack_snorm(n.z);
+}
+
+void mesh_deform(mesh_t* m, int first_vert, const deform_t* d) {
+    const bool is_uniform = d->taper == 0 && d->scale.x == d->scale.y && d->scale.x == d->scale.z;
+    for (int i = first_vert; i < m->num_verts; i++) {
+        vertex_t* v = &m->verts[i];
+        const vec3_t p = vec3(v->pos[0], v->pos[1], v->pos[2]), res = deform_point(d, p);
+        v->pos[0] = res.x;
+        v->pos[1] = res.y;
+        v->pos[2] = res.z;
+        if (!is_uniform) {
+            deform_normal(d, p, v->normal);
+            deform_normal(d, p, v->outline);
+        }
+    }
+}

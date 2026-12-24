@@ -12,8 +12,8 @@ Web version: https://floooh.github.io/llm-knight-test/
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
 There are no asset files, the meshes and animations are created in code.
 
-WASM size: 240 KB (92 KB gzipped), plus 25 KB of Javascript (10 KB gzipped). The version with the debug
-UI is larger: 936 KB (382 KB gzipped).
+WASM size: 255 KB (100 KB gzipped), plus 25 KB of Javascript (10 KB gzipped). The version with the debug
+UI is larger: 1036 KB (431 KB gzipped).
 
 ## Build and run
 
@@ -39,12 +39,17 @@ For the web version, also install http-server (`npm install -g http-server`), th
 ./fibs run knight
 ```
 
-The target `knight-ui` is the same program with a debug UI (Dear ImGui) for looking at the sokol-gfx
-objects and calls, and the sokol-app state and events. The help text is a floating panel there:
+The target `knight-ui` is the same program with a debug UI (Dear ImGui):
 
 ```
 ./fibs run knight-ui
 ```
+
+- `Sokol` menu: sokol-gfx objects and calls, sokol-app state and events
+- `Windows > Renderer`: switch the render passes on and off, change light, toon shading, outlines and fog
+- `Windows > Character Designer`: change the equipment, proportions and colors of the knights. The
+  knight stays in the middle of the arena while this window is open, drag with the mouse to look at it
+  from all sides. The action keys still work, and it runs on the spot.
 
 On the webpage, use the button in the lower right corner to switch between the two versions.
 
@@ -67,6 +72,8 @@ sometimes start a fight.
 | C | cheer |
 | V | dance |
 | X, tap | switch helmet |
+| G | switch weapon |
+| B | switch shield |
 | M, two-finger tap | many knights |
 | H | toggle help |
 | mouse drag, touch drag | rotate camera |
@@ -94,6 +101,7 @@ See the comment at the top of `src/app/args.h` for all args.
 
 - `src/base/`: used everywhere
   - `common.h`: small additions to `vecmath.h`
+  - `params.h`: describes the values in a struct which can be changed in the debug UI
   - `rng.h`: random numbers
   - `sokol.c`: implementation of the sokol headers
 - `src/procgen/`: building blocks for procedural meshes
@@ -115,8 +123,10 @@ See the comment at the top of `src/app/args.h` for all args.
 - `src/knight/`
   - `knight.c`: actions, movement, armour and plume physics
   - `knight_moves.c`: poses and animations of the knight
-  - `knight_mesh.c`: knight and helmet meshes
-  - `knight_render.c`, `knight.glsl`: instanced rendering and sword trail
+  - `knight_params.c`: proportions and colors, and how they change the skeleton
+  - `knight_mesh.c`: mesh of the body
+  - `helmets.c`, `weapons.c`, `shields.c`: meshes of the equipment
+  - `knight_render.c`, `knight.glsl`: instanced rendering and weapon trail
   - `cape.c`: shape of the cape, and how it collides with the body
 - `src/scenery/`
   - `scene_mesh.c`: trees, rocks and grass
@@ -134,6 +144,7 @@ See the comment at the top of `src/app/args.h` for all args.
   - `args.c`: command line args
   - `camera.c`: orbit camera
   - `input.c`: keyboard, mouse and touch input
+  - `debug_windows.c`: renderer and character designer windows, only visible in `knight-ui`
 - `ext/`: code from other projects, not LLM generated
   - `vecmath.h`: vector and matrix math
 - `web/shell.html`: HTML shell file for the web version

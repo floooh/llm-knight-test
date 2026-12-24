@@ -6,8 +6,9 @@
 //  action=[slash|smash|spin|cheer|dance|block|jump|walk|run|hit|fall]  trigger an action...
 //  freeze=[seconds]    ...and freeze the simulation at that time
 //  yaw=, pitch=, dist= camera position in degrees and meters
-//  helmet=[bucket|round]
+//  helmet=[bucket|round|hound], weapon=[sword|star], shield=[heater|round]
 //  crowd=[number]      start with many knights (up to 512)
+//  designer=1          start with the character designer (only useful in knight-ui)
 //  cape=simple         no cloth simulation, for testing the fallback
 //  nohelp=1            start with the help text hidden
 //------------------------------------------------------------------------------
@@ -40,11 +41,10 @@ typedef struct {
     arg_number_t freeze;
     arg_number_t yaw, pitch, dist;
     arg_number_t crowd;
-    helmet_t helmet;
+    equipment_t equipment;
+    bool designer;
     bool simple_cloth;
     bool no_help;
 } args_t;
 
 args_t args_parse(int argc, char* argv[]);
-// for args with a default value
-float args_number(arg_number_t arg, float def);

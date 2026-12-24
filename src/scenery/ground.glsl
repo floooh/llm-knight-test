@@ -76,7 +76,7 @@ void main() {
     }
 
     float s = sample_shadow(light_pos, 0.0005);
-    c *= mix(shadow_tint, vec3(1.12, 1.06, 0.96), s);
+    c *= mix(shadow_color.xyz, light_color.xyz, s);
     frag_color = to_srgb(fog(c, world_pos));
 }
 @end

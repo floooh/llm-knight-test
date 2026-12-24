@@ -4,11 +4,25 @@
 // is drawn: the content modules create their meshes and pipelines with the functions below.
 #include "sokol_gfx.h"
 #include "base/common.h"
+#include "base/params.h"
 #include "procgen/mesh.h"
+
+typedef struct {
+    float light_yaw, light_pitch;   // in degrees
+    vec3_t light_color, shadow_color;
+    float shadow_softness;          // in pixels of the shadow map
+    float shading_softness;         // of the edge between the lit and the dark side
+    float highlights, reflections, rim_light;
+    float outline_width;            // relative to the distance, in 1/1000
+    vec3_t outline_color;           // multiplied with the color of the mesh
+    float fog_start, fog_end, fog_density;
+    vec3_t horizon, zenith;
+} render_params_t;
 
 typedef struct {
     vec3_t eye, right, up, fwd;
     float tan_x, tan_y;             // tan(fov/2)
+    vec2_t shift;                   // moves the image, 1 is half of its size (already in view_proj)
     float dist;                     // distance from eye to center
     mat44_t view_proj;
 } render_view_t;
@@ -57,14 +71,20 @@ static const sg_vertex_attr_state render_attr_skin = {
 
 void render_init(void);
 
+extern const params_desc_t render_params_desc;
+const render_params_t* render_params(void);
+void render_set_params(const render_params_t* params);
+
 // frees the mesh
 render_mesh_t render_make_mesh(mesh_t mesh, const char* vertices_label, const char* indices_label);
+void render_destroy_mesh(render_mesh_t* mesh);
 // 'desc' only needs a shader, the vertex attributes, a label, and buffer layouts except for the mesh in slot 0
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc);
 
 void render_begin_frame(const render_frame_t* frame);
 void render_begin_shadow_pass(void);
-void render_begin_display_pass(void);
+// 'clear' is needed if the sky isn't drawn
+void render_begin_display_pass(bool clear);
 bool render_is_visible(const render_view_t* view, vec3_t center, float radius);
 
 // Meshes which don't move, their vertices are in world space.

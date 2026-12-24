@@ -9,7 +9,56 @@
 
 #define SHADOWMAP_SIZE (2048)
 
+static const render_params_t default_params = {
+    .light_yaw = -42.5f,
+    .light_pitch = 49.4f,
+    .light_color = { 1.12f, 1.06f, 0.96f },
+    .shadow_color = { 0.38f, 0.40f, 0.62f },
+    .shadow_softness = 1.2f,
+    .shading_softness = 0.10f,
+    .highlights = 1.0f,
+    .reflections = 1.0f,
+    .rim_light = 1.0f,
+    .outline_width = 2.6f,
+    .outline_color = { 0.10f, 0.08f, 0.14f },
+    .fog_start = 25.0f,
+    .fog_end = 110.0f,
+    .fog_density = 0.9f,
+    .horizon = { 0.70f, 0.83f, 0.88f },
+    .zenith = { 0.10f, 0.36f, 0.78f },
+};
+
+#define VALUE(member, lo, hi) .type = PARAM_FLOAT, .offset = offsetof(render_params_t, member), .min = lo, .max = hi
+#define COLOR(member) .type = PARAM_COLOR_LINEAR, .offset = offsetof(render_params_t, member)
+
+static const param_t param_items[] = {
+    { "Light and Shadow", "Light Yaw", VALUE(light_yaw, -180.0f, 180.0f) },
+    { 0, "Light Pitch", VALUE(light_pitch, 15.0f, 85.0f) },
+    { 0, "Light Color", COLOR(light_color) },
+    { 0, "Shadow Color", COLOR(shadow_color) },
+    { 0, "Shadow Softness", VALUE(shadow_softness, 0.0f, 4.0f) },
+    { "Toon Shading", "Softness", VALUE(shading_softness, 0.01f, 1.0f) },
+    { 0, "Highlights", VALUE(highlights, 0.0f, 2.0f) },
+    { 0, "Reflections", VALUE(reflections, 0.0f, 1.0f) },
+    { 0, "Rim Light", VALUE(rim_light, 0.0f, 3.0f) },
+    { "Outlines", "Width", VALUE(outline_width, 0.0f, 10.0f) },
+    { 0, "Tint", COLOR(outline_color) },
+    { "Fog and Sky", "Fog Start", VALUE(fog_start, 0.0f, 100.0f) },
+    { 0, "Fog End", VALUE(fog_end, 1.0f, 200.0f) },
+    { 0, "Fog Density", VALUE(fog_density, 0.0f, 1.0f) },
+    { 0, "Horizon", COLOR(horizon) },
+    { 0, "Zenith", COLOR(zenith) },
+};
+
+const params_desc_t render_params_desc = {
+    .items = param_items,
+    .num = COUNTOF(param_items),
+    .defaults = &default_params,
+    .size = sizeof(render_params_t),
+};
+
 static struct {
+    render_params_t params;
     vs_params_t vs_params;
     fs_params_t fs_params;
     sg_pass shadow_pass;
@@ -57,6 +106,7 @@ static void init_shadow_map(void) {
 }
 
 void render_init(void) {
+    state.params = default_params;
     init_shadow_map();
     const sg_backend backend = sg_query_backend();
     state.meshes[STAGE_SHADOW] = render_make_pipeline(STAGE_SHADOW, &(sg_pipeline_desc){
@@ -90,6 +140,14 @@ void render_init(void) {
     });
 }
 
+const render_params_t* render_params(void) {
+    return &state.params;
+}
+
+void render_set_params(const render_params_t* params) {
+    state.params = *params;
+}
+
 render_mesh_t render_make_mesh(mesh_t mesh, const char* vertices_label, const char* indices_label) {
     const render_mesh_t res = {
         .vbuf = sg_make_buffer(&(sg_buffer_desc){
@@ -107,6 +165,12 @@ render_mesh_t render_make_mesh(mesh_t mesh, const char* vertices_label, const ch
     free(mesh.verts);
     free(mesh.indices);
     return res;
+}
+
+void render_destroy_mesh(render_mesh_t* mesh) {
+    sg_destroy_buffer(mesh->vbuf);
+    sg_destroy_buffer(mesh->ibuf);
+    *mesh = (render_mesh_t){ 0 };
 }
 
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc) {
@@ -147,24 +211,42 @@ static mat44_t light_view_proj(vec3_t light_dir, vec3_t center, float radius) {
     return res;
 }
 
+// direction through the center of the screen
+static vec3_t center_dir(const render_view_t* view) {
+    return mad3(mad3(view->fwd, view->right, -view->shift.x * view->tan_x), view->up, -view->shift.y * view->tan_y);
+}
+
 void render_begin_frame(const render_frame_t* frame) {
     const render_view_t* view = &frame->view;
-    const vec3_t light_dir = vm_normalize(vec3(-0.55f, 0.95f, 0.60f));
-    const vec4_t fog_range = { 25.0f + frame->fog_offset, 110.0f + frame->fog_offset, 0, 0 };
+    const render_params_t* p = &state.params;
+    const float yaw = vm_radians(p->light_yaw), pitch = vm_radians(p->light_pitch);
+    const vec3_t light_dir = vec3(sinf(yaw) * cosf(pitch), sinf(pitch), cosf(yaw) * cosf(pitch));
+    // the range must not be empty, or smoothstep() is undefined
+    const vec4_t fog_range = {
+        p->fog_start + frame->fog_offset,
+        fmaxf(p->fog_end, p->fog_start + 1.0f) + frame->fog_offset,
+        p->fog_density,
+        0,
+    };
     state.vs_params = (vs_params_t){
         .view_proj = view->view_proj,
         .light_view_proj = light_view_proj(light_dir, frame->shadow_center, frame->shadow_radius),
-        .outline = { 0.0026f, fog_range.x, fog_range.y, 0 },
+        .outline_color = v4(p->outline_color, p->outline_width * 0.001f),
+        .outline_fog_range = fog_range,
+        .outline_fog_color = v4(p->horizon, 0),
     };
     state.fs_params = (fs_params_t){
         .light_dir = v4(light_dir, 0),
         .eye_pos = v4(view->eye, 1),
         .fog_range = fog_range,
-        .horizon = { 0.70f, 0.83f, 0.88f, 1 },
-        .zenith = { 0.10f, 0.36f, 0.78f, 1 },
+        .horizon = v4(p->horizon, 1),
+        .zenith = v4(p->zenith, 1),
+        .light_color = v4(p->light_color, p->shadow_softness / SHADOWMAP_SIZE),
+        .shadow_color = v4(p->shadow_color, p->shading_softness),
+        .effects = { p->highlights, p->reflections, p->rim_light, 0 },
         .cam_right = v4(vm_mul(view->right, view->tan_x), 0),
         .cam_up = v4(vm_mul(view->up, view->tan_y), 0),
-        .cam_fwd = v4(view->fwd, 0),
+        .cam_fwd = v4(center_dir(view), 0),
     };
 }
 
@@ -172,9 +254,13 @@ void render_begin_shadow_pass(void) {
     sg_begin_pass(&state.shadow_pass);
 }
 
-void render_begin_display_pass(void) {
+void render_begin_display_pass(bool clear) {
+    const vec4_t c = state.fs_params.horizon;
     sg_begin_pass(&(sg_pass){
-        .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
+        .action.colors[0] = {
+            .load_action = clear ? SG_LOADACTION_CLEAR : SG_LOADACTION_DONTCARE,
+            .clear_value = { powf(c.x, 1.0f / 2.2f), powf(c.y, 1.0f / 2.2f), powf(c.z, 1.0f / 2.2f), 1.0f },
+        },
         .swapchain = sglue_swapchain(),
         .label = "display-pass",
     });
@@ -186,8 +272,8 @@ bool render_is_visible(const render_view_t* view, vec3_t center, float radius) {
     const float pad_x = radius * sqrtf(1.0f + view->tan_x * view->tan_x);
     const float pad_y = radius * sqrtf(1.0f + view->tan_y * view->tan_y);
     return z > -radius
-        && fabsf(vm_dot(d, view->right)) < z * view->tan_x + pad_x
-        && fabsf(vm_dot(d, view->up)) < z * view->tan_y + pad_y;
+        && fabsf(vm_dot(d, view->right) + view->shift.x * z * view->tan_x) < z * view->tan_x + pad_x
+        && fabsf(vm_dot(d, view->up) + view->shift.y * z * view->tan_y) < z * view->tan_y + pad_y;
 }
 
 //=== drawing =================================================================

@@ -10,6 +10,8 @@
 
 // 'simple' doesn't simulate the cloth, see cloth.h
 void cape_init(bool simple);
+// call after knight_set_params()
+void cape_update_shape(void);
 // The capes of 'first' and all following knights start in the rest shape with the next update.
 void cape_reset(int first);
 // Call once per frame outside of render passes.

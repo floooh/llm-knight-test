@@ -123,6 +123,8 @@ Don't mix style cleanups with functional changes.
 - `knight-ui` is `knight` with the debug UI, both are made by the same function in `fibs.ts`. The
   debug UI is compiled in with `USE_DBG_UI`. Only `src/base/sokol.c` and `src/dbgui/` check this
   define, all other code calls the `dbgui_*()` functions, which do nothing in `knight`.
+- Values which are interesting to play with go into a params struct with a `params_desc_t` (see
+  `base/params.h`, `knight_params.c`). `dbgui_params()` shows all of them in a window.
 - The build must be free of warnings, in both targets.
 - After changes to shaders or rendering, also build the web version (`emsc-ninja-release`), then
   switch back to the previous config (`./fibs config --get` before the switch).

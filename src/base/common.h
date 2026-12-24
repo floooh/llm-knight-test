@@ -38,6 +38,12 @@ static inline float wrap_angle(float a) {
     return remainderf(a, 2.0f * VECMATH_PI);
 }
 
+// from 0xRRGGBB
+static inline vec3_t srgb_to_linear(uint32_t rgb) {
+    const vec3_t c = vec3((float)((rgb >> 16) & 0xFF), (float)((rgb >> 8) & 0xFF), (float)(rgb & 0xFF));
+    return vec3(powf(c.x / 255.0f, 2.2f), powf(c.y / 255.0f, 2.2f), powf(c.z / 255.0f, 2.2f));
+}
+
 static inline mat44_t frame44(vec3_t x, vec3_t y, vec3_t z, vec3_t p) {
     return (mat44_t){
         .x = { x.x, x.y, x.z, 0.0f },

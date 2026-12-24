@@ -202,11 +202,8 @@ static void init_instances(void) {
     static const uint32_t tints[] = { 0xC93A2B, 0x2B62C9, 0x2E9A4B };
     instance_t instances[NUM_BANNERS];
     for (int i = 0; i < NUM_BANNERS; i++) {
-        instances[i].index = (float)i;
-        for (int c = 0; c < 3; c++) {
-            const uint32_t channel = (tints[i % COUNTOF(tints)] >> (16 - c * 8)) & 0xFF;
-            instances[i].tint[c] = powf((float)channel / 255.0f, 2.2f);
-        }
+        const vec3_t tint = srgb_to_linear(tints[i % COUNTOF(tints)]);
+        instances[i] = (instance_t){ .index = (float)i, .tint = { tint.x, tint.y, tint.z } };
     }
     state.instances = sg_make_buffer(&(sg_buffer_desc){ .data = SG_RANGE(instances), .label = "banner-instances" });
 }

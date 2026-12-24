@@ -8,7 +8,7 @@
 typedef struct {
     bool quit;
     bool toggle_help, toggle_demo, toggle_crowd;
-    bool switch_helmet;
+    bool switch_helmet, switch_weapon, switch_shield;
     bool take_over;         // the player wants to control the knight
     bool jump, attack, spin, cheer, dance;
     struct { bool active; float dx, dy; } orbit;

@@ -47,3 +47,19 @@ between `sg_setup()` and the first sokol-gfx object.
 ## The cleanup callback is also set in the web version
 
 It's never called there and costs about 5 KB, but doesn't need a special case in the code.
+
+## Parts of the knight are built with default proportions, and then deformed
+
+The builders contain many numbers which fit together, like the position of the eyes on a helmet. So
+the parameters of the character designer don't go into these numbers, instead each part is moved and
+scaled afterwards (`knight_apply_shape()`), together with its joints. Animations are also made for the
+default proportions, and adapted before the skeleton is solved.
+
+## Each part of the equipment is a separate mesh
+
+Before, the lower levels of detail were combined meshes for each helmet. With more equipment, the
+number of combinations would grow too fast. Now the instances are sorted by part, and the number of
+meshes and draw calls only grows with the sum of all variants.
+
+The meshes are built when they are first needed. The character designer rebuilds them for each change,
+and all variants together would be too slow for this.

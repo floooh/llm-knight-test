@@ -53,6 +53,15 @@ static arg_action_t parse_action(void) {
     return ARG_ACTION_NONE;
 }
 
+static equipment_t parse_equipment(void) {
+    return (equipment_t){
+        .helmet = has_value("helmet", "round") ? HELMET_ROUND
+            : (has_value("helmet", "hound") ? HELMET_HOUND : HELMET_BUCKET),
+        .weapon = has_value("weapon", "star") ? WEAPON_MORNING_STAR : WEAPON_SWORD,
+        .shield = has_value("shield", "round") ? SHIELD_ROUND : SHIELD_HEATER,
+    };
+}
+
 args_t args_parse(int argc, char* argv[]) {
     sargs_setup(&(sargs_desc){ .argc = argc, .argv = argv });
     const args_t args = {
@@ -62,15 +71,12 @@ args_t args_parse(int argc, char* argv[]) {
         .pitch = parse_number("pitch"),
         .dist = parse_number("dist"),
         .crowd = parse_number("crowd"),
-        .helmet = has_value("helmet", "round") ? HELMET_ROUND : HELMET_BUCKET,
+        .equipment = parse_equipment(),
+        .designer = sargs_exists("designer"),
         .simple_cloth = has_value("cape", "simple"),
         .no_help = sargs_exists("nohelp"),
     };
     // nothing in args_t points to the strings
     sargs_shutdown();
     return args;
-}
-
-float args_number(arg_number_t arg, float def) {
-    return arg.is_set ? arg.value : def;
 }

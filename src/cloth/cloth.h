@@ -42,12 +42,16 @@ typedef struct {
     int first_reset;                // pieces starting here need a reset...
     int first_still;                // ...and these had a reset in the last update
     float prev_dt;
+    sg_image rest_img;
     sg_view rest_tex, data_tex;
     sg_image upload_img;            // data of all pieces, or their positions in the simple version
     vec4_t* upload;
+    vec3_t* rest;                   // only in the simple version
 } cloth_t;
 
 void cloth_init(cloth_t* cloth, const cloth_desc_t* desc);
+// Changes the shape, 'rest' has the same number of points as in cloth_init().
+void cloth_set_rest(cloth_t* cloth, const vec3_t* rest);
 // The piece 'first' and all following pieces start in the rest shape with the next update.
 void cloth_reset(cloth_t* cloth, int first);
 // Call once per frame outside of render passes.

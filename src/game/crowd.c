@@ -18,8 +18,8 @@ static struct {
 } crowd;
 
 void crowd_init(int num) {
-    // the first one is the regular color, see knight_mesh.c
-    static const uint32_t tints[] = { 0x2B62C9, 0xC93A2B, 0x2E9A4B, 0x7A3FC0, 0xE08A1E, 0x1E9FA8, 0x3A3F55 };
+    // 0 is the regular color
+    static const uint32_t colors[] = { 0, 0xC93A2B, 0x2E9A4B, 0x7A3FC0, 0xE08A1E, 0x1E9FA8, 0x3A3F55 };
     crowd.num = num < MAX_KNIGHTS ? num : MAX_KNIGHTS;
     rng_t rng = rng_init(0x2F6E2B1);
     // rings around the center, with the same distance between knights everywhere
@@ -27,7 +27,6 @@ void crowd_init(int num) {
     float ring_offset = 0;
     for (int i = 0; i < crowd.num; i++) {
         knight_look_t* look = &crowd.looks[i];
-        uint32_t tint = tints[0];
         vec3_t pos = vec3(0, 0, 0);
         float yaw = 0;
         if (i > 0) {
@@ -36,16 +35,17 @@ void crowd_init(int num) {
             const float a = 2.0f * VECMATH_PI * ((float)ring_pos + ring_offset) / (float)max_num;
             pos = vec3(sinf(a) * r, 0, cosf(a) * r);
             yaw = 2.0f * VECMATH_PI * rng_float(&rng);
-            look->helmet = rng_float(&rng) < 0.5f ? HELMET_BUCKET : HELMET_ROUND;
-            tint = tints[(int)(rng_float(&rng) * COUNTOF(tints))];
+            look->equipment = (equipment_t){
+                .helmet = (int)(rng_float(&rng) * NUM_HELMETS),
+                .weapon = (int)(rng_float(&rng) * NUM_WEAPONS),
+                .shield = (int)(rng_float(&rng) * NUM_SHIELDS),
+            };
+            look->color = colors[(int)(rng_float(&rng) * COUNTOF(colors))];
             if (++ring_pos == max_num) {
                 ring++;
                 ring_pos = 0;
                 ring_offset = rng_float(&rng);
             }
-        }
-        for (int c = 0; c < 3; c++) {
-            look->tint[c] = powf((float)((tint >> (16 - c * 8)) & 0xFF) / 255.0f, 2.2f);
         }
         knight_init(&crowd.knights[i], pos, yaw, (uint32_t)i);
         ai_init(&crowd.ais[i], pos, (uint32_t)i);

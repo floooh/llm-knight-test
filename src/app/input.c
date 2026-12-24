@@ -47,6 +47,12 @@ static void key_down(const sapp_event* ev, input_actions_t* act) {
         case SAPP_KEYCODE_X:
             act->switch_helmet = true;
             return;
+        case SAPP_KEYCODE_G:
+            act->switch_weapon = true;
+            return;
+        case SAPP_KEYCODE_B:
+            act->switch_shield = true;
+            return;
         case SAPP_KEYCODE_M:
             act->toggle_crowd = true;
             return;

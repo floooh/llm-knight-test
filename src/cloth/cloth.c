@@ -69,23 +69,23 @@ static sg_view init_upload(cloth_t* cloth, int width, int height, const char* la
     return sg_make_view(&(sg_view_desc){ .texture.image = cloth->upload_img, .label = label.str });
 }
 
-static sg_view make_rest_texture(const cloth_t* cloth, const cloth_desc_t* desc) {
+static void init_rest_texture(cloth_t* cloth, const vec3_t* rest) {
     const label_t label = make_label(cloth, "-rest");
-    const int num = desc->cols * desc->rows;
+    const int num = cloth->desc.cols * cloth->desc.rows;
     vec4_t* pixels = alloc_pixels(num);
     for (int i = 0; i < num; i++) {
-        const vec3_t p = desc->rest[i];
+        const vec3_t p = rest[i];
         pixels[i] = vec4(p.x, p.y, p.z, 1);
     }
-    const sg_image img = sg_make_image(&(sg_image_desc){
-        .width = desc->cols,
-        .height = desc->rows,
+    cloth->rest_img = sg_make_image(&(sg_image_desc){
+        .width = cloth->desc.cols,
+        .height = cloth->desc.rows,
         .pixel_format = SG_PIXELFORMAT_RGBA32F,
         .data = { pixels, (size_t)num * sizeof(vec4_t) },
         .label = label.str,
     });
     free(pixels);
-    return sg_make_view(&(sg_view_desc){ .texture.image = img, .label = label.str });
+    cloth->rest_tex = sg_make_view(&(sg_view_desc){ .texture.image = cloth->rest_img, .label = label.str });
 }
 
 void cloth_init(cloth_t* cloth, const cloth_desc_t* desc) {
@@ -108,17 +108,16 @@ void cloth_init(cloth_t* cloth, const cloth_desc_t* desc) {
     }
     if (cloth->desc.simple) {
         // the rest shape is still needed after this function
-        const size_t size = (size_t)(desc->cols * desc->rows) * sizeof(vec3_t);
-        vec3_t* rest = malloc(size);
-        assert(rest);
-        memcpy(rest, desc->rest, size);
-        cloth->desc.rest = rest;
+        cloth->rest = malloc((size_t)(desc->cols * desc->rows) * sizeof(vec3_t));
+        assert(cloth->rest);
+        cloth->desc.rest = 0;
+        cloth_set_rest(cloth, desc->rest);
         cloth->pos[0].tex = init_upload(cloth, cloth->width, cloth->height, "-positions");
         return;
     }
     init_shared();
     cloth->desc.rest = 0;
-    cloth->rest_tex = make_rest_texture(cloth, desc);
+    init_rest_texture(cloth, desc->rest);
     cloth->data_tex = init_upload(cloth, DATA_WIDTH(desc->num_capsules), desc->max_pieces, "-data");
     const label_t pos_label = make_label(cloth, "-positions"), attachment_label = make_label(cloth, "-attachment");
     for (int i = 0; i < COUNTOF(cloth->pos); i++) {
@@ -136,6 +135,16 @@ void cloth_init(cloth_t* cloth, const cloth_desc_t* desc) {
             .label = attachment_label.str,
         });
     }
+}
+
+void cloth_set_rest(cloth_t* cloth, const vec3_t* rest) {
+    if (cloth->desc.simple) {
+        memcpy(cloth->rest, rest, (size_t)(cloth->desc.cols * cloth->desc.rows) * sizeof(vec3_t));
+        return;
+    }
+    sg_destroy_view(cloth->rest_tex);
+    sg_destroy_image(cloth->rest_img);
+    init_rest_texture(cloth, rest);
 }
 
 void cloth_reset(cloth_t* cloth, int first) {
@@ -165,7 +174,7 @@ static void upload(const cloth_t* cloth, int width, int height) {
 // The cloth swings against the direction of movement, always with the same shape.
 static void update_simple(cloth_t* cloth, const cloth_piece_t* pieces, int num) {
     const int cols = cloth->desc.cols, rows = cloth->desc.rows;
-    const vec3_t* rest = cloth->desc.rest;
+    const vec3_t* rest = cloth->rest;
     // there are no collisions, strong gusts would move the cloth through the capsules
     const float wind = fminf(cloth->desc.wind, 1.0f);
     for (int i = 0; i < num; i++) {

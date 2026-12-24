@@ -48,6 +48,7 @@ function addKnight(b: Builder, name: string, { dbgui }: { dbgui: boolean }) {
     t.setDir("src");
     t.addSources([
       "base/common.h",
+      "base/params.h",
       "base/rng.h",
       "base/sokol.c",
       "procgen/mesh.c",
@@ -77,8 +78,14 @@ function addKnight(b: Builder, name: string, { dbgui }: { dbgui: boolean }) {
       "knight/knight.h",
       "knight/knight_moves.c",
       "knight/knight_moves.h",
+      "knight/knight_params.c",
+      "knight/knight_params.h",
       "knight/knight_mesh.c",
       "knight/knight_mesh.h",
+      "knight/knight_parts.h",
+      "knight/helmets.c",
+      "knight/weapons.c",
+      "knight/shields.c",
       "knight/knight_render.c",
       "knight/knight_render.h",
       "knight/knight.glsl",
@@ -107,6 +114,8 @@ function addKnight(b: Builder, name: string, { dbgui }: { dbgui: boolean }) {
       "app/args.h",
       "app/camera.c",
       "app/camera.h",
+      "app/debug_windows.c",
+      "app/debug_windows.h",
       "app/input.c",
       "app/input.h",
     ]);

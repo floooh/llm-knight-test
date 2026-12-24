@@ -19,27 +19,20 @@ enum {
     NUM_BONES = BONE_PUFF + NUM_PUFFS,
 };
 
-static const joints_t knight_joints = {
-    .hips = { 0, 0.48f, 0 },
-    .chest = { 0, 0.62f, 0 },
-    .head = { 0, 0.97f, 0 },
-    .arm = { 0.27f, 0.87f, 0 },
-    .elbow = { 0.27f, 0.68f, 0 },
-    .wrist = { 0.27f, 0.50f, 0 },
-    .leg = { 0.125f, 0.47f, 0 },
-    .knee = { 0.125f, 0.29f, 0 },
-    .ankle = { 0.125f, 0.10f, 0 },
-    .eye = { 0.125f, 1.255f, 0.385f },
-};
-static const vec3_t joint_plume[NUM_PLUME + 1] = {
-    { 0, 1.67f, -0.03f }, { 0, 1.83f, -0.08f }, { 0, 1.92f, -0.21f }, { 0, 1.88f, -0.37f }, { 0, 1.74f, -0.49f },
-};
-
-typedef enum { HELMET_BUCKET, HELMET_ROUND, NUM_HELMETS } helmet_t;
+typedef enum { HELMET_BUCKET, HELMET_ROUND, HELMET_HOUND, NUM_HELMETS } helmet_t;
+typedef enum { WEAPON_SWORD, WEAPON_MORNING_STAR, NUM_WEAPONS } weapon_t;
+typedef enum { SHIELD_HEATER, SHIELD_ROUND, NUM_SHIELDS } shield_t;
 
 typedef struct {
     helmet_t helmet;
-    float tint[3];      // color of tabard and shield (linear)
+    weapon_t weapon;
+    shield_t shield;
+} equipment_t;
+
+// only how a knight looks, this doesn't change what it does
+typedef struct {
+    equipment_t equipment;
+    uint32_t color;     // of tabard and shield, 0: the regular color, see knight_params.h
 } knight_look_t;
 
 typedef enum {

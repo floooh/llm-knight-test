@@ -2,6 +2,7 @@
 #include <string.h>
 #include "knight/knight.h"
 #include "knight/knight_moves.h"
+#include "knight/knight_params.h"
 
 #define WALK_SPEED (1.0f)
 #define RUN_SPEED (2.9f)
@@ -13,6 +14,7 @@ static const vec3_t v_zero = { 0, 0, 0 };
 //=== skeleton ================================================================
 // the armour and the things in the hands follow the arms
 static void solve_armour(mat44_t* f, const pose_t* p) {
+    const float hand_size = knight_shape()->hand.scale.x;
     const vec3_t chest_y = vec4_xyz(f[BONE_CHEST].y), chest_z = vec4_xyz(f[BONE_CHEST].z);
     for (int side = 0; side < 2; side++) {
         // the shoulder armour follows the arm partway without its twist
@@ -25,7 +27,7 @@ static void solve_armour(mat44_t* f, const pose_t* p) {
     const vec3_t up = vec3(0, 1, 0);
     const vec3_t y = vm_normalize(mad3(up, n, -vm_dot(up, n)));
     f[BONE_HAND] = frame44(vm_cross(y, n), y, n, hand_l);
-    f[BONE_SHIELD] = frame44(vm_cross(y, n), y, n, mad3(hand_l, n, 0.07f));
+    f[BONE_SHIELD] = frame44(vm_cross(y, n), y, n, mad3(hand_l, n, 0.07f * hand_size));
     // the edge of the blade follows the forearm
     const vec3_t hand_r = vec4_xyz(f[BONE_HAND_R].w);
     const vec3_t fore_dir = vm_normalize(vm_sub(hand_r, vec4_xyz(f[BONE_FOREARM_R].w)));
@@ -33,12 +35,32 @@ static void solve_armour(mat44_t* f, const pose_t* p) {
     f[BONE_HAND_R] = frame_yz44(blade, mad3(fore_dir, blade, -0.2f), mad3(hand_r, fore_dir, 0.03f));
 }
 
+// the poses are made for the default proportions
+static vec3_t adapt_hand(vec3_t hand, int side) {
+    const knight_shape_t* s = knight_shape();
+    const joints_t* def = &knight_default_joints;
+    const vec3_t shoulder = mirror_x(vm_sub(def->arm, def->chest), side);
+    const vec3_t reach = vm_mul(vm_sub(hand, shoulder), s->arm.scale.y - 1.0f);
+    return vm_add(vm_add(hand, mirror_x(s->shoulder_offset, side)), reach);
+}
+
+static pose_t adapt_pose(const pose_t* p) {
+    const knight_shape_t* s = knight_shape();
+    pose_t res = *p;
+    res.hips.y *= s->hips_height;
+    res.hand_l = adapt_hand(p->hand_l, 0);
+    res.hand_r = adapt_hand(p->hand_r, 1);
+    res.look_x *= s->head.scale.x;
+    res.look_y *= s->head.scale.y;
+    return res;
+}
+
 // all directly animated bones
 static void solve_frames(knight_t* k) {
-    pose_t pose = k->pose;
+    pose_t pose = adapt_pose(&k->pose);
     pose.eye_open *= k->blink_timer < 0.14f ? fabsf(k->blink_timer / 0.07f - 1.0f) : 1.0f;
     mat44_t f[NUM_BONES];
-    skeleton_solve(f, &knight_joints, &pose);
+    skeleton_solve(f, &knight_shape()->joints, &pose);
     solve_armour(f, &pose);
     const mat44_t transform = skeleton_transform(&pose, k->pos, k->yaw);
     for (int i = BONE_HIPS; i < BONE_PLUME; i++) {
@@ -47,14 +69,15 @@ static void solve_frames(knight_t* k) {
 }
 
 static void solve_skin(knight_t* k) {
-    skeleton_skin_body(k->skin, k->frames, &knight_joints);
+    const knight_shape_t* shape = knight_shape();
+    skeleton_skin_body(k->skin, k->frames, &shape->joints);
     for (int side = 0; side < 2; side++) {
         const int bone = BONE_PAULDRON + side;
-        k->skin[bone] = skeleton_skin_bone(&k->frames[bone], mirror_x(knight_joints.arm, side));
+        k->skin[bone] = skeleton_skin_bone(&k->frames[bone], mirror_x(shape->joints.arm, side));
     }
     k->skin[BONE_SHIELD] = skeleton_skin_bone(&k->frames[BONE_SHIELD], v_zero);
     for (int i = 0; i < NUM_PLUME; i++) {
-        k->skin[BONE_PLUME + i] = skeleton_skin_bone(&k->frames[BONE_PLUME + i], joint_plume[i]);
+        k->skin[BONE_PLUME + i] = skeleton_skin_bone(&k->frames[BONE_PLUME + i], shape->plume[i]);
     }
     for (int i = 0; i < NUM_PUFFS; i++) {
         const float t = k->puffs[i].life > 0 ? k->puffs[i].age / k->puffs[i].life : 1.0f;
@@ -67,11 +90,13 @@ static void solve_skin(knight_t* k) {
 
 //=== secondary motion ========================================================
 static void update_plume(knight_t* k, float dt) {
+    const vec3_t* rest = knight_shape()->plume;
+    const vec3_t head_joint = knight_shape()->joints.head;
     const mat44_t head = k->frames[BONE_HEAD];
     const vec3_t up = vm_normalize(vec4_xyz(head.y));
-    const float min_height = joint_plume[NUM_PLUME].y - knight_joints.head.y;    // the tip is the lowest point
+    const float min_height = rest[NUM_PLUME].y - head_joint.y;    // the tip is the lowest point
     for (int i = 0; i <= NUM_PLUME; i++) {
-        const vec3_t goal = vec3_transform_coord(vm_sub(joint_plume[i], knight_joints.head), head);
+        const vec3_t goal = vec3_transform_coord(vm_sub(rest[i], head_joint), head);
         vec3_t* p = &k->plume.p[i];
         vec3_t* v = &k->plume.v[i];
         if (i == 0 || !k->sim_valid) {
@@ -86,8 +111,8 @@ static void update_plume(knight_t* k, float dt) {
         *v = mad3(*v, acc, dt);
         vec3_t np = mad3(*p, *v, dt);
         // keep the segment length, and don't dip into the top of the helmet
-        const float len = vm_length(vm_sub(joint_plume[i], joint_plume[i-1]));
-        const float max_offset = 0.55f * vm_length(vm_sub(joint_plume[i], joint_plume[0]));
+        const float len = vm_length(vm_sub(rest[i], rest[i-1]));
+        const float max_offset = 0.55f * vm_length(vm_sub(rest[i], rest[0]));
         for (int iter = 0; iter < 2; iter++) {
             // don't fold up when the knight gets hit
             const vec3_t offset = vm_sub(np, goal);
@@ -102,12 +127,13 @@ static void update_plume(knight_t* k, float dt) {
 }
 
 static void solve_plume_bones(knight_t* k) {
+    const vec3_t* rest_pos = knight_shape()->plume;
     for (int i = 0; i < NUM_PLUME; i++) {
         // the rest frame of each segment doesn't line up with the bone axes, so map one segment frame to the other
         const vec3_t x_rest = vec3(1, 0, 0), x_cur = vec4_xyz(k->frames[BONE_HEAD].x);
         const mat44_t rest = frame_yz44(
-            vm_sub(joint_plume[i+1], joint_plume[i]),
-            vm_cross(x_rest, vm_sub(joint_plume[i+1], joint_plume[i])), v_zero
+            vm_sub(rest_pos[i+1], rest_pos[i]),
+            vm_cross(x_rest, vm_sub(rest_pos[i+1], rest_pos[i])), v_zero
         );
         const vec3_t d = vm_sub(k->plume.p[i+1], k->plume.p[i]);
         const mat44_t cur = frame_yz44(d, vm_cross(x_cur, d), v_zero);
@@ -132,13 +158,14 @@ static void emit_puffs(knight_t* k, vec3_t p, int num, float speed, float size) 
 static void update_trail(knight_t* k, float dt) {
     memmove(&k->trail[1], &k->trail[0], sizeof(k->trail[0]) * (TRAIL_SAMPLES - 1));
     const mat44_t hand = k->frames[BONE_HAND_R];
-    const vec3_t tip = vec3_transform_coord(vec3(0, 0.90f, 0), hand);
+    const deform_t* weapon = &knight_shape()->weapon;
+    const vec3_t tip = vec3_transform_coord(deform_point(weapon, vec3(0, 0.90f, 0)), hand);
     // only visible when the blade is fast relative to the body
     const vec3_t tip_move = vm_sub(vm_sub(tip, k->prev_tip), vm_mul(k->vel, dt));
     const float speed = k->sim_valid ? vm_length(tip_move) / dt : 0.0f;
     k->prev_tip = tip;
     const bool attack = k->action >= ACTION_SLASH && k->action <= ACTION_SPIN;
-    k->trail[0].base = vec3_transform_coord(vec3(0, 0.30f, 0), hand);
+    k->trail[0].base = vec3_transform_coord(deform_point(weapon, vec3(0, 0.30f, 0)), hand);
     k->trail[0].tip = tip;
     k->trail[0].alpha = attack ? vm_smoothstep(4.0f, 9.0f, speed) : 0.0f;
 }

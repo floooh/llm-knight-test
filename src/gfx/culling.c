@@ -1,51 +1,40 @@
 // LLM maintained
 #include "gfx/culling.h"
 #include "game/crowd.h"
+#include "knight/knight_params.h"
 
 #define KNIGHT_RADIUS (1.3f)        // bounding sphere
 
-static void add_instance(visible_knights_t* out, int knight) {
-    const float* tint = crowd_looks()[knight].tint;
-    out->instances[out->num_instances++] = (knight_instance_t){
-        .knight = (float)knight,
-        .tint = { tint[0], tint[1], tint[2] },
+static void add_knight(visible_knights_t* out, int index, int lod, equipment_t equipment) {
+    const uint32_t color = crowd_looks()[index].color;
+    out->knights[out->num++] = (visible_knight_t){
+        .index = index,
+        .lod = lod,
+        .equipment = equipment,
+        .tint = srgb_to_linear(color ? color : knight_params()->tabard),
     };
 }
 
-void cull_knights(visible_knights_t* out, const render_view_t* view, int num, helmet_t player_helmet) {
-    static int8_t bucket[MAX_KNIGHTS];
+void cull_knights(visible_knights_t* out, const render_view_t* view, int num, const equipment_t* player_equipment) {
     static const float lod_dist[NUM_LODS - 1] = { 10.0f, 22.0f };
     const knight_t* knights = crowd_knights();
     const knight_look_t* looks = crowd_looks();
+    const knight_shape_t* shape = knight_shape();
+    const float radius = KNIGHT_RADIUS * fmaxf(shape->head_height, fmaxf(shape->crest.scale.y, shape->weapon.scale.y));
+    out->num = 0;
+    add_knight(out, 0, 0, *player_equipment);
     for (int i = 1; i < num; i++) {
         const vec3_t center = vm_add(knights[i].pos, vec3(0, 0.9f, 0));
         // the shadow can be visible when the knight isn't
-        const bool visible = render_is_visible(view, center, KNIGHT_RADIUS + 1.0f);
+        const bool visible = render_is_visible(view, center, radius + 1.0f);
         const float dist = vm_length(vm_sub(center, view->eye));
         const int lod = dist < lod_dist[0] ? 0 : (dist < lod_dist[1] ? 1 : 2);
-        // the player's helmet also switches the helmets of the crowd
-        const int helmet = (looks[i].helmet + player_helmet) % NUM_HELMETS;
-        bucket[i] = (int8_t)(visible ? helmet * NUM_LODS + lod : -1);
         crowd_set_distant(i, !visible || lod > 0);
-    }
-    out->num_instances = 0;
-    add_instance(out, 0);
-    out->batches[0] = (knight_batch_t){ .helmet = player_helmet, .num = 1 };
-    out->num_batches = 1;
-    for (int b = 0; b < NUM_HELMETS * NUM_LODS; b++) {
-        const int first = out->num_instances;
-        for (int i = 1; i < num; i++) {
-            if (bucket[i] == b) {
-                add_instance(out, i);
-            }
-        }
-        if (out->num_instances > first) {
-            out->batches[out->num_batches++] = (knight_batch_t){
-                .helmet = b / NUM_LODS,
-                .lod = b % NUM_LODS,
-                .first = first,
-                .num = out->num_instances - first,
-            };
+        if (visible) {
+            // the player's helmet also switches the helmets of the crowd
+            equipment_t equipment = looks[i].equipment;
+            equipment.helmet = (equipment.helmet + player_equipment->helmet) % NUM_HELMETS;
+            add_knight(out, i, lod, equipment);
         }
     }
 }

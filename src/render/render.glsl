@@ -50,8 +50,8 @@ out vec3 color;
 void main() {
     vec4 wp = vec4(pos, 1.0);
     float dist = (view_proj * wp).w;
-    wp.xyz += normalize(onormal.xyz) * outline.x * min(dist, 9.0) * onormal.w;
-    color = outline_color(color0.xyz, dist);
+    wp.xyz += normalize(onormal.xyz) * outline_color.w * min(dist, 9.0) * onormal.w;
+    color = shade_outline(color0.xyz, dist);
     gl_Position = view_proj * wp;
 }
 @end

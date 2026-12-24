@@ -54,6 +54,16 @@ vec3_t superellipse(vec3_t c, vec3_t u, vec3_t v, float power, float angle);
 int8_t mesh_pack_snorm(float v);
 uint32_t mesh_pack_color(uint32_t rgb);
 
+// Scales around 'from', and then moves 'from' to 'to'. With the scale 1, nothing changes.
+typedef struct {
+    vec3_t from, to;
+    vec3_t scale;
+    float taper;        // additional horizontal scale per unit of height above 'from'
+} deform_t;
+vec3_t deform_point(const deform_t* d, vec3_t p);
+// deforms 'first_vert' and all following vertices
+void mesh_deform(mesh_t* m, int first_vert, const deform_t* d);
+
 #define NUM_LODS (3)
 // All following meshes are built with less detail, 0 is full detail.
 void mesh_set_lod(int lod);
