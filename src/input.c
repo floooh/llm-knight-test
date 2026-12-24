@@ -11,8 +11,9 @@ static struct {
 void input_held_keys(knight_input_t* in, float cam_yaw) {
     const float x = (float)(state.keys[SAPP_KEYCODE_D] || state.keys[SAPP_KEYCODE_RIGHT]) - (float)(state.keys[SAPP_KEYCODE_A] || state.keys[SAPP_KEYCODE_LEFT]);
     const float y = (float)(state.keys[SAPP_KEYCODE_W] || state.keys[SAPP_KEYCODE_UP]) - (float)(state.keys[SAPP_KEYCODE_S] || state.keys[SAPP_KEYCODE_DOWN]);
-    const vec3_t right = v3(cosf(cam_yaw), 0, -sinf(cam_yaw)), fwd = v3(-sinf(cam_yaw), 0, -cosf(cam_yaw));
-    in->move = norm3(add3(mul3(right, x), mul3(fwd, y)));
+    const vec3_t right = vec3(cosf(cam_yaw), 0, -sinf(cam_yaw)), fwd = vec3(-sinf(cam_yaw), 0, -cosf(cam_yaw));
+    const vec3_t move = vm_add(vm_mul(right, x), vm_mul(fwd, y));
+    in->move = vm_normalize(move);
     in->run = !state.keys[SAPP_KEYCODE_RIGHT_SHIFT];
     in->block = state.keys[SAPP_KEYCODE_L];
     in->face = false;

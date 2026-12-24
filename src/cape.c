@@ -29,9 +29,9 @@ static struct {
 
 static vec3_t rest_pos(int r, int c) {
     const float u = 2.0f * (float)c / (CAPE_COLS - 1) - 1.0f, t = (float)r / (CAPE_ROWS - 1);
-    const float half_w = mixf(0.245f, 0.46f, t);
-    const float folds = 0.035f * t * cosf(u * PI * 3.0f);
-    return v3(u * half_w, 0.925f - 0.68f * t, -0.115f - 0.09f * (1.0f - u*u) - 0.13f * t + folds);
+    const float half_w = vm_lerp(0.245f, 0.46f, t);
+    const float folds = 0.035f * t * cosf(u * VECMATH_PI * 3.0f);
+    return vec3(u * half_w, 0.925f - 0.68f * t, -0.115f - 0.09f * (1.0f - u*u) - 0.13f * t + folds);
 }
 
 static sg_pipeline make_pipeline(const sg_shader_desc* shader, const char* label) {
@@ -106,15 +106,16 @@ static void update_simple(const knight_t* knights, int num) {
         const float gust = 0.03f * sinf(k->time * 1.7f) + 0.02f * sinf(k->time * 4.1f);
         texel_t* tile = &cape.simple_pixels[(i / CAPE_TILES_X) * CAPE_ROWS * WIDTH + (i % CAPE_TILES_X) * CAPE_COLS];
         for (int c = 0; c < CAPE_COLS; c++) {
-            const vec3_t top = point44(m, rest_pos(0, c));
+            const vec3_t top = vec3_transform_coord(rest_pos(0, c), m);
             for (int r = 0; r < CAPE_ROWS; r++) {
-                const vec3_t d = sub3(point44(m, rest_pos(r, c)), top);
+                const vec3_t d = vm_sub(vec3_transform_coord(rest_pos(r, c), m), top);
                 const float t = (float)r / (CAPE_ROWS - 1);
                 // velocity of this point, including the rotation
-                const vec3_t arm = sub3(add3(top, d), k->pos);
-                const vec3_t vel = v3(k->vel.x + k->yaw_vel * arm.z, k->vel.y * 0.5f, k->vel.z - k->yaw_vel * arm.x);
-                const vec3_t swing = mul3(vel, -0.16f * t * (1.0f + 0.12f * sinf(k->time * 11.0f - 5.0f * t + (float)c * 0.4f)));
-                const vec3_t p = mad3(top, norm3(add3(add3(d, swing), v3(gust * t, 0, gust * t))), len3(d));
+                const vec3_t arm = vm_sub(vm_add(top, d), k->pos);
+                const vec3_t vel = vec3(k->vel.x + k->yaw_vel * arm.z, k->vel.y * 0.5f, k->vel.z - k->yaw_vel * arm.x);
+                const vec3_t swing = vm_mul(vel, -0.16f * t * (1.0f + 0.12f * sinf(k->time * 11.0f - 5.0f * t + (float)c * 0.4f)));
+                const vec3_t dir = vm_add(vm_add(d, swing), vec3(gust * t, 0, gust * t));
+                const vec3_t p = mad3(top, vm_normalize(dir), vm_length(d));
                 tile[r * WIDTH + c] = (texel_t){ p.x, fmaxf(p.y, 0.02f), p.z, 1 };
             }
         }

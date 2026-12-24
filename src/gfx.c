@@ -253,9 +253,11 @@ void gfx_init(void) {
 
 //=== drawing =================================================================
 static vec3_t catmull_rom(vec3_t a, vec3_t b, vec3_t c, vec3_t d, float t) {
-    const vec3_t m0 = mul3(sub3(c, a), 0.5f), m1 = mul3(sub3(d, b), 0.5f);
+    const vec3_t m0 = vm_mul(vm_sub(c, a), 0.5f), m1 = vm_mul(vm_sub(d, b), 0.5f);
     const float t2 = t*t, t3 = t2*t;
-    return add3(add3(mul3(b, 2*t3-3*t2+1), mul3(m0, t3-2*t2+t)), add3(mul3(c, -2*t3+3*t2), mul3(m1, t3-t2)));
+    const vec3_t from = vm_add(vm_mul(b, 2*t3-3*t2+1), vm_mul(m0, t3-2*t2+t));
+    const vec3_t to = vm_add(vm_mul(c, -2*t3+3*t2), vm_mul(m1, t3-t2));
+    return vm_add(from, to);
 }
 
 // returns number of vertices
@@ -270,7 +272,7 @@ static int update_trail_buffer(void) {
         const float t = (float)(i % TRAIL_SUBDIV) / TRAIL_SUBDIV;
         const int i0 = s > 0 ? s - 1 : 0, i2 = s < last ? s + 1 : last, i3 = s + 2 <= last ? s + 2 : last;
         const float fade = 1.0f - (float)i / (float)(last * TRAIL_SUBDIV);
-        const float alpha = mixf(k->trail[s].alpha, k->trail[i2].alpha, t) * fade;
+        const float alpha = vm_lerp(k->trail[s].alpha, k->trail[i2].alpha, t) * fade;
         const vec3_t base = catmull_rom(k->trail[i0].base, k->trail[s].base, k->trail[i2].base, k->trail[i3].base, t);
         const vec3_t tip = catmull_rom(k->trail[i0].tip, k->trail[s].tip, k->trail[i2].tip, k->trail[i3].tip, t);
         verts[num++] = (trail_vertex_t){ { base.x, base.y, base.z }, alpha, 0 };
@@ -384,9 +386,9 @@ void gfx_draw(const gfx_frame_t* frame) {
 
     // the shadow map follows the knight
     const vec3_t player_pos = crowd_knights()[0].pos;
-    const vec3_t light_dir = norm3(v3(-0.55f, 0.95f, 0.60f));
-    const vec3_t focus = v3(player_pos.x, 0.8f, player_pos.z);
-    const mat44_t light_view = mat44_look_at_rh(mad3(focus, light_dir, 20.0f), focus, v3(0, 1, 0));
+    const vec3_t light_dir = vm_normalize(vec3(-0.55f, 0.95f, 0.60f));
+    const vec3_t focus = vec3(player_pos.x, 0.8f, player_pos.z);
+    const mat44_t light_view = mat44_look_at_rh(mad3(focus, light_dir, 20.0f), focus, vec3(0, 1, 0));
     const mat44_t light_proj = mat44_ortho_off_center_rh(-3.6f, 3.6f, -3.6f, 3.6f, 1.0f, 40.0f);
 
     // see through the fog when the camera is far away from the center of the crowd
@@ -394,7 +396,7 @@ void gfx_draw(const gfx_frame_t* frame) {
     const vec4_t fog_range = { 25.0f + extra_view, 110.0f + extra_view, 0, 0 };
     const vs_params_t vs_params = {
         .view_proj = view->view_proj,
-        .light_view_proj = mul44(light_view, light_proj),
+        .light_view_proj = vm_mul(light_view, light_proj),
         .outline = { 0.0026f, fog_range.x, fog_range.y, 0 },
         .light = v4(light_dir, 0),
     };
@@ -404,8 +406,8 @@ void gfx_draw(const gfx_frame_t* frame) {
         .fog_range = fog_range,
         .horizon = { 0.70f, 0.83f, 0.88f, 1 },
         .zenith = { 0.10f, 0.36f, 0.78f, 1 },
-        .cam_right = v4(mul3(view->right, view->tan_x), 0),
-        .cam_up = v4(mul3(view->up, view->tan_y), 0),
+        .cam_right = v4(vm_mul(view->right, view->tan_x), 0),
+        .cam_up = v4(vm_mul(view->up, view->tan_y), 0),
         .cam_fwd = v4(view->fwd, 0),
     };
     const sg_bindings shadow_bind = { .views[VIEW_shadow_map] = state.shadow_tex, .samplers[SMP_shadow_smp] = state.shadow_smp };

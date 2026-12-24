@@ -94,7 +94,7 @@ static void draw(void) {
 static void show_crowd_view(void) {
     state.crowd.old_pitch = state.cam.move.active ? state.cam.move.pitch : state.cam.pitch;
     state.crowd.old_dist = state.cam.move.active ? state.cam.move.dist : state.cam.dist;
-    camera_move_to(&state.cam, vecmath_radians(CROWD_CAM_PITCH), CROWD_CAM_DIST);
+    camera_move_to(&state.cam, vm_radians(CROWD_CAM_PITCH), CROWD_CAM_DIST);
 }
 
 static void toggle_crowd(void) {
@@ -107,10 +107,10 @@ static void toggle_crowd(void) {
     } else {
         // back into the arena
         state.player->max_radius = ARENA_RADIUS;
-        if (len3(state.player->pos) > ARENA_RADIUS) {
+        if (vm_length(state.player->pos) > ARENA_RADIUS) {
             cape_reset(0);
-            state.cam.center = v3(0, CAMERA_HEIGHT, 0);
-            state.player->pos = v3(0, 0, 0);
+            state.cam.center = vec3(0, CAMERA_HEIGHT, 0);
+            state.player->pos = vec3(0, 0, 0);
         }
         camera_move_to(&state.cam, state.crowd.old_pitch, state.crowd.old_dist);
     }
@@ -161,14 +161,14 @@ static void tick_freeze_frame(void) {
         .cheer = start && 0 == strcmp(action, "cheer"),
         .dance = start && 0 == strcmp(action, "dance"),
         .block = 0 == strcmp(action, "block"),
-        .move = (warm && (walk || run)) ? v3(0, 0, 1) : v3(0, 0, 0),
+        .move = (warm && (walk || run)) ? vec3(0, 0, 1) : vec3(0, 0, 0),
         .run = run,
     };
     crowd_update(&in, state.crowd.on, TICK);
     state.cape_dt += TICK;
-    state.cam.center = add3(state.player->pos, v3(0, CAMERA_HEIGHT, 0));
+    state.cam.center = vm_add(state.player->pos, vec3(0, CAMERA_HEIGHT, 0));
     const bool fall = 0 == strcmp(action, "fall");
-    if (start && (fall || 0 == strcmp(action, "hit"))) { knight_hit(state.player, v3(0, 0, 5), fall ? 3.0f : 1.0f); }
+    if (start && (fall || 0 == strcmp(action, "hit"))) { knight_hit(state.player, vec3(0, 0, 5), fall ? 3.0f : 1.0f); }
     state.freeze_tick++;
     state.frozen = state.freeze_tick >= warmup + (int)(float_arg("freeze", 0.5f) / TICK);
 }
@@ -187,15 +187,15 @@ static void init(void) {
     state.demo = !sargs_exists("freeze");
     state.help = !sargs_exists("nohelp");
     state.helmet = 0 == strcmp(sargs_value("helmet"), "round") ? HELMET_ROUND : HELMET_BUCKET;
-    state.cam.yaw = vecmath_radians(float_arg("yaw", 28.0f));
-    state.cam.pitch = vecmath_radians(float_arg("pitch", 12.0f));
+    state.cam.yaw = vm_radians(float_arg("yaw", 28.0f));
+    state.cam.pitch = vm_radians(float_arg("pitch", 12.0f));
     state.cam.dist = float_arg("dist", 5.2f);
-    state.cam.center = v3(0, CAMERA_HEIGHT, 0);
+    state.cam.center = vec3(0, CAMERA_HEIGHT, 0);
     if (state.crowd.on) {
-        state.crowd.old_pitch = vecmath_radians(12.0f);
+        state.crowd.old_pitch = vm_radians(12.0f);
         state.crowd.old_dist = 5.2f;
         if (!sargs_exists("dist")) { state.cam.dist = CROWD_CAM_DIST; }
-        if (!sargs_exists("pitch")) { state.cam.pitch = vecmath_radians(CROWD_CAM_PITCH); }
+        if (!sargs_exists("pitch")) { state.cam.pitch = vm_radians(CROWD_CAM_PITCH); }
     }
 }
 

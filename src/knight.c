@@ -17,14 +17,14 @@ static float rnd(knight_t* k) {
     k->rng ^= k->rng << 13; k->rng ^= k->rng >> 17; k->rng ^= k->rng << 5;
     return (float)(k->rng & 0xFFFF) / 65535.0f;
 }
-static float wrap_angle(float a) { return remainderf(a, 2.0f * PI); }
+static float wrap_angle(float a) { return remainderf(a, 2.0f * VECMATH_PI); }
 
 //=== poses and clips =========================================================
 static void pose_mix_range(pose_t* dst, const pose_t* a, const pose_t* b, float t, int from, int to) {
     const float* fa = (const float*)a;
     const float* fb = (const float*)b;
     float* fd = (float*)dst;
-    for (int i = from; i < to; i++) { fd[i] = mixf(fa[i], fb[i], t); }
+    for (int i = from; i < to; i++) { fd[i] = vm_lerp(fa[i], fb[i], t); }
 }
 
 static pose_t pose_stand(void) {
@@ -50,7 +50,7 @@ static pose_t pose_idle(float t) {
     p.blade.x += 0.05f * b2;
     p.squash = 0.010f * b;
     // glance around every now and then
-    const float look = smoothf(0.55f, 0.8f, sinf(t * 0.55f)) - smoothf(0.55f, 0.8f, sinf(t * 0.55f + 2.4f));
+    const float look = vm_smoothstep(0.55f, 0.8f, sinf(t * 0.55f)) - vm_smoothstep(0.55f, 0.8f, sinf(t * 0.55f + 2.4f));
     p.head_rot.y += 0.55f * look;
     p.head_rot.z += 0.06f * look;
     p.look_x = 0.03f * look;
@@ -64,105 +64,105 @@ static void gait_foot(float phase, float stance, float travel, float lift, vec3_
     if (phase < stance) {
         const float u = phase / stance;
         z = travel * (0.5f - u);
-        pitch = mixf(-0.38f, 0.0f, smoothf(0, 0.22f, u)) + 0.75f * smoothf(0.62f, 1.0f, u);
+        pitch = vm_lerp(-0.38f, 0.0f, vm_smoothstep(0.0f, 0.22f, u)) + 0.75f * vm_smoothstep(0.62f, 1.0f, u);
     } else {
         const float u = (phase - stance) / (1.0f - stance);
-        z = travel * (-0.5f + smoothf(0, 1, u));
-        y = lift * sinf(PI * powf(u, 0.8f));
-        pitch = mixf(0.75f, -0.38f, smoothf(0.1f, 0.95f, u));
+        z = travel * (-0.5f + vm_smoothstep(0.0f, 1.0f, u));
+        y = lift * sinf(VECMATH_PI * powf(u, 0.8f));
+        pitch = vm_lerp(0.75f, -0.38f, vm_smoothstep(0.1f, 0.95f, u));
     }
     // keep toe or heel on the ground when the foot is pitched
     y += pitch > 0 ? 0.15f * sinf(pitch) : -0.08f * sinf(pitch);
-    *pos = v3(pos->x, y, z);
+    *pos = vec3(pos->x, y, z);
     rot->x = pitch;
 }
 
 static void gait_params(float run, float* stance, float* travel) {
-    *stance = mixf(0.60f, 0.38f, run);
-    *travel = mixf(0.36f, 0.52f, run);
+    *stance = vm_lerp(0.60f, 0.38f, run);
+    *travel = vm_lerp(0.36f, 0.52f, run);
 }
 
 static pose_t pose_gait(float phase, float run) {
     float stance, travel;
     gait_params(run, &stance, &travel);
     pose_t p = pose_stand();
-    const float w = 2.0f * PI, c = cosf(w * phase), s = sinf(w * phase);
-    p.foot_l = v3(-0.02f, 0, 0); p.foot_r = v3(0.02f, 0, 0);
-    p.foot_l_rot = v3(0, 0.12f, 0); p.foot_r_rot = v3(0, -0.12f, 0);
-    const float lift = mixf(0.09f, 0.17f, run);
+    const float w = 2.0f * VECMATH_PI, c = cosf(w * phase), s = sinf(w * phase);
+    p.foot_l = vec3(-0.02f, 0, 0); p.foot_r = vec3(0.02f, 0, 0);
+    p.foot_l_rot = vec3(0, 0.12f, 0); p.foot_r_rot = vec3(0, -0.12f, 0);
+    const float lift = vm_lerp(0.09f, 0.17f, run);
     gait_foot(phase, stance, travel, lift, &p.foot_l, &p.foot_l_rot);
     gait_foot(phase + 0.5f, stance, travel, lift, &p.foot_r, &p.foot_r_rot);
 
     // body is lowest at foot contact when walking, and lowest in mid-stance when running
     const float walk_bob = -0.018f * cosf(2.0f * w * phase);
     const float run_bob = -0.050f * cosf(2.0f * w * (phase - stance * 0.5f));
-    p.hips = v3(mixf(0.028f, 0.012f, run) * s, mixf(-0.035f + walk_bob, -0.015f + run_bob, run), 0);
-    p.squash = mixf(0.4f * walk_bob, 0.8f * run_bob, run);
-    p.hips_rot = v3(mixf(0.03f, 0.20f, run), mixf(-0.16f, -0.24f, run) * c, mixf(-0.05f, -0.04f, run) * s);
-    p.chest_rot = v3(mixf(0.03f, 0.10f, run), mixf(0.34f, 0.55f, run) * c, mixf(0.07f, 0.05f, run) * s);
-    p.head_rot = v3(mixf(-0.03f, -0.20f, run) + 0.03f * sinf(2.0f * w * phase), mixf(-0.16f, -0.28f, run) * c, mixf(-0.05f, -0.03f, run) * s);
-    const float swing = mixf(0.10f, 0.15f, run) * c;
+    p.hips = vec3(vm_lerp(0.028f, 0.012f, run) * s, vm_lerp(-0.035f + walk_bob, -0.015f + run_bob, run), 0);
+    p.squash = vm_lerp(0.4f * walk_bob, 0.8f * run_bob, run);
+    p.hips_rot = vec3(vm_lerp(0.03f, 0.20f, run), vm_lerp(-0.16f, -0.24f, run) * c, vm_lerp(-0.05f, -0.04f, run) * s);
+    p.chest_rot = vec3(vm_lerp(0.03f, 0.10f, run), vm_lerp(0.34f, 0.55f, run) * c, vm_lerp(0.07f, 0.05f, run) * s);
+    p.head_rot = vec3(vm_lerp(-0.03f, -0.20f, run) + 0.03f * sinf(2.0f * w * phase), vm_lerp(-0.16f, -0.28f, run) * c, vm_lerp(-0.05f, -0.03f, run) * s);
+    const float swing = vm_lerp(0.10f, 0.15f, run) * c;
     // shield arm hangs lower and swings less, to keep the shield's top edge away from shoulder and helmet
-    p.hand_l = v3(mixf(0.36f, 0.40f, run), -0.02f - 0.25f * swing, 0.13f - mixf(0.8f, 0.65f, run) * swing);
-    p.hand_r = v3(-0.37f, mixf(-0.01f, 0.05f, run) + 0.25f * swing, mixf(0.08f, 0.02f, run) + swing);
-    p.shield = v3(mixf(0.75f, 0.85f, run), mixf(0.04f, 0.0f, run), mixf(0.60f, 0.45f, run));
+    p.hand_l = vec3(vm_lerp(0.36f, 0.40f, run), -0.02f - 0.25f * swing, 0.13f - vm_lerp(0.8f, 0.65f, run) * swing);
+    p.hand_r = vec3(-0.37f, vm_lerp(-0.01f, 0.05f, run) + 0.25f * swing, vm_lerp(0.08f, 0.02f, run) + swing);
+    p.shield = vec3(vm_lerp(0.75f, 0.85f, run), vm_lerp(0.04f, 0.0f, run), vm_lerp(0.60f, 0.45f, run));
     // sword points up when walking, and low and forward when running,
     // the torso twist is mostly removed so that the blade stays calm
-    const vec3_t blade = v3(mixf(-0.35f, -0.28f, run), mixf(0.80f, -0.16f, run), mixf(0.45f + swing, 0.95f, run));
-    p.blade = dir44(euler44(v3(0, -0.8f * run * (p.hips_rot.y + p.chest_rot.y), 0)), blade);
+    const vec3_t blade = vec3(vm_lerp(-0.35f, -0.28f, run), vm_lerp(0.80f, -0.16f, run), vm_lerp(0.45f + swing, 0.95f, run));
+    p.blade = vec3_transform_normal(blade, euler44(vec3(0, -0.8f * run * (p.hips_rot.y + p.chest_rot.y), 0)));
     return p;
 }
 
 static pose_t pose_air(float vy) {
     pose_t p = pose_stand();
-    const float up = smoothf(-2.5f, 2.5f, vy);
-    p.hips = v3(0, 0, 0);
-    p.hips_rot = v3(mixf(0.10f, -0.08f, up), 0, 0);
-    p.foot_l = v3(0.03f, mixf(0.04f, 0.17f, up), mixf(0.10f, 0.13f, up)); p.foot_l_rot = v3(mixf(-0.25f, 0.25f, up), 0.2f, 0);
-    p.foot_r = v3(-0.03f, mixf(0.05f, 0.04f, up), mixf(-0.03f, -0.13f, up)); p.foot_r_rot = v3(mixf(0.1f, 0.9f, up), -0.2f, 0);
-    p.chest_rot = v3(mixf(0.12f, -0.12f, up), 0, 0);
-    p.head_rot = v3(mixf(0.20f, -0.20f, up), 0, 0);
-    p.hand_l = v3(0.52f, mixf(0.42f, 0.26f, up), 0.10f);
-    p.hand_r = v3(-0.52f, mixf(0.45f, 0.30f, up), 0.08f);
-    p.shield = v3(0.9f, -0.1f, 0.45f);
-    p.blade = v3(-0.75f, 0.75f, 0.1f);
+    const float up = vm_smoothstep(-2.5f, 2.5f, vy);
+    p.hips = vec3(0, 0, 0);
+    p.hips_rot = vec3(vm_lerp(0.10f, -0.08f, up), 0, 0);
+    p.foot_l = vec3(0.03f, vm_lerp(0.04f, 0.17f, up), vm_lerp(0.10f, 0.13f, up)); p.foot_l_rot = vec3(vm_lerp(-0.25f, 0.25f, up), 0.2f, 0);
+    p.foot_r = vec3(-0.03f, vm_lerp(0.05f, 0.04f, up), vm_lerp(-0.03f, -0.13f, up)); p.foot_r_rot = vec3(vm_lerp(0.1f, 0.9f, up), -0.2f, 0);
+    p.chest_rot = vec3(vm_lerp(0.12f, -0.12f, up), 0, 0);
+    p.head_rot = vec3(vm_lerp(0.20f, -0.20f, up), 0, 0);
+    p.hand_l = vec3(0.52f, vm_lerp(0.42f, 0.26f, up), 0.10f);
+    p.hand_r = vec3(-0.52f, vm_lerp(0.45f, 0.30f, up), 0.08f);
+    p.shield = vec3(0.9f, -0.1f, 0.45f);
+    p.blade = vec3(-0.75f, 0.75f, 0.1f);
     p.squash = 0.012f * fabsf(vy);
     p.eye_open = 1.15f;
-    p.look_y = mixf(-0.015f, 0.015f, up);
+    p.look_y = vm_lerp(-0.015f, 0.015f, up);
     return p;
 }
 
 static pose_t pose_block(float t) {
     pose_t p = pose_stand();
     const float b = sinf(t * 5.0f);
-    p.hips = v3(0, -0.095f + 0.005f * b, -0.02f);
-    p.hips_rot = v3(0.12f, -0.35f, 0);
-    p.foot_l = v3(0.03f, 0, 0.15f); p.foot_r = v3(-0.07f, 0, -0.13f);
-    p.chest_rot = v3(0.12f, -0.15f, 0);
-    p.head_rot = v3(-0.12f, 0.45f, 0);
-    p.hand_l = v3(0.16f, 0.17f, 0.32f);
-    p.shield = v3(0.48f, 0.12f, 0.85f);
-    p.hand_r = v3(-0.42f, 0.10f, -0.02f);
-    p.blade = v3(-0.25f, 0.55f, 0.75f);
+    p.hips = vec3(0, -0.095f + 0.005f * b, -0.02f);
+    p.hips_rot = vec3(0.12f, -0.35f, 0);
+    p.foot_l = vec3(0.03f, 0, 0.15f); p.foot_r = vec3(-0.07f, 0, -0.13f);
+    p.chest_rot = vec3(0.12f, -0.15f, 0);
+    p.head_rot = vec3(-0.12f, 0.45f, 0);
+    p.hand_l = vec3(0.16f, 0.17f, 0.32f);
+    p.shield = vec3(0.48f, 0.12f, 0.85f);
+    p.hand_r = vec3(-0.42f, 0.10f, -0.02f);
+    p.blade = vec3(-0.25f, 0.55f, 0.75f);
     p.eye_open = 0.50f; p.eye_angry = 0.38f;
     return p;
 }
 
 static pose_t pose_dance(float t) {
     pose_t p = pose_stand();
-    const float w = 2.0f * PI * 1.15f * t;
+    const float w = 2.0f * VECMATH_PI * 1.15f * t;
     const float s = sinf(w), bounce = fabsf(cosf(w));
-    const float turn = smoothf(0.0f, 0.12f, fmodf(t * 1.15f / 4.0f, 1.0f) - 0.86f) * 2.0f * PI;   // a pirouette every four beats
+    const float turn = vm_smoothstep(0.0f, 0.12f, fmodf(t * 1.15f / 4.0f, 1.0f) - 0.86f) * 2.0f * VECMATH_PI;   // a pirouette every four beats
     p.spin = turn;
-    p.hips = v3(0.075f * s, -0.075f + 0.055f * bounce, 0);
-    p.hips_rot = v3(0, 0.22f * s, -0.16f * s);
-    p.foot_l = v3(0.045f, 0.09f * smoothf(0.3f, 1, -s), 0.02f); p.foot_r = v3(-0.045f, 0.09f * smoothf(0.3f, 1, s), 0.02f);
-    p.foot_l_rot = v3(0.4f * smoothf(0.3f, 1, -s), 0.35f, 0); p.foot_r_rot = v3(0.4f * smoothf(0.3f, 1, s), -0.35f, 0);
-    p.chest_rot = v3(0.04f, -0.20f * s, 0.24f * s);
-    p.head_rot = v3(0.08f * cosf(2.0f * w), 0.1f * s, -0.26f * s);
-    p.hand_l = v3(0.54f, 0.13f + 0.12f * s, 0.20f); p.hand_r = v3(-0.49f, 0.29f - 0.19f * s, 0.20f);
-    p.shield = v3(0.55f, 0.15f, 0.85f);
-    p.blade = v3(-0.35f + 0.35f * s, 1.0f, 0.25f);
+    p.hips = vec3(0.075f * s, -0.075f + 0.055f * bounce, 0);
+    p.hips_rot = vec3(0, 0.22f * s, -0.16f * s);
+    p.foot_l = vec3(0.045f, 0.09f * vm_smoothstep(0.3f, 1.0f, -s), 0.02f); p.foot_r = vec3(-0.045f, 0.09f * vm_smoothstep(0.3f, 1.0f, s), 0.02f);
+    p.foot_l_rot = vec3(0.4f * vm_smoothstep(0.3f, 1.0f, -s), 0.35f, 0); p.foot_r_rot = vec3(0.4f * vm_smoothstep(0.3f, 1.0f, s), -0.35f, 0);
+    p.chest_rot = vec3(0.04f, -0.20f * s, 0.24f * s);
+    p.head_rot = vec3(0.08f * cosf(2.0f * w), 0.1f * s, -0.26f * s);
+    p.hand_l = vec3(0.54f, 0.13f + 0.12f * s, 0.20f); p.hand_r = vec3(-0.49f, 0.29f - 0.19f * s, 0.20f);
+    p.shield = vec3(0.55f, 0.15f, 0.85f);
+    p.blade = vec3(-0.35f + 0.35f * s, 1.0f, 0.25f);
     p.squash = 0.05f * (bounce - 0.6f);
     p.eye_open = 0.72f; p.eye_angry = -0.45f;
     return p;
@@ -208,38 +208,38 @@ static void build_clips(void) {
     key(c, 0, stand);
     p = stand;
     p.eye_open = 0.52f; p.eye_angry = 0.42f;
-    p.hips = v3(-0.03f, -0.05f, -0.05f); p.hips_rot = v3(-0.05f, -0.45f, 0); p.chest_rot = v3(-0.10f, -0.60f, -0.08f); p.head_rot = v3(0.05f, 0.75f, 0);
-    p.foot_l = v3(0.02f, 0, 0.08f); p.foot_r = v3(-0.05f, 0, -0.13f);
-    p.hand_r = v3(-0.47f, 0.42f, -0.04f); p.blade = v3(-0.25f, 0.75f, -0.75f); p.hand_l = v3(0.30f, 0.12f, 0.24f); p.squash = 0.03f;
+    p.hips = vec3(-0.03f, -0.05f, -0.05f); p.hips_rot = vec3(-0.05f, -0.45f, 0); p.chest_rot = vec3(-0.10f, -0.60f, -0.08f); p.head_rot = vec3(0.05f, 0.75f, 0);
+    p.foot_l = vec3(0.02f, 0, 0.08f); p.foot_r = vec3(-0.05f, 0, -0.13f);
+    p.hand_r = vec3(-0.47f, 0.42f, -0.04f); p.blade = vec3(-0.25f, 0.75f, -0.75f); p.hand_l = vec3(0.30f, 0.12f, 0.24f); p.squash = 0.03f;
     key(c, 0.15f, p);
-    p.hips = v3(0.01f, -0.06f, 0.06f); p.hips_rot = v3(0.12f, 0.05f, 0); p.chest_rot = v3(0.16f, 0.10f, 0.04f); p.head_rot = v3(-0.15f, -0.08f, 0);
-    p.foot_l = v3(0.03f, 0.02f, 0.20f);
-    p.hand_r = v3(-0.25f, 0.21f, 0.34f); p.blade = v3(-0.05f, 0.35f, 1.0f); p.hand_l = v3(0.38f, 0.06f, 0.06f); p.shield = v3(0.9f, 0.05f, 0.4f); p.squash = 0;
+    p.hips = vec3(0.01f, -0.06f, 0.06f); p.hips_rot = vec3(0.12f, 0.05f, 0); p.chest_rot = vec3(0.16f, 0.10f, 0.04f); p.head_rot = vec3(-0.15f, -0.08f, 0);
+    p.foot_l = vec3(0.03f, 0.02f, 0.20f);
+    p.hand_r = vec3(-0.25f, 0.21f, 0.34f); p.blade = vec3(-0.05f, 0.35f, 1.0f); p.hand_l = vec3(0.38f, 0.06f, 0.06f); p.shield = vec3(0.9f, 0.05f, 0.4f); p.squash = 0;
     key(c, 0.25f, p);
-    p.hips = v3(0.03f, -0.09f, 0.08f); p.hips_rot = v3(0.14f, 0.35f, 0); p.chest_rot = v3(0.20f, 0.55f, 0.10f); p.head_rot = v3(-0.18f, -0.65f, 0);
-    p.foot_l = v3(0.03f, 0, 0.20f); p.foot_r_rot.x = 0.35f; p.foot_r.y = 0.05f;
-    p.hand_r = v3(0.08f, 0.07f, 0.35f); p.blade = v3(0.85f, -0.35f, 0.40f); p.squash = -0.03f;
+    p.hips = vec3(0.03f, -0.09f, 0.08f); p.hips_rot = vec3(0.14f, 0.35f, 0); p.chest_rot = vec3(0.20f, 0.55f, 0.10f); p.head_rot = vec3(-0.18f, -0.65f, 0);
+    p.foot_l = vec3(0.03f, 0, 0.20f); p.foot_r_rot.x = 0.35f; p.foot_r.y = 0.05f;
+    p.hand_r = vec3(0.08f, 0.07f, 0.35f); p.blade = vec3(0.85f, -0.35f, 0.40f); p.squash = -0.03f;
     key(c, 0.32f, p);
-    p.chest_rot.y = 0.66f; p.hand_r = v3(0.10f, 0.05f, 0.34f); p.blade = v3(0.95f, -0.42f, 0.10f);
+    p.chest_rot.y = 0.66f; p.hand_r = vec3(0.10f, 0.05f, 0.34f); p.blade = vec3(0.95f, -0.42f, 0.10f);
     key(c, 0.46f, p);
     key(c, 0.72f, stand);
 
     // horizontal backhand, picks up where the slash ends
     c = &clips[ACTION_BACKHAND];
     *c = (clip_t){ .name = "backhand", .duration = 0.72f, .blend_in = 0.08f, .blend_out = 0.18f, .legs_free = 0.45f, .combo_time = 0.36f };
-    p.hand_r = v3(0.04f, 0.14f, 0.34f); p.blade = v3(0.95f, 0.10f, 0.12f); p.chest_rot = v3(0.05f, 0.75f, 0); p.head_rot = v3(-0.05f, -0.80f, 0);
+    p.hand_r = vec3(0.04f, 0.14f, 0.34f); p.blade = vec3(0.95f, 0.10f, 0.12f); p.chest_rot = vec3(0.05f, 0.75f, 0); p.head_rot = vec3(-0.05f, -0.80f, 0);
     p.foot_r_rot.x = 0; p.foot_r.y = 0; p.squash = 0.02f;
     key(c, 0, p);
     key(c, 0.12f, p);
-    p.hips = v3(0, -0.07f, 0.09f); p.hips_rot = v3(0.08f, -0.05f, 0); p.chest_rot = v3(0.08f, 0, 0); p.head_rot = v3(-0.08f, 0.05f, 0);
-    p.foot_r = v3(-0.03f, 0.03f, 0.06f); p.foot_l = v3(0.03f, 0, 0.10f);
-    p.hand_r = v3(-0.14f, 0.20f, 0.36f); p.blade = v3(0.20f, 0.08f, 1.0f); p.squash = 0;
+    p.hips = vec3(0, -0.07f, 0.09f); p.hips_rot = vec3(0.08f, -0.05f, 0); p.chest_rot = vec3(0.08f, 0, 0); p.head_rot = vec3(-0.08f, 0.05f, 0);
+    p.foot_r = vec3(-0.03f, 0.03f, 0.06f); p.foot_l = vec3(0.03f, 0, 0.10f);
+    p.hand_r = vec3(-0.14f, 0.20f, 0.36f); p.blade = vec3(0.20f, 0.08f, 1.0f); p.squash = 0;
     key(c, 0.21f, p);
-    p.hips_rot = v3(0.05f, -0.40f, 0); p.chest_rot = v3(0.02f, -0.55f, -0.10f); p.head_rot = v3(-0.05f, 0.75f, 0);
-    p.foot_r = v3(-0.05f, 0, 0.14f); p.foot_l = v3(0.04f, 0, -0.02f);
-    p.hand_r = v3(-0.58f, 0.26f, 0.10f); p.blade = v3(-1.0f, 0.15f, -0.05f); p.hand_l = v3(0.44f, 0.12f, 0.08f); p.squash = -0.02f;
+    p.hips_rot = vec3(0.05f, -0.40f, 0); p.chest_rot = vec3(0.02f, -0.55f, -0.10f); p.head_rot = vec3(-0.05f, 0.75f, 0);
+    p.foot_r = vec3(-0.05f, 0, 0.14f); p.foot_l = vec3(0.04f, 0, -0.02f);
+    p.hand_r = vec3(-0.58f, 0.26f, 0.10f); p.blade = vec3(-1.0f, 0.15f, -0.05f); p.hand_l = vec3(0.44f, 0.12f, 0.08f); p.squash = -0.02f;
     key(c, 0.29f, p);
-    p.chest_rot.y = -0.64f; p.blade = v3(-0.95f, 0.22f, -0.35f);
+    p.chest_rot.y = -0.64f; p.blade = vec3(-0.95f, 0.22f, -0.35f);
     key(c, 0.45f, p);
     key(c, 0.72f, stand);
 
@@ -248,24 +248,24 @@ static void build_clips(void) {
     *c = (clip_t){ .name = "smash", .duration = 1.25f, .blend_in = 0.08f, .blend_out = 0.2f, .legs_free = 1.0f, .combo_time = 2.0f };
     p = stand;
     p.eye_open = 0.52f; p.eye_angry = 0.42f;
-    p.hips = v3(0, -0.14f, -0.02f); p.hips_rot = v3(0.25f, 0, 0); p.chest_rot = v3(0.25f, -0.2f, 0); p.head_rot = v3(-0.25f, 0.15f, 0);
-    p.hand_r = v3(-0.34f, 0.00f, -0.12f); p.blade = v3(-0.35f, 0.2f, -0.9f); p.hand_l = v3(0.47f, 0.08f, 0.10f); p.squash = -0.10f;
+    p.hips = vec3(0, -0.14f, -0.02f); p.hips_rot = vec3(0.25f, 0, 0); p.chest_rot = vec3(0.25f, -0.2f, 0); p.head_rot = vec3(-0.25f, 0.15f, 0);
+    p.hand_r = vec3(-0.34f, 0.00f, -0.12f); p.blade = vec3(-0.35f, 0.2f, -0.9f); p.hand_l = vec3(0.47f, 0.08f, 0.10f); p.squash = -0.10f;
     key(c, 0, p);
     key(c, 0.12f, p);
-    p.hips = v3(0, 0.42f, 0.02f); p.hips_rot = v3(-0.22f, 0, 0); p.chest_rot = v3(-0.30f, 0, 0); p.head_rot = v3(0.30f, 0, 0);
-    p.foot_l = v3(0.04f, 0.50f, -0.02f); p.foot_r = v3(-0.04f, 0.42f, -0.16f); p.foot_l_rot = v3(0.5f, 0.2f, 0); p.foot_r_rot = v3(0.8f, -0.2f, 0);
-    p.hand_r = v3(-0.49f, 0.53f, 0.08f); p.blade = v3(-0.08f, 0.45f, -0.9f); p.hand_l = v3(0.54f, 0.22f, 0.12f); p.squash = 0.10f;
+    p.hips = vec3(0, 0.42f, 0.02f); p.hips_rot = vec3(-0.22f, 0, 0); p.chest_rot = vec3(-0.30f, 0, 0); p.head_rot = vec3(0.30f, 0, 0);
+    p.foot_l = vec3(0.04f, 0.50f, -0.02f); p.foot_r = vec3(-0.04f, 0.42f, -0.16f); p.foot_l_rot = vec3(0.5f, 0.2f, 0); p.foot_r_rot = vec3(0.8f, -0.2f, 0);
+    p.hand_r = vec3(-0.49f, 0.53f, 0.08f); p.blade = vec3(-0.08f, 0.45f, -0.9f); p.hand_l = vec3(0.54f, 0.22f, 0.12f); p.squash = 0.10f;
     key(c, 0.34f, p);
-    p.hips.y = 0.50f; p.hips_rot.x = -0.26f; p.blade = v3(-0.08f, 0.20f, -1.0f); p.squash = 0.02f;
-    p.foot_l = v3(0.04f, 0.56f, 0.06f); p.foot_r = v3(-0.04f, 0.52f, -0.10f);
+    p.hips.y = 0.50f; p.hips_rot.x = -0.26f; p.blade = vec3(-0.08f, 0.20f, -1.0f); p.squash = 0.02f;
+    p.foot_l = vec3(0.04f, 0.56f, 0.06f); p.foot_r = vec3(-0.04f, 0.52f, -0.10f);
     key(c, 0.46f, p);
-    p.hips = v3(0, 0.10f, 0.06f); p.hips_rot = v3(0.25f, 0, 0); p.chest_rot = v3(0.25f, 0.05f, 0); p.head_rot = v3(-0.1f, 0, 0);
-    p.foot_l = v3(0.05f, 0.10f, 0.20f); p.foot_r = v3(-0.06f, 0.12f, -0.06f); p.foot_l_rot = v3(0, 0.2f, 0); p.foot_r_rot = v3(0.3f, -0.3f, 0);
-    p.hand_r = v3(-0.40f, 0.36f, 0.34f); p.blade = v3(-0.05f, 0.70f, 0.80f); p.squash = 0.08f;
+    p.hips = vec3(0, 0.10f, 0.06f); p.hips_rot = vec3(0.25f, 0, 0); p.chest_rot = vec3(0.25f, 0.05f, 0); p.head_rot = vec3(-0.1f, 0, 0);
+    p.foot_l = vec3(0.05f, 0.10f, 0.20f); p.foot_r = vec3(-0.06f, 0.12f, -0.06f); p.foot_l_rot = vec3(0, 0.2f, 0); p.foot_r_rot = vec3(0.3f, -0.3f, 0);
+    p.hand_r = vec3(-0.40f, 0.36f, 0.34f); p.blade = vec3(-0.05f, 0.70f, 0.80f); p.squash = 0.08f;
     key(c, 0.555f, p);
-    p.hips = v3(0, -0.15f, 0.04f); p.hips_rot = v3(0.35f, 0, 0); p.chest_rot = v3(0.38f, 0.10f, 0); p.head_rot = v3(-0.45f, -0.05f, 0);
-    p.foot_l = v3(0.05f, 0, 0.20f); p.foot_r = v3(-0.08f, 0, -0.12f); p.foot_r_rot = v3(0, -0.4f, 0);
-    p.hand_r = v3(-0.08f, 0.14f, 0.34f); p.blade = v3(0.02f, 0.38f, 1.0f); p.hand_l = v3(0.46f, 0.16f, -0.02f); p.shield = v3(0.95f, 0, 0.2f); p.squash = -0.12f;
+    p.hips = vec3(0, -0.15f, 0.04f); p.hips_rot = vec3(0.35f, 0, 0); p.chest_rot = vec3(0.38f, 0.10f, 0); p.head_rot = vec3(-0.45f, -0.05f, 0);
+    p.foot_l = vec3(0.05f, 0, 0.20f); p.foot_r = vec3(-0.08f, 0, -0.12f); p.foot_r_rot = vec3(0, -0.4f, 0);
+    p.hand_r = vec3(-0.08f, 0.14f, 0.34f); p.blade = vec3(0.02f, 0.38f, 1.0f); p.hand_l = vec3(0.46f, 0.16f, -0.02f); p.shield = vec3(0.95f, 0, 0.2f); p.squash = -0.12f;
     key(c, 0.62f, p);
     p.squash = -0.02f; p.hips.y = -0.13f;
     key(c, 0.72f, p);
@@ -277,43 +277,43 @@ static void build_clips(void) {
     *c = (clip_t){ .name = "whirlwind", .duration = 1.45f, .blend_in = 0.08f, .blend_out = 0.2f, .legs_free = 1.25f, .combo_time = 2.0f };
     p = stand;
     p.eye_open = 0.52f; p.eye_angry = 0.42f;
-    p.hips = v3(0, -0.11f, 0); p.hips_rot = v3(0.05f, -0.35f, 0); p.chest_rot = v3(0.05f, -0.75f, 0); p.head_rot = v3(0, 0.9f, 0);
-    p.hand_r = v3(-0.52f, 0.12f, -0.12f); p.blade = v3(-0.7f, 0, -0.7f); p.spin = -0.35f; p.squash = -0.05f;
+    p.hips = vec3(0, -0.11f, 0); p.hips_rot = vec3(0.05f, -0.35f, 0); p.chest_rot = vec3(0.05f, -0.75f, 0); p.head_rot = vec3(0, 0.9f, 0);
+    p.hand_r = vec3(-0.52f, 0.12f, -0.12f); p.blade = vec3(-0.7f, 0, -0.7f); p.spin = -0.35f; p.squash = -0.05f;
     key(c, 0, p);
     key(c, 0.20f, p);
-    p.hips = v3(0, 0.02f, 0); p.hips_rot = v3(0, 0, 0.06f); p.chest_rot = v3(0, 0, 0.10f); p.head_rot = v3(0, 0.25f, 0);
-    p.foot_l = v3(-0.05f, 0.06f, 0.02f); p.foot_l_rot = v3(0.45f, 0, 0); p.foot_r = v3(-0.02f, 0.18f, -0.10f); p.foot_r_rot = v3(0.8f, 0, 0);
-    p.hand_r = v3(-0.62f, 0.26f, 0.06f); p.blade = v3(-1, 0.02f, 0.10f); p.hand_l = v3(0.60f, 0.17f, 0.06f); p.shield = v3(0.9f, 0, 0.35f);
+    p.hips = vec3(0, 0.02f, 0); p.hips_rot = vec3(0, 0, 0.06f); p.chest_rot = vec3(0, 0, 0.10f); p.head_rot = vec3(0, 0.25f, 0);
+    p.foot_l = vec3(-0.05f, 0.06f, 0.02f); p.foot_l_rot = vec3(0.45f, 0, 0); p.foot_r = vec3(-0.02f, 0.18f, -0.10f); p.foot_r_rot = vec3(0.8f, 0, 0);
+    p.hand_r = vec3(-0.62f, 0.26f, 0.06f); p.blade = vec3(-1, 0.02f, 0.10f); p.hand_l = vec3(0.60f, 0.17f, 0.06f); p.shield = vec3(0.9f, 0, 0.35f);
     p.spin = 1.0f; p.squash = 0.04f;
     key(c, 0.34f, p);
-    p.spin = 2.0f * 2.0f * PI - 0.8f;
+    p.spin = 2.0f * 2.0f * VECMATH_PI - 0.8f;
     key(c, 0.94f, p);
     p = stand;
-    p.hips = v3(0.01f, -0.10f, 0); p.chest_rot = v3(0.08f, 0.35f, 0.05f); p.head_rot = v3(0, -0.35f, 0); p.foot_l = v3(0.06f, 0, 0.10f); p.foot_r = v3(-0.08f, 0, -0.10f);
-    p.hand_r = v3(-0.45f, 0.14f, 0.22f); p.blade = v3(-0.55f, 0.02f, 0.80f); p.hand_l = v3(0.50f, 0.02f, 0.14f);
-    p.spin = 2.0f * 2.0f * PI; p.squash = -0.05f;
+    p.hips = vec3(0.01f, -0.10f, 0); p.chest_rot = vec3(0.08f, 0.35f, 0.05f); p.head_rot = vec3(0, -0.35f, 0); p.foot_l = vec3(0.06f, 0, 0.10f); p.foot_r = vec3(-0.08f, 0, -0.10f);
+    p.hand_r = vec3(-0.45f, 0.14f, 0.22f); p.blade = vec3(-0.55f, 0.02f, 0.80f); p.hand_l = vec3(0.50f, 0.02f, 0.14f);
+    p.spin = 2.0f * 2.0f * VECMATH_PI; p.squash = -0.05f;
     key(c, 1.08f, p);
-    p = stand; p.spin = 2.0f * 2.0f * PI;
+    p = stand; p.spin = 2.0f * 2.0f * VECMATH_PI;
     key(c, 1.45f, p);
 
     // victory hops with raised sword
     c = &clips[ACTION_CHEER];
     *c = (clip_t){ .name = "cheer", .duration = 1.9f, .blend_in = 0.1f, .blend_out = 0.2f, .legs_free = 1.7f, .combo_time = 3.0f };
     pose_t down = stand, up = stand;
-    down.hips = v3(0, -0.10f, 0); down.hips_rot = v3(0.05f, 0, 0); down.squash = -0.08f; down.eye_open = 0.7f; down.eye_angry = -0.5f;
-    down.foot_l = v3(0.03f, 0, 0.02f); down.foot_r = v3(-0.03f, 0, 0.02f);
-    down.hand_r = v3(-0.50f, 0.34f, 0.18f); down.blade = v3(-0.25f, 1, 0.1f); down.hand_l = v3(0.46f, 0.12f, 0.10f); down.shield = v3(0.8f, 0, 0.6f);
-    up.hips = v3(0, 0.24f, 0); up.hips_rot = v3(-0.08f, 0, 0); up.squash = 0.06f; up.eye_open = 0.7f; up.eye_angry = -0.5f;
-    up.foot_l = v3(0.06f, 0.24f, 0.03f); up.foot_r = v3(-0.06f, 0.24f, -0.03f); up.foot_l_rot.x = up.foot_r_rot.x = 0.6f;
-    up.chest_rot = v3(-0.12f, 0.1f, -0.12f); up.head_rot = v3(-0.12f, 0, -0.06f);
-    up.hand_r = v3(-0.49f, 0.50f, 0.20f); up.blade = v3(-0.12f, 1, 0.10f); up.hand_l = v3(0.52f, 0.36f, 0.08f); up.shield = v3(0.75f, 0.2f, 0.6f);
+    down.hips = vec3(0, -0.10f, 0); down.hips_rot = vec3(0.05f, 0, 0); down.squash = -0.08f; down.eye_open = 0.7f; down.eye_angry = -0.5f;
+    down.foot_l = vec3(0.03f, 0, 0.02f); down.foot_r = vec3(-0.03f, 0, 0.02f);
+    down.hand_r = vec3(-0.50f, 0.34f, 0.18f); down.blade = vec3(-0.25f, 1, 0.1f); down.hand_l = vec3(0.46f, 0.12f, 0.10f); down.shield = vec3(0.8f, 0, 0.6f);
+    up.hips = vec3(0, 0.24f, 0); up.hips_rot = vec3(-0.08f, 0, 0); up.squash = 0.06f; up.eye_open = 0.7f; up.eye_angry = -0.5f;
+    up.foot_l = vec3(0.06f, 0.24f, 0.03f); up.foot_r = vec3(-0.06f, 0.24f, -0.03f); up.foot_l_rot.x = up.foot_r_rot.x = 0.6f;
+    up.chest_rot = vec3(-0.12f, 0.1f, -0.12f); up.head_rot = vec3(-0.12f, 0, -0.06f);
+    up.hand_r = vec3(-0.49f, 0.50f, 0.20f); up.blade = vec3(-0.12f, 1, 0.10f); up.hand_l = vec3(0.52f, 0.36f, 0.08f); up.shield = vec3(0.75f, 0.2f, 0.6f);
     key(c, 0, stand);
     key(c, 0.20f, down);
     key(c, 0.42f, up);
     key(c, 0.64f, down);
     key(c, 0.86f, up);
     key(c, 1.08f, down);
-    up.hips = v3(0, -0.01f, 0); up.foot_l = stand.foot_l; up.foot_r = stand.foot_r; up.foot_l_rot = stand.foot_l_rot; up.foot_r_rot = stand.foot_r_rot; up.squash = 0.03f;
+    up.hips = vec3(0, -0.01f, 0); up.foot_l = stand.foot_l; up.foot_r = stand.foot_r; up.foot_l_rot = stand.foot_l_rot; up.foot_r_rot = stand.foot_r_rot; up.squash = 0.03f;
     key(c, 1.24f, up);
     key(c, 1.60f, up);
     key(c, 1.90f, stand);
@@ -322,12 +322,12 @@ static void build_clips(void) {
     c = &clips[ACTION_CROUCH];
     *c = (clip_t){ .name = "jump", .duration = 0.10f, .blend_in = 0.07f, .legs_free = 1.0f, .combo_time = 3.0f };
     p = stand;
-    p.hips = v3(0, -0.15f, -0.02f); p.hips_rot = v3(0.25f, 0, 0); p.chest_rot = v3(0.15f, 0, 0); p.head_rot = v3(-0.25f, 0, 0);
-    p.hand_l = v3(0.40f, 0.00f, -0.08f); p.hand_r = v3(-0.42f, 0.00f, -0.10f); p.shield = v3(1, 0, 0.1f); p.blade = v3(-0.4f, 0.3f, -0.8f); p.squash = -0.12f;
+    p.hips = vec3(0, -0.15f, -0.02f); p.hips_rot = vec3(0.25f, 0, 0); p.chest_rot = vec3(0.15f, 0, 0); p.head_rot = vec3(-0.25f, 0, 0);
+    p.hand_l = vec3(0.40f, 0.00f, -0.08f); p.hand_r = vec3(-0.42f, 0.00f, -0.10f); p.shield = vec3(1, 0, 0.1f); p.blade = vec3(-0.4f, 0.3f, -0.8f); p.squash = -0.12f;
     key(c, 0, p); key(c, 0.10f, p);
     c = &clips[ACTION_LAND];
     *c = (clip_t){ .name = "land", .duration = 0.34f, .blend_in = 0.05f, .blend_out = 0.12f, .legs_free = 0.08f, .combo_time = 3.0f };
-    p.hand_l = v3(0.50f, 0.18f, 0.12f); p.hand_r = v3(-0.50f, 0.18f, 0.12f); p.blade = v3(-0.6f, 0.6f, 0.4f); p.shield = v3(0.8f, 0, 0.5f); p.squash = -0.14f; p.eye_open = 0.5f;
+    p.hand_l = vec3(0.50f, 0.18f, 0.12f); p.hand_r = vec3(-0.50f, 0.18f, 0.12f); p.blade = vec3(-0.6f, 0.6f, 0.4f); p.shield = vec3(0.8f, 0, 0.5f); p.squash = -0.14f; p.eye_open = 0.5f;
     key(c, 0, p); key(c, 0.08f, p); key(c, 0.34f, stand);
 
     // hit by a weapon
@@ -335,22 +335,22 @@ static void build_clips(void) {
     *c = (clip_t){ .name = "ouch", .duration = 0.42f, .blend_in = 0.04f, .blend_out = 0.15f, .legs_free = 0.25f, .combo_time = 3.0f };
     p = stand;
     p.eye_open = 0.25f; p.eye_angry = -0.5f;
-    p.hips = v3(0, -0.07f, -0.07f); p.hips_rot = v3(-0.22f, 0.10f, 0); p.chest_rot = v3(-0.30f, 0.30f, 0.08f); p.head_rot = v3(0.35f, -0.15f, -0.12f);
-    p.foot_l = v3(0.03f, 0, 0.10f); p.foot_r = v3(-0.05f, 0, -0.17f);
-    p.hand_l = v3(0.52f, 0.10f, 0.10f); p.hand_r = v3(-0.52f, 0.16f, 0.06f); p.blade = v3(-0.7f, 0.7f, 0.1f); p.shield = v3(0.9f, 0.1f, 0.4f); p.squash = -0.05f;
+    p.hips = vec3(0, -0.07f, -0.07f); p.hips_rot = vec3(-0.22f, 0.10f, 0); p.chest_rot = vec3(-0.30f, 0.30f, 0.08f); p.head_rot = vec3(0.35f, -0.15f, -0.12f);
+    p.foot_l = vec3(0.03f, 0, 0.10f); p.foot_r = vec3(-0.05f, 0, -0.17f);
+    p.hand_l = vec3(0.52f, 0.10f, 0.10f); p.hand_r = vec3(-0.52f, 0.16f, 0.06f); p.blade = vec3(-0.7f, 0.7f, 0.1f); p.shield = vec3(0.9f, 0.1f, 0.4f); p.squash = -0.05f;
     key(c, 0, p); key(c, 0.10f, p); key(c, 0.42f, stand);
 
     // The helmet is so large that the body doesn't lie flat on the ground.
     c = &clips[ACTION_FALL];
     *c = (clip_t){ .name = "knocked down", .duration = 2.7f, .blend_in = 0.06f, .blend_out = 0.15f, .legs_free = 100.0f, .combo_time = 100.0f };
-    p.hips = v3(0, 0.03f, -0.12f); p.hips_rot = v3(-0.65f, 0, 0); p.chest_rot = v3(-0.10f, 0, 0); p.head_rot = v3(0.35f, 0, 0);
-    p.foot_l = v3(0.04f, 0.18f, 0.14f); p.foot_r = v3(-0.04f, 0.10f, 0.08f); p.foot_l_rot = v3(-0.7f, 0.2f, 0); p.foot_r_rot = v3(-0.5f, -0.2f, 0);
-    p.hand_l = v3(0.55f, 0.30f, 0.18f); p.hand_r = v3(-0.55f, 0.32f, 0.18f); p.blade = v3(-0.8f, 0.6f, 0.3f); p.squash = 0.04f;
+    p.hips = vec3(0, 0.03f, -0.12f); p.hips_rot = vec3(-0.65f, 0, 0); p.chest_rot = vec3(-0.10f, 0, 0); p.head_rot = vec3(0.35f, 0, 0);
+    p.foot_l = vec3(0.04f, 0.18f, 0.14f); p.foot_r = vec3(-0.04f, 0.10f, 0.08f); p.foot_l_rot = vec3(-0.7f, 0.2f, 0); p.foot_r_rot = vec3(-0.5f, -0.2f, 0);
+    p.hand_l = vec3(0.55f, 0.30f, 0.18f); p.hand_r = vec3(-0.55f, 0.32f, 0.18f); p.blade = vec3(-0.8f, 0.6f, 0.3f); p.squash = 0.04f;
     key(c, 0, p);
     key(c, 0.12f, p);
-    p.hips = v3(0, -0.27f, -0.24f); p.hips_rot = v3(-1.25f, 0, 0); p.chest_rot = v3(-0.02f, 0, 0); p.head_rot = v3(0.05f, 0, 0);
-    p.foot_l = v3(0.07f, 0.00f, 0.14f); p.foot_r = v3(-0.07f, -0.01f, 0.10f); p.foot_l_rot = v3(-1.15f, 0.3f, 0); p.foot_r_rot = v3(-1.15f, -0.3f, 0);
-    p.hand_l = v3(0.56f, 0.06f, 0.06f); p.hand_r = v3(-0.56f, 0.10f, 0.02f); p.blade = v3(-0.95f, 0.25f, 0.12f); p.shield = v3(0.35f, 0, 1.0f); p.squash = -0.06f;
+    p.hips = vec3(0, -0.27f, -0.24f); p.hips_rot = vec3(-1.25f, 0, 0); p.chest_rot = vec3(-0.02f, 0, 0); p.head_rot = vec3(0.05f, 0, 0);
+    p.foot_l = vec3(0.07f, 0.00f, 0.14f); p.foot_r = vec3(-0.07f, -0.01f, 0.10f); p.foot_l_rot = vec3(-1.15f, 0.3f, 0); p.foot_r_rot = vec3(-1.15f, -0.3f, 0);
+    p.hand_l = vec3(0.56f, 0.06f, 0.06f); p.hand_r = vec3(-0.56f, 0.10f, 0.02f); p.blade = vec3(-0.95f, 0.25f, 0.12f); p.shield = vec3(0.35f, 0, 1.0f); p.squash = -0.06f;
     p.eye_open = 0.08f;
     key(c, 0.36f, p);
     p.squash = 0; p.head_rot.z = 0.10f;
@@ -359,12 +359,12 @@ static void build_clips(void) {
     key(c, 1.35f, p);
     // sit up, and then get up from a crouch
     p.eye_open = 0.7f;
-    p.hips = v3(0, -0.29f, -0.18f); p.hips_rot = v3(-0.35f, 0, 0); p.chest_rot = v3(0.30f, 0.15f, 0); p.head_rot = v3(-0.05f, -0.1f, 0);
-    p.foot_l = v3(0.06f, 0, 0.14f); p.foot_r = v3(-0.06f, 0, 0.05f); p.foot_l_rot = v3(-0.3f, 0.3f, 0); p.foot_r_rot = v3(0, -0.3f, 0);
-    p.hand_l = v3(0.46f, -0.05f, 0.12f); p.hand_r = v3(-0.48f, -0.06f, 0.08f); p.blade = v3(-0.6f, 0.35f, 0.7f); p.shield = v3(0.8f, 0, 0.6f);
+    p.hips = vec3(0, -0.29f, -0.18f); p.hips_rot = vec3(-0.35f, 0, 0); p.chest_rot = vec3(0.30f, 0.15f, 0); p.head_rot = vec3(-0.05f, -0.1f, 0);
+    p.foot_l = vec3(0.06f, 0, 0.14f); p.foot_r = vec3(-0.06f, 0, 0.05f); p.foot_l_rot = vec3(-0.3f, 0.3f, 0); p.foot_r_rot = vec3(0, -0.3f, 0);
+    p.hand_l = vec3(0.46f, -0.05f, 0.12f); p.hand_r = vec3(-0.48f, -0.06f, 0.08f); p.blade = vec3(-0.6f, 0.35f, 0.7f); p.shield = vec3(0.8f, 0, 0.6f);
     key(c, 1.80f, p);
-    p.hips = v3(0, -0.20f, 0.02f); p.hips_rot = v3(0.35f, 0, 0); p.chest_rot = v3(0.20f, 0, 0); p.head_rot = v3(-0.35f, 0, 0);
-    p.foot_l = v3(0.03f, 0, 0.10f); p.foot_l_rot = v3(0, 0.2f, 0); p.foot_r = v3(-0.05f, 0, -0.06f); p.squash = -0.04f;
+    p.hips = vec3(0, -0.20f, 0.02f); p.hips_rot = vec3(0.35f, 0, 0); p.chest_rot = vec3(0.20f, 0, 0); p.head_rot = vec3(-0.35f, 0, 0);
+    p.foot_l = vec3(0.03f, 0, 0.10f); p.foot_l_rot = vec3(0, 0.2f, 0); p.foot_r = vec3(-0.05f, 0, -0.06f); p.squash = -0.04f;
     key(c, 2.20f, p);
     key(c, 2.70f, stand);
 
@@ -376,15 +376,15 @@ static void build_clips(void) {
 //=== skeleton ================================================================
 // two-bone IK, slightly stretches the limb when the target is out of reach
 static void solve_ik(vec3_t root, vec3_t* target, float l1, float l2, vec3_t pole, float max_stretch, vec3_t* out_mid) {
-    const vec3_t d = sub3(*target, root);
-    const vec3_t dir = norm3(d);
-    float len = fmaxf(len3(d), 0.08f);
+    const vec3_t d = vm_sub(*target, root);
+    const vec3_t dir = vm_normalize(d);
+    float len = fmaxf(vm_length(d), 0.08f);
     const float reach = (l1 + l2) * 0.997f;
-    const float stretch = clampf(len / reach, 1.0f, max_stretch);
+    const float stretch = vm_clamp(len / reach, 1.0f, max_stretch);
     l1 *= stretch; l2 *= stretch;
     len = fminf(len, reach * stretch);
-    const vec3_t perp = norm3(mad3(pole, dir, -dot3(pole, dir)));
-    const float c = clampf((l1*l1 + len*len - l2*l2) / (2.0f * l1 * len), -1, 1);
+    const vec3_t perp = vm_normalize(mad3(pole, dir, -vm_dot(pole, dir)));
+    const float c = vm_clamp((l1*l1 + len*len - l2*l2) / (2.0f * l1 * len), -1.0f, 1.0f);
     *out_mid = mad3(mad3(root, dir, l1 * c), perp, l1 * sqrtf(1.0f - c*c));
     *target = mad3(root, dir, len);
 }
@@ -392,76 +392,82 @@ static void solve_ik(vec3_t root, vec3_t* target, float l1, float l2, vec3_t pol
 // Frame for one of the two bones of a limb, 'hinge' is the axis of the elbow or knee. Both bones
 // must use the same axis, otherwise they would flip when they point into the direction of the pole.
 static mat44_t limb_frame(vec3_t hinge, vec3_t y, vec3_t p) {
-    y = norm3(y);
-    return frame44(hinge, y, cross3(hinge, y), p);
+    y = vm_normalize(y);
+    return frame44(hinge, y, vm_cross(hinge, y), p);
 }
 
-static vec3_t mirror_x(vec3_t v, int side) { return side ? v3(-v.x, v.y, v.z) : v; }
+static vec3_t mirror_x(vec3_t v, int side) { return side ? vec3(-v.x, v.y, v.z) : v; }
 
 // model matrix and all directly animated bones, everything ends up in world space
 static void solve_skeleton(knight_t* k) {
     const pose_t* p = &k->pose;
     const float sy = 1.0f + p->squash, sxz = 1.0f / sqrtf(sy);
-    const mat44_t model = mul44(mul44(scale44(sxz, sy, sxz), euler44(v3(0, k->yaw + p->spin, 0))), trans44(k->pos));
+    const mat44_t model = vm_mul(vm_mul(mat44_scaling(sxz, sy, sxz), euler44(vec3(0, k->yaw + p->spin, 0))), trans44(k->pos));
     mat44_t f[NUM_BONES];
 
     f[BONE_HIPS] = euler44(p->hips_rot);
     // the hips pivot around the leg joints
-    f[BONE_HIPS] = mul44(f[BONE_HIPS], trans44(add3(joint_hips, p->hips)));
-    f[BONE_CHEST] = mul44(mul44(euler44(p->chest_rot), trans44(sub3(joint_chest, joint_hips))), f[BONE_HIPS]);
-    f[BONE_HEAD] = mul44(mul44(euler44(p->head_rot), trans44(sub3(joint_head, joint_chest))), f[BONE_CHEST]);
+    f[BONE_HIPS] = vm_mul(f[BONE_HIPS], trans44(vm_add(joint_hips, p->hips)));
+    const mat44_t chest_offset = trans44(vm_sub(joint_chest, joint_hips));
+    const mat44_t head_offset = trans44(vm_sub(joint_head, joint_chest));
+    f[BONE_CHEST] = vm_mul(vm_mul(euler44(p->chest_rot), chest_offset), f[BONE_HIPS]);
+    f[BONE_HEAD] = vm_mul(vm_mul(euler44(p->head_rot), head_offset), f[BONE_CHEST]);
 
     for (int side = 0; side < 2; side++) {
         const float sx = side ? -1.0f : 1.0f;
         // arms
-        const vec3_t shoulder = point44(f[BONE_CHEST], sub3(mirror_x(joint_arm, side), joint_chest));
-        vec3_t hand = point44(f[BONE_CHEST], side ? p->hand_r : p->hand_l), elbow;
-        const vec3_t arm_pole = dir44(f[BONE_CHEST], v3(sx * 0.6f, -0.45f, -0.7f));
+        const vec3_t shoulder = vec3_transform_coord(vm_sub(mirror_x(joint_arm, side), joint_chest), f[BONE_CHEST]);
+        vec3_t hand = vec3_transform_coord(side ? p->hand_r : p->hand_l, f[BONE_CHEST]), elbow;
+        const vec3_t arm_pole = vec3_transform_normal(vec3(sx * 0.6f, -0.45f, -0.7f), f[BONE_CHEST]);
         solve_ik(shoulder, &hand, joint_arm.y - joint_elbow.y, joint_elbow.y - joint_wrist.y, arm_pole, 1.08f, &elbow);
-        const vec3_t arm_hinge = norm3(cross3(arm_pole, sub3(shoulder, hand)));
-        f[BONE_ARM + side] = limb_frame(arm_hinge, sub3(shoulder, elbow), shoulder);
+        const vec3_t arm = vm_sub(shoulder, hand);
+        const vec3_t arm_hinge = vm_normalize(vm_cross(arm_pole, arm));
+        f[BONE_ARM + side] = limb_frame(arm_hinge, vm_sub(shoulder, elbow), shoulder);
         // shoulder armour follows the arm partway without its twist
-        const vec3_t chest_y = row3(f[BONE_CHEST].y), chest_z = row3(f[BONE_CHEST].z);
-        f[BONE_PAULDRON + side] = frame_yz44(mix3(chest_y, norm3(sub3(shoulder, elbow)), 0.38f), chest_z, shoulder);
-        f[BONE_FOREARM + side] = limb_frame(arm_hinge, sub3(elbow, hand), elbow);
-        const vec3_t fore_dir = norm3(sub3(hand, elbow));
+        const vec3_t chest_y = vec4_xyz(f[BONE_CHEST].y), chest_z = vec4_xyz(f[BONE_CHEST].z);
+        const vec3_t upper_arm_dir = vm_normalize(vm_sub(shoulder, elbow));
+        f[BONE_PAULDRON + side] = frame_yz44(vm_lerp(chest_y, upper_arm_dir, 0.38f), chest_z, shoulder);
+        f[BONE_FOREARM + side] = limb_frame(arm_hinge, vm_sub(elbow, hand), elbow);
+        const vec3_t fore_dir = vm_normalize(vm_sub(hand, elbow));
         if (side) {
             // the blade direction is given, its edge follows the forearm
-            const vec3_t blade = norm3(dir44(f[BONE_CHEST], p->blade));
+            const vec3_t blade = vm_normalize(vec3_transform_normal(p->blade, f[BONE_CHEST]));
             f[BONE_HAND + side] = frame_yz44(blade, mad3(fore_dir, blade, -0.2f), mad3(hand, fore_dir, 0.03f));
         } else {
-            const vec3_t n = norm3(dir44(f[BONE_CHEST], p->shield));
-            const vec3_t up = v3(0, 1, 0);
-            const vec3_t y = norm3(mad3(up, n, -dot3(up, n)));
-            const mat44_t shield = frame44(cross3(y, n), y, n, mad3(hand, n, 0.07f));
+            const vec3_t n = vm_normalize(vec3_transform_normal(p->shield, f[BONE_CHEST]));
+            const vec3_t up = vec3(0, 1, 0);
+            const vec3_t y = vm_normalize(mad3(up, n, -vm_dot(up, n)));
+            const mat44_t shield = frame44(vm_cross(y, n), y, n, mad3(hand, n, 0.07f));
             f[BONE_SHIELD] = shield;
             f[BONE_HAND] = shield;
             f[BONE_HAND].w = (vec4_t){ hand.x, hand.y, hand.z, 1 };
         }
         // legs
         const vec3_t foot_rot = side ? p->foot_r_rot : p->foot_l_rot;
-        const vec3_t hip = point44(f[BONE_HIPS], sub3(mirror_x(joint_leg, side), joint_hips));
-        vec3_t ankle = add3(mirror_x(joint_ankle, side), side ? p->foot_r : p->foot_l), knee;
-        const vec3_t leg_pole = v3(sinf(foot_rot.y) + sx * 0.12f, 0.15f, cosf(foot_rot.y));
+        const vec3_t hip = vec3_transform_coord(vm_sub(mirror_x(joint_leg, side), joint_hips), f[BONE_HIPS]);
+        vec3_t ankle = vm_add(mirror_x(joint_ankle, side), side ? p->foot_r : p->foot_l), knee;
+        const vec3_t leg_pole = vec3(sinf(foot_rot.y) + sx * 0.12f, 0.15f, cosf(foot_rot.y));
         solve_ik(hip, &ankle, joint_leg.y - joint_knee.y, joint_knee.y - joint_ankle.y, leg_pole, 1.18f, &knee);
-        const vec3_t leg_hinge = norm3(cross3(sub3(hip, ankle), leg_pole));
-        f[BONE_LEG + side] = limb_frame(leg_hinge, sub3(hip, knee), hip);
-        f[BONE_SHIN + side] = limb_frame(leg_hinge, sub3(knee, ankle), knee);
-        f[BONE_FOOT + side] = mul44(euler44(foot_rot), trans44(ankle));
+        const vec3_t leg = vm_sub(hip, ankle);
+        const vec3_t leg_hinge = vm_normalize(vm_cross(leg, leg_pole));
+        f[BONE_LEG + side] = limb_frame(leg_hinge, vm_sub(hip, knee), hip);
+        f[BONE_SHIN + side] = limb_frame(leg_hinge, vm_sub(knee, ankle), knee);
+        f[BONE_FOOT + side] = vm_mul(euler44(foot_rot), trans44(ankle));
         // eyes only scale, tilt and slide on the visor
         const float blink = k->blink_timer < 0.14f ? fabsf(k->blink_timer / 0.07f - 1.0f) : 1.0f;
         const vec3_t eye = mirror_x(joint_eye, side);
-        mat44_t e = mul44(scale44(1.0f, fmaxf(p->eye_open * blink, 0.06f), 1.0f), euler44(v3(0, 0, sx * p->eye_angry)));
-        e = mul44(e, trans44(add3(sub3(eye, joint_head), v3(0, p->look_y, 0))));
-        e = mul44(e, euler44(v3(0, p->look_x / joint_eye.z, 0)));     // slide around the helmet
-        f[BONE_EYE + side] = mul44(e, f[BONE_HEAD]);
+        mat44_t e = vm_mul(mat44_scaling(1.0f, fmaxf(p->eye_open * blink, 0.06f), 1.0f), euler44(vec3(0, 0, sx * p->eye_angry)));
+        const vec3_t offset = vm_add(vm_sub(eye, joint_head), vec3(0, p->look_y, 0));
+        e = vm_mul(e, trans44(offset));
+        e = vm_mul(e, euler44(vec3(0, p->look_x / joint_eye.z, 0)));     // slide around the helmet
+        f[BONE_EYE + side] = vm_mul(e, f[BONE_HEAD]);
     }
-    for (int i = BONE_HIPS; i < BONE_PLUME; i++) { k->frames[i] = mul44(f[i], model); }
+    for (int i = BONE_HIPS; i < BONE_PLUME; i++) { k->frames[i] = vm_mul(f[i], model); }
 }
 
 static void solve_skin(knight_t* k) {
     for (int i = 0; i < NUM_BONES; i++) { k->skin[i] = mat44_identity(); }
-    #define SKIN(bone, joint) k->skin[bone] = mul44(trans44(mul3(joint, -1)), k->frames[bone])
+    #define SKIN(bone, joint) k->skin[bone] = vm_mul(trans44(vm_mul(joint, -1.0f)), k->frames[bone])
     SKIN(BONE_HIPS, joint_hips);
     SKIN(BONE_CHEST, joint_chest);
     SKIN(BONE_HEAD, joint_head);
@@ -480,18 +486,18 @@ static void solve_skin(knight_t* k) {
     #undef SKIN
     for (int i = 0; i < NUM_PUFFS; i++) {
         const float t = k->puffs[i].life > 0 ? k->puffs[i].age / k->puffs[i].life : 1.0f;
-        const float s = t < 1.0f ? k->puffs[i].size * smoothf(-0.1f, 0.25f, t) * (1.0f - smoothf(0.35f, 1.0f, t)) : 0.0f;
-        k->skin[BONE_PUFF + i] = mul44(scale44(s, s, s), trans44(k->puffs[i].p));
+        const float s = t < 1.0f ? k->puffs[i].size * vm_smoothstep(-0.1f, 0.25f, t) * (1.0f - vm_smoothstep(0.35f, 1.0f, t)) : 0.0f;
+        k->skin[BONE_PUFF + i] = vm_mul(mat44_scaling(s, s, s), trans44(k->puffs[i].p));
     }
 }
 
 //=== secondary motion ========================================================
 static void update_plume(knight_t* k, float dt) {
     const mat44_t head = k->frames[BONE_HEAD];
-    const vec3_t up = norm3(row3(head.y));
+    const vec3_t up = vm_normalize(vec4_xyz(head.y));
     const float min_height = joint_plume[NUM_PLUME].y - joint_head.y;    // the tip is the lowest point
     for (int i = 0; i <= NUM_PLUME; i++) {
-        const vec3_t goal = point44(head, sub3(joint_plume[i], joint_head));
+        const vec3_t goal = vec3_transform_coord(vm_sub(joint_plume[i], joint_head), head);
         vec3_t* p = &k->plume.p[i];
         vec3_t* v = &k->plume.v[i];
         if (i == 0 || !k->sim_valid) {
@@ -499,22 +505,23 @@ static void update_plume(knight_t* k, float dt) {
             continue;
         }
         const float t = (float)i / NUM_PLUME;
-        const float stiffness = mixf(1500.0f, 420.0f, t), damping = mixf(45.0f, 17.0f, t);
-        const vec3_t acc = sub3(mul3(sub3(goal, *p), stiffness), mul3(*v, damping));
+        const float stiffness = vm_lerp(1500.0f, 420.0f, t), damping = vm_lerp(45.0f, 17.0f, t);
+        const vec3_t to_goal = vm_sub(goal, *p);
+        const vec3_t acc = vm_sub(vm_mul(to_goal, stiffness), vm_mul(*v, damping));
         *v = mad3(*v, acc, dt);
         vec3_t np = mad3(*p, *v, dt);
         // keep the segment length, and don't dip into the top of the helmet
-        const float len = len3(sub3(joint_plume[i], joint_plume[i-1]));
-        const float max_offset = 0.55f * len3(sub3(joint_plume[i], joint_plume[0]));
+        const float len = vm_length(vm_sub(joint_plume[i], joint_plume[i-1]));
+        const float max_offset = 0.55f * vm_length(vm_sub(joint_plume[i], joint_plume[0]));
         for (int iter = 0; iter < 2; iter++) {
             // don't fold up when the knight gets hit
-            const vec3_t offset = sub3(np, goal);
-            np = mad3(goal, offset, fminf(1.0f, max_offset / fmaxf(len3(offset), 0.001f)));
-            const float height = dot3(sub3(np, row3(head.w)), up);
+            const vec3_t offset = vm_sub(np, goal);
+            np = mad3(goal, offset, fminf(1.0f, max_offset / fmaxf(vm_length(offset), 0.001f)));
+            const float height = vm_dot(vm_sub(np, vec4_xyz(head.w)), up);
             np = mad3(np, up, fmaxf(min_height - height, 0.0f));
-            np = mad3(k->plume.p[i-1], norm3(sub3(np, k->plume.p[i-1])), len);
+            np = mad3(k->plume.p[i-1], vm_normalize(vm_sub(np, k->plume.p[i-1])), len);
         }
-        *v = mul3(sub3(np, *p), 1.0f / dt);
+        *v = vm_mul(vm_sub(np, *p), 1.0f / dt);
         *p = np;
     }
 }
@@ -522,22 +529,22 @@ static void update_plume(knight_t* k, float dt) {
 static void solve_plume_bones(knight_t* k) {
     for (int i = 0; i < NUM_PLUME; i++) {
         // the rest frame of each segment doesn't line up with the bone axes, so map one segment frame to the other
-        const vec3_t x_rest = v3(1, 0, 0), x_cur = row3(k->frames[BONE_HEAD].x);
-        const mat44_t rest = frame_yz44(sub3(joint_plume[i+1], joint_plume[i]), cross3(x_rest, sub3(joint_plume[i+1], joint_plume[i])), v_zero);
-        const vec3_t d = sub3(k->plume.p[i+1], k->plume.p[i]);
-        const mat44_t cur = frame_yz44(d, cross3(x_cur, d), v_zero);
-        k->frames[BONE_PLUME + i] = mul44(mul44(mat44_transpose(rest), cur), trans44(k->plume.p[i]));
+        const vec3_t x_rest = vec3(1, 0, 0), x_cur = vec4_xyz(k->frames[BONE_HEAD].x);
+        const mat44_t rest = frame_yz44(vm_sub(joint_plume[i+1], joint_plume[i]), vm_cross(x_rest, vm_sub(joint_plume[i+1], joint_plume[i])), v_zero);
+        const vec3_t d = vm_sub(k->plume.p[i+1], k->plume.p[i]);
+        const mat44_t cur = frame_yz44(d, vm_cross(x_cur, d), v_zero);
+        k->frames[BONE_PLUME + i] = vm_mul(vm_mul(mat44_transpose(rest), cur), trans44(k->plume.p[i]));
     }
 }
 
 static void emit_puffs(knight_t* k, vec3_t p, int num, float speed, float size) {
     for (int i = 0; i < num; i++) {
-        const float a = 2.0f * PI * ((float)i + rnd(k)) / (float)num;
+        const float a = 2.0f * VECMATH_PI * ((float)i + rnd(k)) / (float)num;
         const int n = k->next_puff;
         k->next_puff = (n + 1) % NUM_PUFFS;
         const float s = speed * (0.7f + 0.6f * rnd(k));
-        k->puffs[n].p = add3(p, v3(cosf(a) * 0.05f, 0.04f, sinf(a) * 0.05f));
-        k->puffs[n].v = v3(cosf(a) * s, 0.35f + 0.4f * rnd(k), sinf(a) * s);
+        k->puffs[n].p = vm_add(p, vec3(cosf(a) * 0.05f, 0.04f, sinf(a) * 0.05f));
+        k->puffs[n].v = vec3(cosf(a) * s, 0.35f + 0.4f * rnd(k), sinf(a) * s);
         k->puffs[n].age = 0;
         k->puffs[n].life = 0.40f + 0.25f * rnd(k);
         k->puffs[n].size = size * (0.7f + 0.6f * rnd(k));
@@ -547,14 +554,15 @@ static void emit_puffs(knight_t* k, vec3_t p, int num, float speed, float size) 
 static void update_trail(knight_t* k, float dt) {
     memmove(&k->trail[1], &k->trail[0], sizeof(k->trail[0]) * (TRAIL_SAMPLES - 1));
     const mat44_t hand = k->frames[BONE_HAND_R];
-    const vec3_t tip = point44(hand, v3(0, 0.90f, 0));
+    const vec3_t tip = vec3_transform_coord(vec3(0, 0.90f, 0), hand);
     // only visible when the blade is fast relative to the body
-    const float speed = k->sim_valid ? len3(sub3(sub3(tip, k->prev_tip), mul3(k->vel, dt))) / dt : 0.0f;
+    const vec3_t tip_move = vm_sub(vm_sub(tip, k->prev_tip), vm_mul(k->vel, dt));
+    const float speed = k->sim_valid ? vm_length(tip_move) / dt : 0.0f;
     k->prev_tip = tip;
     const bool attack = k->action >= ACTION_SLASH && k->action <= ACTION_SPIN;
-    k->trail[0].base = point44(hand, v3(0, 0.30f, 0));
+    k->trail[0].base = vec3_transform_coord(vec3(0, 0.30f, 0), hand);
     k->trail[0].tip = tip;
-    k->trail[0].alpha = attack ? smoothf(4.0f, 9.0f, speed) : 0.0f;
+    k->trail[0].alpha = attack ? vm_smoothstep(4.0f, 9.0f, speed) : 0.0f;
 }
 
 //=== game logic ==============================================================
@@ -580,12 +588,12 @@ void knight_init(knight_t* k, vec3_t pos, float yaw, uint32_t seed) {
 
 bool knight_hit(knight_t* k, vec3_t from, float strength) {
     if (k->action == ACTION_FALL) { return false; }
-    const vec3_t d = v3(from.x - k->pos.x, 0, from.z - k->pos.z), dir = norm3(d);
+    const vec3_t d = vec3(from.x - k->pos.x, 0, from.z - k->pos.z), dir = vm_normalize(d);
     const bool in_front = dir.x * sinf(k->yaw) + dir.z * cosf(k->yaw) > 0.2f;
     const bool blocked = k->action == ACTION_BLOCK && in_front;
     const float push = blocked ? 1.0f + 0.5f * strength : 1.8f + 0.7f * strength;
     k->vel.x = -dir.x * push; k->vel.z = -dir.z * push;
-    emit_puffs(k, add3(k->pos, v3(dir.x * 0.4f, 0.75f, dir.z * 0.4f)), blocked ? 3 : 5, 1.0f, 0.06f);
+    emit_puffs(k, vm_add(k->pos, vec3(dir.x * 0.4f, 0.75f, dir.z * 0.4f)), blocked ? 3 : 5, 1.0f, 0.06f);
     if (blocked) { return false; }
     k->hits += (int)strength;
     if (k->hits >= 3 || k->action == ACTION_AIR) {
@@ -615,7 +623,7 @@ static void update_actions(knight_t* k, const knight_input_t* in, float dt) {
     const bool interruptible = k->action == ACTION_NONE || k->action == ACTION_DANCE || k->action == ACTION_BLOCK || k->action == ACTION_LAND || k->action == ACTION_CHEER;
 
     if (k->action == ACTION_SMASH && prev_time < 0.62f && k->action_time >= 0.62f) {
-        const vec3_t hit = add3(k->pos, v3(sinf(k->yaw) * 0.7f, 0, cosf(k->yaw) * 0.7f));
+        const vec3_t hit = vm_add(k->pos, vec3(sinf(k->yaw) * 0.7f, 0, cosf(k->yaw) * 0.7f));
         emit_puffs(k, hit, 9, 1.8f, 0.13f);
         k->shake = 1.0f;
     }
@@ -651,7 +659,7 @@ static void update_actions(knight_t* k, const knight_input_t* in, float dt) {
         if (in->dance) { set_action(k, k->action == ACTION_DANCE ? ACTION_NONE : ACTION_DANCE); return; }
         if (in->block && k->action != ACTION_BLOCK) { set_action(k, ACTION_BLOCK); return; }
         if (!in->block && k->action == ACTION_BLOCK) { set_action(k, ACTION_NONE); return; }
-        if (k->action == ACTION_DANCE && len3(in->move) > 0.1f) { set_action(k, ACTION_NONE); return; }
+        if (k->action == ACTION_DANCE && vm_length(in->move) > 0.1f) { set_action(k, ACTION_NONE); return; }
     }
     if (clip->num_keys > 0 && k->action_time >= clip->duration) { set_action(k, ACTION_NONE); }
 }
@@ -664,11 +672,11 @@ static void update_movement(knight_t* k, const knight_input_t* in, float dt) {
         case ACTION_BLOCK: max_speed = WALK_SPEED * 0.8f; break;
         default: break;
     }
-    const float stick = fminf(len3(in->move), 1.0f);
-    const vec3_t target = mul3(norm3(in->move), stick * max_speed);
+    const float stick = fminf(vm_length(in->move), 1.0f);
+    const vec3_t target = vm_mul(vm_normalize(in->move), stick * max_speed);
     const float rate = dampf(k->action == ACTION_AIR ? 1.5f : 9.0f, dt);
-    k->vel.x = mixf(k->vel.x, target.x, rate);
-    k->vel.z = mixf(k->vel.z, target.z, rate);
+    k->vel.x = vm_lerp(k->vel.x, target.x, rate);
+    k->vel.z = vm_lerp(k->vel.z, target.z, rate);
     if (k->action == ACTION_AIR) { k->vel.y -= GRAVITY * dt; }
     k->pos = mad3(k->pos, k->vel, dt);
     if (k->pos.y < 0) { k->pos.y = 0; }
@@ -681,13 +689,13 @@ static void update_movement(knight_t* k, const knight_input_t* in, float dt) {
     else if (in->face) { want_yaw = in->face_yaw; }
     const float turn = wrap_angle(want_yaw - k->yaw) * dampf(10.0f, dt);
     k->yaw = wrap_angle(k->yaw + turn);
-    k->yaw_vel = mixf(k->yaw_vel, turn / dt, dampf(8.0f, dt));
+    k->yaw_vel = vm_lerp(k->yaw_vel, turn / dt, dampf(8.0f, dt));
 }
 
 static void update_pose(knight_t* k, float dt) {
     // locomotion layer, the cycle speed is derived from the ground speed so that feet don't slide
     const float speed = sqrtf(k->vel.x * k->vel.x + k->vel.z * k->vel.z);
-    const float moving = smoothf(0.05f, 0.7f, speed), run = smoothf(1.1f, 2.5f, speed);
+    const float moving = vm_smoothstep(0.05f, 0.7f, speed), run = vm_smoothstep(1.1f, 2.5f, speed);
     float stance, travel;
     gait_params(run, &stance, &travel);
     const float old_phase = k->phase;
@@ -697,8 +705,8 @@ static void update_pose(knight_t* k, float dt) {
     if (moving <= 0) { k->phase = 0; }
 
     pose_t base, idle = pose_idle(k->time), gait = pose_gait(k->phase, run);
-    gait.hips_rot.z -= clampf(k->yaw_vel * 0.05f, -0.25f, 0.25f) * run;     // lean into turns
-    gait.head_rot.y += clampf(k->yaw_vel * 0.08f, -0.4f, 0.4f);
+    gait.hips_rot.z -= vm_clamp(k->yaw_vel * 0.05f, -0.25f, 0.25f) * run;     // lean into turns
+    gait.head_rot.y += vm_clamp(k->yaw_vel * 0.08f, -0.4f, 0.4f);
     pose_mix_range(&base, &idle, &gait, moving, 0, NUM_POSE_FLOATS);
 
     pose_t target = base;
@@ -711,13 +719,13 @@ static void update_pose(knight_t* k, float dt) {
             default: target = clip_sample(clip, k->action_time); break;
         }
         // let the legs keep on walking below an upper body action
-        const float legs = moving * smoothf(clip->legs_free - 0.1f, clip->legs_free, k->action_time);
+        const float legs = moving * vm_smoothstep(clip->legs_free - 0.1f, clip->legs_free, k->action_time);
         const float spin = target.spin;
         pose_mix_range(&target, &target, &base, legs, 0, NUM_LOWER_FLOATS);
         target.spin = spin;
     }
     k->blend_time += dt;
-    const float t = smoothf(0, 1, k->blend_time / k->blend_dur);
+    const float t = vm_smoothstep(0.0f, 1.0f, k->blend_time / k->blend_dur);
     pose_mix_range(&k->pose, &k->blend_from, &target, t, 0, NUM_POSE_FLOATS);
 }
 
@@ -739,7 +747,7 @@ void knight_update(knight_t* k, const knight_input_t* in, float dt) {
     k->sim_valid = true;
     for (int i = 0; i < NUM_PUFFS; i++) {
         k->puffs[i].age += dt;
-        k->puffs[i].v = mul3(k->puffs[i].v, 1.0f - dampf(4.0f, dt));
+        k->puffs[i].v = vm_mul(k->puffs[i].v, 1.0f - dampf(4.0f, dt));
         k->puffs[i].p = mad3(k->puffs[i].p, k->puffs[i].v, dt);
     }
     solve_plume_bones(k);

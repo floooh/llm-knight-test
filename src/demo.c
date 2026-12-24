@@ -24,8 +24,8 @@ void demo_input(demo_t* demo, const knight_t* k, knight_input_t* in, float face_
             const float want_r = what == DEMO_WALK ? 1.1f : 2.2f;
             const vec3_t p = k->pos;
             const float r = sqrtf(p.x * p.x + p.z * p.z);
-            const vec3_t out = r > 0.05f ? v3(p.x / r, 0, p.z / r) : v3(1, 0, 0);
-            in->move = norm3(mad3(v3(out.z, 0, -out.x), out, clampf((want_r - r) * 1.5f, -1, 1)));
+            const vec3_t out = r > 0.05f ? vec3(p.x / r, 0, p.z / r) : vec3(1, 0, 0);
+            in->move = vm_normalize(mad3(vec3(out.z, 0, -out.x), out, vm_clamp((want_r - r) * 1.5f, -1.0f, 1.0f)));
             in->run = what != DEMO_WALK;
             in->jump = start && what == DEMO_JUMP;
             break;

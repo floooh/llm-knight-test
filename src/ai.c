@@ -11,7 +11,7 @@ static float rnd(ai_t* ai) {
     return (float)(ai->rng & 0xFFFF) / 65536.0f;
 }
 
-static float rnd_range(ai_t* ai, float lo, float hi) { return mixf(lo, hi, rnd(ai)); }
+static float rnd_range(ai_t* ai, float lo, float hi) { return vm_lerp(lo, hi, rnd(ai)); }
 
 static void set_state(ai_t* ai, ai_state_t state, float time) {
     ai->state = state;
@@ -35,7 +35,7 @@ void ai_provoke(ai_t* ai, int attacker) {
 }
 
 static vec3_t to_knight(const knight_t* from, const knight_t* to) {
-    return v3(to->pos.x - from->pos.x, 0, to->pos.z - from->pos.z);
+    return vec3(to->pos.x - from->pos.x, 0, to->pos.z - from->pos.z);
 }
 
 static bool is_attacking(const knight_t* k) { return k->action >= ACTION_SLASH && k->action <= ACTION_SPIN; }
@@ -46,7 +46,7 @@ static bool find_opponent(ai_t* ais, const knight_t* knights, int num, int self)
     float best_dist = SEARCH_RADIUS;
     for (int i = 0; i < num; i++) {
         if (i == self || ais[i].state > AI_WANDER || knights[i].action == ACTION_FALL) { continue; }
-        const float dist = len3(to_knight(&knights[self], &knights[i]));
+        const float dist = vm_length(to_knight(&knights[self], &knights[i]));
         if (dist < best_dist) { best = i; best_dist = dist; }
     }
     if (best < 0) { return false; }
@@ -63,11 +63,11 @@ static float find_way_around(const knight_t* knights, int num, int self, vec3_t 
     float best = AVOID_DISTANCE, angle = 0;
     for (int i = 0; i < num; i++) {
         const vec3_t d = to_knight(&knights[self], &knights[i]);
-        const float ahead = dot3(d, dir), side = d.x * dir.z - d.z * dir.x;
+        const float ahead = vm_dot(d, dir), side = d.x * dir.z - d.z * dir.x;
         if (i == self || ahead <= 0 || ahead >= best || fabsf(side) > 1.1f) { continue; }
         best = ahead;
         // when it's a tie, everybody goes to the same side
-        angle = (side > -0.1f ? -1.0f : 1.0f) * mixf(1.2f, 0.4f, ahead / AVOID_DISTANCE);
+        angle = (side > -0.1f ? -1.0f : 1.0f) * vm_lerp(1.2f, 0.4f, ahead / AVOID_DISTANCE);
     }
     return angle;
 }
@@ -106,14 +106,14 @@ static void random_move(ai_t* ai, knight_input_t* in) {
 }
 
 static void walk_to(const knight_t* k, vec3_t goal, float run_dist, knight_input_t* in) {
-    const vec3_t d = v3(goal.x - k->pos.x, 0, goal.z - k->pos.z);
-    in->move = norm3(d);
-    in->run = len3(d) > run_dist;
+    const vec3_t d = vec3(goal.x - k->pos.x, 0, goal.z - k->pos.z);
+    in->move = vm_normalize(d);
+    in->run = vm_length(d) > run_dist;
 }
 
 static void fight(ai_t* ai, const knight_t* k, const knight_t* opponent, knight_input_t* in, float dt) {
     const vec3_t d = to_knight(k, opponent);
-    const float dist = len3(d);
+    const float dist = vm_length(d);
     in->face = true;
     in->face_yaw = atan2f(d.x, d.z);
     if (opponent->action == ACTION_FALL) {
@@ -189,10 +189,10 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
                 const float what = rnd(ai);
                 if (what < 0.02f && find_opponent(ais, knights, num, self)) { break; }
                 if (what < 0.70f) {
-                    const float a = 2.0f * PI * rnd(ai), r = WANDER_RADIUS * sqrtf(rnd(ai));
+                    const float a = 2.0f * VECMATH_PI * rnd(ai), r = WANDER_RADIUS * sqrtf(rnd(ai));
                     set_state(ai, AI_WANDER, 12.0f);
-                    ai->goal = add3(ai->home, v3(cosf(a) * r, 0, sinf(a) * r));
-                    ai->goal = mul3(ai->goal, fminf(1.0f, (k->max_radius - 1.0f) / fmaxf(len3(ai->goal), 0.001f)));
+                    ai->goal = vm_add(ai->home, vec3(cosf(a) * r, 0, sinf(a) * r));
+                    ai->goal = vm_mul(ai->goal, fminf(1.0f, (k->max_radius - 1.0f) / fmaxf(vm_length(ai->goal), 0.001f)));
                     ai->run = rnd(ai) < 0.45f;
                     ai->decision_timer = rnd_range(ai, 0.8f, 3.0f);
                 } else {
@@ -208,7 +208,7 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
                 ai->avoid = find_way_around(knights, num, self, in->move);
             }
             const float s = sinf(ai->avoid), c = cosf(ai->avoid);
-            in->move = v3(in->move.x * c + in->move.z * s, 0, in->move.z * c - in->move.x * s);
+            in->move = vec3(in->move.x * c + in->move.z * s, 0, in->move.z * c - in->move.x * s);
             // sometimes jump or swing the sword on the way
             ai->decision_timer -= dt;
             if (ai->decision_timer <= 0) {
@@ -217,7 +217,7 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
                 in->jump = what < 0.30f;
                 in->attack = what > 0.75f;
             }
-            if (ai->timer <= 0 || len3(sub3(ai->goal, k->pos)) < 0.5f) {
+            if (ai->timer <= 0 || vm_length(vm_sub(ai->goal, k->pos)) < 0.5f) {
                 if (rnd(ai) < 0.55f) { start_moves(ai); } else { set_state(ai, AI_IDLE, rnd_range(ai, 0.1f, 1.5f)); }
             }
             break;

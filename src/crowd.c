@@ -38,14 +38,14 @@ void crowd_init(int num) {
     for (int i = 0; i < crowd.num; i++) {
         member_t* m = &crowd.members[i];
         uint32_t tint = tints[0];
-        vec3_t pos = v3(0, 0, 0);
+        vec3_t pos = vec3(0, 0, 0);
         float yaw = 0;
         if (i > 0) {
             const float r = FREE_RADIUS + (float)ring * SPACING * 0.88f;
-            const int max_num = (int)(2.0f * PI * r / SPACING);
-            const float a = 2.0f * PI * ((float)ring_pos + ring_offset) / (float)max_num;
-            pos = v3(sinf(a) * r, 0, cosf(a) * r);
-            yaw = 2.0f * PI * rnd(&s);
+            const int max_num = (int)(2.0f * VECMATH_PI * r / SPACING);
+            const float a = 2.0f * VECMATH_PI * ((float)ring_pos + ring_offset) / (float)max_num;
+            pos = vec3(sinf(a) * r, 0, cosf(a) * r);
+            yaw = 2.0f * VECMATH_PI * rnd(&s);
             m->helmet = rnd(&s) < 0.5f ? 0 : 1;
             tint = tints[(int)(rnd(&s) * COUNTOF(tints))];
             if (++ring_pos == max_num) { ring++; ring_pos = 0; ring_offset = rnd(&s); }
@@ -67,16 +67,17 @@ static void separate_knights(void) {
     static int16_t cells[GRID_SIZE][GRID_SIZE], next[MAX_KNIGHTS];
     const float cell_size = 2.0f * CROWD_RADIUS / (GRID_SIZE - 2);
     _Static_assert(2.0f * CROWD_RADIUS / (GRID_SIZE - 2) > MIN_DISTANCE, "grid cells are too small");
+    const float max_cell = (float)(GRID_SIZE - 3);
     memset(cells, -1, sizeof(cells));
     for (int i = 0; i < crowd.num; i++) {
         vec3_t* a = &crowd.knights[i].pos;
-        const int x = 1 + (int)clampf((a->x + CROWD_RADIUS) / cell_size, 0, GRID_SIZE - 3);
-        const int z = 1 + (int)clampf((a->z + CROWD_RADIUS) / cell_size, 0, GRID_SIZE - 3);
+        const int x = 1 + (int)vm_clamp((a->x + CROWD_RADIUS) / cell_size, 0.0f, max_cell);
+        const int z = 1 + (int)vm_clamp((a->z + CROWD_RADIUS) / cell_size, 0.0f, max_cell);
         for (int c = 0; c < 9; c++) {
             for (int j = cells[z - 1 + c / 3][x - 1 + c % 3]; j >= 0; j = next[j]) {
                 vec3_t* b = &crowd.knights[j].pos;
-                const vec3_t d = v3(b->x - a->x, 0, b->z - a->z);
-                const float dist = len3(d);
+                const vec3_t d = vec3(b->x - a->x, 0, b->z - a->z);
+                const float dist = vm_length(d);
                 if (dist >= MIN_DISTANCE || dist < 0.001f) { continue; }
                 const float push = 0.5f * (MIN_DISTANCE - dist) / dist;
                 a->x -= d.x * push; a->z -= d.z * push;
@@ -96,8 +97,8 @@ static void resolve_strikes(bool has_player) {
         for (int j = 0; j < crowd.num; j++) {
             // the player hits everybody, the others only their opponent
             if (j == i || ((i > 0 || !has_player) && (crowd.ais[i].state != AI_FIGHT || crowd.ais[i].target != j))) { continue; }
-            const vec3_t d = v3(crowd.knights[j].pos.x - k->pos.x, 0, crowd.knights[j].pos.z - k->pos.z);
-            const float dist = len3(d);
+            const vec3_t d = vec3(crowd.knights[j].pos.x - k->pos.x, 0, crowd.knights[j].pos.z - k->pos.z);
+            const float dist = vm_length(d);
             const bool in_front = d.x * sinf(k->yaw) + d.z * cosf(k->yaw) > 0.4f * dist;
             if (dist > STRIKE_DISTANCE || (!in_front && k->action != ACTION_SPIN)) { continue; }
             knight_hit(&crowd.knights[j], k->pos, k->strike);
@@ -137,16 +138,16 @@ void crowd_write_poses(int num, texel_t* t) {
             *t++ = (texel_t){ m->x.z, m->y.z, m->z.z, m->w.z };
         }
         #define POINT(p) { const vec3_t v = p; *t++ = (texel_t){ v.x, v.y, v.z, 1 }; }
-        POINT(point44(k->frames[BONE_HIPS], v3(0, -0.08f, 0)));
-        POINT(point44(k->frames[BONE_CHEST], v3(0, 0.20f, 0)));
-        POINT(point44(k->frames[BONE_HEAD], v3(0, 0.29f, 0)));
+        POINT(vec3_transform_coord(vec3(0, -0.08f, 0), k->frames[BONE_HIPS]));
+        POINT(vec3_transform_coord(vec3(0, 0.20f, 0), k->frames[BONE_CHEST]));
+        POINT(vec3_transform_coord(vec3(0, 0.29f, 0), k->frames[BONE_HEAD]));
         for (int s = 0; s < 2; s++) {
-            POINT(row3(k->frames[BONE_LEG + s].w));
-            POINT(row3(k->frames[BONE_SHIN + s].w));
-            POINT(row3(k->frames[BONE_FOOT + s].w));
+            POINT(vec4_xyz(k->frames[BONE_LEG + s].w));
+            POINT(vec4_xyz(k->frames[BONE_SHIN + s].w));
+            POINT(vec4_xyz(k->frames[BONE_FOOT + s].w));
         }
         #undef POINT
-        const vec3_t back = norm3(mul3(row3(k->frames[BONE_HIPS].z), -1));
+        const vec3_t back = vm_normalize(vm_mul(vec4_xyz(k->frames[BONE_HIPS].z), -1.0f));
         *t++ = (texel_t){ back.x, back.y, back.z, k->time };
     }
 }
@@ -164,9 +165,9 @@ int crowd_visible(int num, int player_helmet, const crowd_view_t* view, instance
     const float pad_x = radius * sqrtf(1.0f + view->tan_x * view->tan_x), pad_y = radius * sqrtf(1.0f + view->tan_y * view->tan_y);
     for (int i = 1; i < num; i++) {
         member_t* m = &crowd.members[i];
-        const vec3_t d = sub3(add3(crowd.knights[i].pos, v3(0, 0.9f, 0)), view->eye);
-        const float z = dot3(d, view->fwd), dist = len3(d);
-        const bool visible = z > -radius && fabsf(dot3(d, view->right)) < z * view->tan_x + pad_x && fabsf(dot3(d, view->up)) < z * view->tan_y + pad_y;
+        const vec3_t d = vm_sub(vm_add(crowd.knights[i].pos, vec3(0, 0.9f, 0)), view->eye);
+        const float z = vm_dot(d, view->fwd), dist = vm_length(d);
+        const bool visible = z > -radius && fabsf(vm_dot(d, view->right)) < z * view->tan_x + pad_x && fabsf(vm_dot(d, view->up)) < z * view->tan_y + pad_y;
         m->lod = dist < lod_dist[0] ? 0 : (dist < lod_dist[1] ? 1 : 2);
         // the player's helmet also switches the helmets of the crowd
         const int helmet = (m->helmet + player_helmet) % NUM_HELMETS;
