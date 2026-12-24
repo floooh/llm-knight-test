@@ -64,6 +64,10 @@ meshes and draw calls only grows with the sum of all variants.
 The meshes are built when they are first needed. The character designer rebuilds them for each change,
 and all variants together would be too slow for this.
 
+All levels of detail of a mesh share one vertex and one index buffer. With separate buffers, the third
+character type didn't fit into the default buffer pool of sokol-gfx any more. This means that all levels
+must be built together, but the lower ones are cheap compared to the full detail.
+
 ## A character type is data, not a separate implementation
 
 The samurai needs the same state machine, blending, IK, instancing and cloth as the knight. What

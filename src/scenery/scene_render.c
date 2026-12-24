@@ -14,8 +14,16 @@ void scene_render_init(bool simple_cloth) {
     mesh_t grass = { 0 }, scene = { 0 };
     grass_mesh_build(&grass);
     scene_mesh_build(&scene);
-    state.meshes[0] = render_make_mesh(grass, "grass-vertices", "grass-indices");
-    state.meshes[1] = render_make_mesh(scene, "scene-vertices", "scene-indices");
+    state.meshes[0] = render_make_mesh(&(render_mesh_desc_t){
+        .lods[0] = grass,
+        .vertices_label = "grass-vertices",
+        .indices_label = "grass-indices",
+    });
+    state.meshes[1] = render_make_mesh(&(render_mesh_desc_t){
+        .lods[0] = scene,
+        .vertices_label = "scene-vertices",
+        .indices_label = "scene-indices",
+    });
     state.ground = sg_make_pipeline(&(sg_pipeline_desc){
         .shader = sg_make_shader(ground_shader_desc(sg_query_backend())),
         .primitive_type = SG_PRIMITIVETYPE_TRIANGLE_STRIP,

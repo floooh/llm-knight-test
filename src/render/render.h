@@ -42,10 +42,21 @@ typedef enum {
     NUM_STAGES,
 } render_stage_t;
 
+// all levels of detail are in the same buffers
 typedef struct {
     sg_buffer vbuf, ibuf;
-    int num_indices, num_shadow_indices;
+    struct {
+        int vbuf_offset;            // in bytes, the indices of each level start at 0
+        int first_index;
+        int num_indices, num_shadow_indices;
+    } lods[NUM_LODS];
 } render_mesh_t;
+
+typedef struct {
+    mesh_t lods[NUM_LODS];          // only the first one is needed
+    const char* vertices_label;
+    const char* indices_label;
+} render_mesh_desc_t;
 
 // vertex attributes of vertex_t, each shader only uses some of them
 static const sg_vertex_attr_state render_attr_pos = {
@@ -75,8 +86,8 @@ extern const params_desc_t render_params_desc;
 const render_params_t* render_params(void);
 void render_set_params(const render_params_t* params);
 
-// frees the mesh
-render_mesh_t render_make_mesh(mesh_t mesh, const char* vertices_label, const char* indices_label);
+// Frees the meshes in the desc. If all of them are empty, no buffers are created.
+render_mesh_t render_make_mesh(const render_mesh_desc_t* desc);
 void render_destroy_mesh(render_mesh_t* mesh);
 // 'desc' only needs a shader, the vertex attributes, a label, and buffer layouts except for the mesh in slot 0
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc);
@@ -93,7 +104,9 @@ void render_sky(void);
 
 // Building blocks for other pipelines, the shaders must include common.glsl:
 // draws with the current pipeline, 'bind' only needs what isn't part of the mesh or common.glsl
-void render_mesh(render_stage_t stage, const render_mesh_t* mesh, const sg_bindings* bind, int num_instances);
+void render_mesh(
+    render_stage_t stage, const render_mesh_t* mesh, int lod, const sg_bindings* bind, int num_instances
+);
 void render_bind_shadow_map(sg_bindings* bind);
 void render_apply_vs_params(void);
 void render_apply_fs_params(void);

@@ -1,5 +1,6 @@
 // LLM maintained
 #include <stdlib.h>
+#include <string.h>
 #include <assert.h>
 #include "sokol_app.h"
 #include "sokol_gfx.h"
@@ -148,22 +149,45 @@ void render_set_params(const render_params_t* params) {
     state.params = *params;
 }
 
-render_mesh_t render_make_mesh(mesh_t mesh, const char* vertices_label, const char* indices_label) {
-    const render_mesh_t res = {
-        .vbuf = sg_make_buffer(&(sg_buffer_desc){
-            .data = { mesh.verts, (size_t)mesh.num_verts * sizeof(vertex_t) },
-            .label = vertices_label,
-        }),
-        .ibuf = sg_make_buffer(&(sg_buffer_desc){
-            .usage.index_buffer = true,
-            .data = { mesh.indices, (size_t)mesh.num_indices * sizeof(uint16_t) },
-            .label = indices_label,
-        }),
-        .num_indices = mesh.num_indices,
-        .num_shadow_indices = mesh.num_shadow_indices > 0 ? mesh.num_shadow_indices : mesh.num_indices,
-    };
-    free(mesh.verts);
-    free(mesh.indices);
+render_mesh_t render_make_mesh(const render_mesh_desc_t* desc) {
+    render_mesh_t res = { 0 };
+    int num_verts = 0, num_indices = 0;
+    for (int i = 0; i < NUM_LODS; i++) {
+        const mesh_t* mesh = &desc->lods[i];
+        res.lods[i].vbuf_offset = num_verts * (int)sizeof(vertex_t);
+        res.lods[i].first_index = num_indices;
+        res.lods[i].num_indices = mesh->num_indices;
+        res.lods[i].num_shadow_indices = mesh->num_shadow_indices > 0 ? mesh->num_shadow_indices : mesh->num_indices;
+        num_verts += mesh->num_verts;
+        num_indices += mesh->num_indices;
+    }
+    if (num_indices == 0) {
+        return res;
+    }
+    mesh_t all = { 0 };
+    mesh_reserve(&all, num_verts, num_indices);
+    for (int i = 0; i < NUM_LODS; i++) {
+        const mesh_t* mesh = &desc->lods[i];
+        if (mesh->num_indices > 0) {
+            memcpy(&all.verts[all.num_verts], mesh->verts, (size_t)mesh->num_verts * sizeof(vertex_t));
+            memcpy(&all.indices[all.num_indices], mesh->indices, (size_t)mesh->num_indices * sizeof(uint16_t));
+            all.num_verts += mesh->num_verts;
+            all.num_indices += mesh->num_indices;
+        }
+        free(mesh->verts);
+        free(mesh->indices);
+    }
+    res.vbuf = sg_make_buffer(&(sg_buffer_desc){
+        .data = { all.verts, (size_t)num_verts * sizeof(vertex_t) },
+        .label = desc->vertices_label,
+    });
+    res.ibuf = sg_make_buffer(&(sg_buffer_desc){
+        .usage.index_buffer = true,
+        .data = { all.indices, (size_t)num_indices * sizeof(uint16_t) },
+        .label = desc->indices_label,
+    });
+    free(all.verts);
+    free(all.indices);
     return res;
 }
 
@@ -290,9 +314,12 @@ void render_bind_shadow_map(sg_bindings* bind) {
     bind->samplers[SMP_shadow_smp] = state.shadow_smp;
 }
 
-void render_mesh(render_stage_t stage, const render_mesh_t* mesh, const sg_bindings* bind, int num_instances) {
+void render_mesh(
+    render_stage_t stage, const render_mesh_t* mesh, int lod, const sg_bindings* bind, int num_instances
+) {
     sg_bindings all = *bind;
     all.vertex_buffers[0] = mesh->vbuf;
+    all.vertex_buffer_offsets[0] = mesh->lods[lod].vbuf_offset;
     all.index_buffer = mesh->ibuf;
     if (stage == STAGE_TOON) {
         render_bind_shadow_map(&all);
@@ -302,13 +329,14 @@ void render_mesh(render_stage_t stage, const render_mesh_t* mesh, const sg_bindi
     if (stage == STAGE_TOON) {
         render_apply_fs_params();
     }
-    sg_draw(0, stage == STAGE_SHADOW ? mesh->num_shadow_indices : mesh->num_indices, num_instances);
+    const int num_indices = stage == STAGE_SHADOW ? mesh->lods[lod].num_shadow_indices : mesh->lods[lod].num_indices;
+    sg_draw(mesh->lods[lod].first_index, num_indices, num_instances);
 }
 
 void render_static_meshes(render_stage_t stage, const render_mesh_t* meshes, int num) {
     sg_apply_pipeline(state.meshes[stage]);
     for (int i = 0; i < num; i++) {
-        render_mesh(stage, &meshes[i], &(sg_bindings){ 0 }, 1);
+        render_mesh(stage, &meshes[i], 0, &(sg_bindings){ 0 }, 1);
     }
 }
 

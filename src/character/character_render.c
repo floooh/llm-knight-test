@@ -30,7 +30,7 @@ typedef struct {
 typedef struct {
     render_mesh_t mesh;
     bool is_built;
-    struct { int first, num; } batch;
+    struct { int first, num; } batches[NUM_LODS];
 } part_t;
 
 static struct {
@@ -38,7 +38,7 @@ static struct {
     struct {
         const character_type_t* type;
         int num_parts;
-        part_t parts[NUM_LODS][MAX_PARTS];
+        part_t parts[MAX_PARTS];
     } types[MAX_TYPES];
     sg_pipeline pips[NUM_STAGES];
     sg_buffer instances;
@@ -83,24 +83,24 @@ static mesh_t build_part(const character_type_t* type, int lod, int part) {
     return mesh;
 }
 
-static void build_mesh(int type, int lod, int part) {
-    part_t* p = &state.types[type].parts[lod][part];
-    if (!p->is_built) {
-        p->is_built = true;
-        const mesh_t mesh = build_part(state.types[type].type, lod, part);
-        p->mesh = render_make_mesh(mesh, "character-vertices", "character-indices");
+static void build_mesh(int type, int part) {
+    render_mesh_desc_t desc = { .vertices_label = "character-vertices", .indices_label = "character-indices" };
+    for (int lod = 0; lod < NUM_LODS; lod++) {
+        desc.lods[lod] = build_part(state.types[type].type, lod, part);
     }
+    state.types[type].parts[part].mesh = render_make_mesh(&desc);
+    state.types[type].parts[part].is_built = true;
 }
 
 // The meshes are built when they are needed for the first time. This is important for the character
 // designer, which can only rebuild a few of them per frame.
 static void build_needed_meshes(void) {
     for (int type = 0; type < state.num_types; type++) {
-        for (int lod = 0; lod < NUM_LODS; lod++) {
-            for (int part = 0; part < state.types[type].num_parts; part++) {
-                if (state.types[type].parts[lod][part].batch.num > 0) {
-                    build_mesh(type, lod, part);
-                    build_mesh(type, shadow_lod(lod), part);
+        for (int part = 0; part < state.types[type].num_parts; part++) {
+            const part_t* p = &state.types[type].parts[part];
+            for (int lod = 0; lod < NUM_LODS; lod++) {
+                if (!p->is_built && p->batches[lod].num > 0) {
+                    build_mesh(type, part);
                 }
             }
         }
@@ -209,13 +209,11 @@ void character_render_update_shape(const character_type_t* type) {
         if (state.types[i].type != type) {
             continue;
         }
-        for (int lod = 0; lod < NUM_LODS; lod++) {
-            for (int part = 0; part < state.types[i].num_parts; part++) {
-                part_t* p = &state.types[i].parts[lod][part];
-                if (p->is_built) {
-                    render_destroy_mesh(&p->mesh);
-                    p->is_built = false;
-                }
+        for (int part = 0; part < state.types[i].num_parts; part++) {
+            part_t* p = &state.types[i].parts[part];
+            if (p->is_built) {
+                render_destroy_mesh(&p->mesh);
+                p->is_built = false;
             }
         }
         character_cloth_update_shape(i);
@@ -320,8 +318,8 @@ static void upload_instances(const character_frame_t* frame) {
                         .tint = { tints[i].x, tints[i].y, tints[i].z },
                     };
                 }
-                state.types[t].parts[lod][part].batch.first = first;
-                state.types[t].parts[lod][part].batch.num = total - first;
+                state.types[t].parts[part].batches[lod].first = first;
+                state.types[t].parts[part].batches[lod].num = total - first;
             }
         }
     }
@@ -347,14 +345,13 @@ static void draw_type(render_stage_t stage, int t) {
     for (int lod = 0; lod < NUM_LODS; lod++) {
         const int mesh_lod = stage == STAGE_SHADOW ? shadow_lod(lod) : lod;
         for (int part = 0; part < state.types[t].num_parts; part++) {
-            const int first = state.types[t].parts[lod][part].batch.first;
-            const int num = state.types[t].parts[lod][part].batch.num;
-            const render_mesh_t* mesh = &state.types[t].parts[mesh_lod][part].mesh;
+            const part_t* p = &state.types[t].parts[part];
+            const int first = p->batches[lod].first, num = p->batches[lod].num;
             // some items don't have a mesh
-            if (num == 0 || mesh->num_indices == 0) {
+            if (num == 0 || p->mesh.lods[mesh_lod].num_indices == 0) {
                 continue;
             }
-            render_mesh(stage, mesh, &(sg_bindings){
+            render_mesh(stage, &p->mesh, mesh_lod, &(sg_bindings){
                 .vertex_buffers[1] = state.instances,
                 .vertex_buffer_offsets[1] = first * (int)sizeof(instance_t),
                 .views = { [VIEW_pose_tex] = state.pose_tex, [VIEW_cloth_tex] = character_cloth_texture(t) },

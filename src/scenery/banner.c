@@ -230,8 +230,16 @@ void banner_init(bool simple) {
         build_pole(&poles, i);
     }
     build_cloth(&cloth);
-    state.poles = render_make_mesh(poles, "banner-pole-vertices", "banner-pole-indices");
-    state.mesh = render_make_mesh(cloth, "banner-vertices", "banner-indices");
+    state.poles = render_make_mesh(&(render_mesh_desc_t){
+        .lods[0] = poles,
+        .vertices_label = "banner-pole-vertices",
+        .indices_label = "banner-pole-indices",
+    });
+    state.mesh = render_make_mesh(&(render_mesh_desc_t){
+        .lods[0] = cloth,
+        .vertices_label = "banner-vertices",
+        .indices_label = "banner-indices",
+    });
     state.data_smp = sg_make_sampler(&(sg_sampler_desc){ .label = "banner-sampler" });
     init_instances();
     init_pipelines();
@@ -259,7 +267,7 @@ void banner_update(float dt) {
 void banner_draw(render_stage_t stage) {
     render_static_meshes(stage, &state.poles, 1);
     sg_apply_pipeline(state.pips[stage]);
-    render_mesh(stage, &state.mesh, &(sg_bindings){
+    render_mesh(stage, &state.mesh, 0, &(sg_bindings){
         .vertex_buffers[1] = state.instances,
         .views[VIEW_cloth_tex] = cloth_texture(&state.cloth),
         .samplers[SMP_data_smp] = state.data_smp,
