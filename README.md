@@ -82,7 +82,10 @@ See the comment at the top of `src/main.c` for all args.
 
 ## Source files
 
-- `src/main.c`: rendering, input and camera
+- `src/main.c`: app state and command line args
+- `src/gfx.c`: rendering
+- `src/camera.c`: orbit camera
+- `src/input.c`: keyboard, mouse and touch input
 - `src/demo.c`: demo mode
 - `src/crowd.c`: many knights
 - `src/ai.c`: controls the other knights
