@@ -2,7 +2,6 @@
 // builds the skinned knight and helmet meshes in the rest pose (facing +Z)
 #include "procgen/shapes.h"
 #include "knight/knight_mesh.h"
-#include "knight/knight.h"
 
 #define STEEL   (0xB9C4D6)
 #define STEEL_D (0x7F8BA3)
@@ -103,7 +102,7 @@ static ring_t plume_ring(float t, float half_x, float half_up) {
 }
 
 // helmet with a visor and a plume
-void knight_round_helmet_build(mesh_t* m) {
+static void build_round_helmet(mesh_t* m) {
     const profile_t* helm = &round_helm;
     ring_t rings[28];
     for (int i = 0; i < COUNTOF(rings); i++) {
@@ -261,7 +260,7 @@ static void build_feather(mesh_t* m, uint32_t color, uint32_t tip_color, float l
 }
 
 // crusader style bucket helmet: flat top, a cross on the front and two eye slits
-void knight_bucket_helmet_build(mesh_t* m) {
+static void build_bucket_helmet(mesh_t* m) {
     const profile_t* helm = &bucket_helm;
     enum { SIDE = 16 };
     // the top plate has a beveled edge
@@ -374,6 +373,14 @@ void knight_bucket_helmet_build(mesh_t* m) {
             const float a = upper ? 0.20f + 0.13f * (float)i : 0.265f + 0.13f * (float)(i - 4);
             helm_hole(m, helm, sx * a, upper ? 1.122f : 1.075f, 0.032f, 0.013f);
         }
+    }
+}
+
+void knight_helmet_build(mesh_t* m, helmet_t helmet) {
+    if (helmet == HELMET_BUCKET) {
+        build_bucket_helmet(m);
+    } else {
+        build_round_helmet(m);
     }
 }
 

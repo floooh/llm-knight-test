@@ -10,6 +10,9 @@
 #define CAPE_TILES_X (32)
 #define CAPE_TILES_Y (16)       // enough for MAX_KNIGHTS
 
+// one pixel in the RGBA32F textures for the poses and capes
+typedef struct { float x, y, z, w; } texel_t;
+
 // 'simple' doesn't simulate the cloth, this is the fallback when the GPU can't render to float textures
 void cape_init(bool simple);
 bool cape_is_simple(void);

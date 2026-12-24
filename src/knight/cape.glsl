@@ -18,7 +18,7 @@ void main() {
 @end
 
 @block fs_common
-// keep in sync with cape.h and knight.h
+// keep in sync with cape.h, and the pose texture in knight_render.c
 const ivec2 SIZE = ivec2(16, 14);
 const int TILES_X = 32;
 const int CHEST_X = 2 * 3;

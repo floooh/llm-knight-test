@@ -1,5 +1,5 @@
 // LLM maintained
-import { Builder, Configurer } from "jsr:@floooh/fibs@^1";
+import { Builder, Config, Configurer, Project, Target } from "jsr:@floooh/fibs@^1";
 
 export function configure(c: Configurer) {
   // the web version uses its own shell.html, see below
@@ -14,6 +14,15 @@ export function configure(c: Configurer) {
     url: "https://github.com/floooh/fibs-libs",
     files: ["sokol.ts"],
   });
+  c.addJob({ name: "shader", help: () => {}, validate: () => ({ valid: true, hints: [] }), build: buildShaderJob });
+}
+
+// The sokolshdc job doesn't know about @include, this also recompiles a shader when an included file has changed.
+type ShaderArgs = { src: string; outDir: string; includes: string[] };
+function buildShaderJob(p: Project, c: Config, t: Target, args: unknown) {
+  const { src, outDir, includes } = args as ShaderArgs;
+  const job = p.jobs().find((j) => j.name === "sokolshdc")!.build(p, c, t, { src, outDir });
+  return { ...job, inputs: [...job.inputs, ...includes.map((path) => `${t.dir}/${path}`)] };
 }
 
 export function build(b: Builder) {
@@ -29,15 +38,26 @@ export function build(b: Builder) {
       "procgen/mesh.h",
       "procgen/shapes.c",
       "procgen/shapes.h",
+      "render/render.c",
+      "render/render.h",
+      "render/render.glsl",
+      "render/common.glsl",
+      "render/toon.glsl",
       "knight/knight.c",
       "knight/knight.h",
       "knight/knight_mesh.c",
       "knight/knight_mesh.h",
+      "knight/knight_render.c",
+      "knight/knight_render.h",
+      "knight/knight.glsl",
       "knight/cape.c",
       "knight/cape.h",
       "knight/cape.glsl",
       "scenery/scene_mesh.c",
       "scenery/scene_mesh.h",
+      "scenery/scene_render.c",
+      "scenery/scene_render.h",
+      "scenery/ground.glsl",
       "game/crowd.c",
       "game/crowd.h",
       "game/ai.c",
@@ -46,7 +66,8 @@ export function build(b: Builder) {
       "game/demo.h",
       "gfx/gfx.c",
       "gfx/gfx.h",
-      "gfx/knight.glsl",
+      "gfx/culling.c",
+      "gfx/culling.h",
       "app/main.c",
       "app/camera.c",
       "app/camera.h",
@@ -54,8 +75,15 @@ export function build(b: Builder) {
       "app/input.h",
     ]);
     t.addDependencies(["sokol"]);
-    for (const src of ["gfx/knight.glsl", "knight/cape.glsl"]) {
-      t.addJob({ job: "sokolshdc", args: { src, outDir: shdcOutDir } });
+    const common = "render/common.glsl", toon = "render/toon.glsl";
+    const shaders = [
+      { src: "render/render.glsl", includes: [common, toon] },
+      { src: "knight/knight.glsl", includes: [common, toon] },
+      { src: "knight/cape.glsl", includes: [] },
+      { src: "scenery/ground.glsl", includes: [common] },
+    ];
+    for (const { src, includes } of shaders) {
+      t.addJob({ job: "shader", args: { src, includes, outDir: shdcOutDir } });
     }
     // includes are relative to src/
     t.addIncludeDirectories([".", shdcOutDir]);

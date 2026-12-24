@@ -44,6 +44,13 @@ static const vec3_t joint_plume[NUM_PLUME + 1] = {
     { 0, 1.67f, -0.03f }, { 0, 1.83f, -0.08f }, { 0, 1.92f, -0.21f }, { 0, 1.88f, -0.37f }, { 0, 1.74f, -0.49f },
 };
 
+typedef enum { HELMET_BUCKET, HELMET_ROUND, NUM_HELMETS } helmet_t;
+
+typedef struct {
+    helmet_t helmet;
+    float tint[3];      // color of tabard and shield (linear)
+} knight_look_t;
+
 typedef enum {
     ACTION_NONE,
     ACTION_SLASH,
@@ -114,9 +121,6 @@ typedef struct {
     bool sim_valid;
     rng_t rng;
 } knight_t;
-
-// one pixel in the RGBA32F textures for the poses and capes
-typedef struct { float x, y, z, w; } texel_t;
 
 // 'seed' makes the small random details different for each knight
 void knight_init(knight_t* k, vec3_t pos, float yaw, uint32_t seed);

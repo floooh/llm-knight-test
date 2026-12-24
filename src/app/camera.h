@@ -2,7 +2,7 @@
 #pragma once
 // An orbit camera which follows a character.
 #include "base/common.h"
-#include "gfx/gfx.h"
+#include "render/render.h"
 
 #define CAMERA_HEIGHT (0.92f)       // the camera looks at this height above the feet of the character
 
@@ -20,6 +20,6 @@ void camera_move_to(camera_t* cam, float pitch, float dist);
 // follow a character and update the automatic movement
 void camera_update(camera_t* cam, vec3_t pos, float dt);
 // 'time' animates the shaking
-gfx_view_t camera_view(const camera_t* cam, float shake, float time);
+render_view_t camera_view(const camera_t* cam, float shake, float time);
 // 1.0 in landscape mode, and less the narrower the window gets in portrait mode
 float camera_portrait_factor(void);

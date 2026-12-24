@@ -25,11 +25,23 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   blending, IK, clips) vs 'knight' (its proportions, moves and armour). There will be more
   variations of characters, helmets, weapons and scenery later.
 - Dependencies only go from special to generic: generic modules don't know about knights.
-- The source is grouped by topic in one level of directories under `src/`. These are also the
-  layers, from low to high: `base`, `procgen`, `knight`, `scenery`, `game`, `gfx`, `app`.
-- High-level layers call into low-level layers, never the opposite. This also applies to includes
-  and types: a directory only includes from itself and the ones before it.
-- A new character type gets its own directory next to `knight`.
+- The source is grouped by topic in one level of directories under `src/`. These belong to layers,
+  from high to low:
+
+  | Layer | Directories | |
+  |---|---|---|
+  | app | `app` | main loop, input, camera |
+  | drawing | `gfx` | what is visible, and in which order it's drawn |
+  | game | `game` | crowd, AI, demo mode |
+  | content | `knight`, `scenery` | simulation, meshes and drawing of one kind of thing |
+  | renderer | `render` | render passes, pipelines and shared shader code |
+  | building blocks | `procgen` | |
+  | base | `base` | |
+
+- High-level layers call into low-level layers, never the opposite. This also applies to includes,
+  types and shader includes. Results go up as return values or output parameters.
+- Directories in the content layer don't know about each other. A new character type gets its own
+  directory there.
 - Includes are relative to `src/`: `#include "procgen/mesh.h"`.
 - Move code into a generic module when a second user exists or is planned, not just in case.
 
@@ -42,6 +54,10 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
 - `src/base/sokol.c` is the only file with `SOKOL_IMPL`. New sokol headers are also added there.
 - Shaders are GLSL with sokol-shdc annotations (`src/*/*.glsl`), compiled in the build. Use the
   generated constants (`ATTR_*`, `UB_*`, `VIEW_*`, `SMP_*`), not numbers.
+- Each shader has a list of its included files in `fibs.ts`, keep it in sync with the `@include`
+  lines. Otherwise the shader isn't recompiled when an included file changes.
+- `common.glsl` uses the uniform block slots 0 and 1, and slot 0 for textures and samplers. All
+  shaders which include it must use other slots.
 - The web version uses WebGL2: no compute shaders, no storage buffers. If a feature needs an
   optional GPU capability, check for it and add a fallback (example: `cape_init()`).
 - No sokol validation errors or warnings in the log.

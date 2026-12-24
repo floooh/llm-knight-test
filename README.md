@@ -90,19 +90,24 @@ See the comment at the top of `src/app/main.c` for all args.
 - `src/procgen/`: building blocks for procedural meshes
   - `mesh.c`: mesh builder
   - `shapes.c`: blobs, rings, lathes, and patches on curved surfaces
+- `src/render/`: generic renderer
+  - `render.c`, `render.glsl`: render passes, shadow map, static meshes and sky
+  - `common.glsl`, `toon.glsl`: shared shader code, also for the knights and the ground
 - `src/knight/`
   - `knight.c`: animation, IK and plume physics
   - `knight_mesh.c`: knight and helmet meshes
+  - `knight_render.c`, `knight.glsl`: instanced rendering, crowd shadows and sword trail
   - `cape.c`, `cape.glsl`: capes, the cloth is simulated on the GPU
 - `src/scenery/`
   - `scene_mesh.c`: trees, rocks and grass
+  - `scene_render.c`, `ground.glsl`: draws the scenery and the ground
 - `src/game/`
   - `crowd.c`: many knights
   - `ai.c`: controls the other knights
   - `demo.c`: demo mode
 - `src/gfx/`
-  - `gfx.c`: rendering
-  - `knight.glsl`: shaders
+  - `gfx.c`: draws a frame of the game
+  - `culling.c`: finds the visible knights and their level of detail
 - `src/app/`
   - `main.c`: app state and command line args
   - `camera.c`: orbit camera

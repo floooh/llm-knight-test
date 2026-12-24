@@ -1,20 +1,11 @@
 // LLM maintained
 #pragma once
-// Renders the knights and the scenery.
-#include "base/common.h"
-#include "game/crowd.h"
-
-typedef enum { HELMET_BUCKET, HELMET_ROUND } helmet_t;
+// Draws the game: decides what is visible, and in which order everything is drawn.
+#include "render/render.h"
+#include "knight/knight.h"
 
 typedef struct {
-    vec3_t eye, right, up, fwd;
-    float tan_x, tan_y;             // tan(fov/2)
-    float dist;                     // distance from eye to center
-    mat44_t view_proj;
-} gfx_view_t;
-
-typedef struct {
-    gfx_view_t view;
+    render_view_t view;
     int num_knights;        // 1: only the player, >1: the crowd
     helmet_t helmet;
     float cape_dt;          // simulation time since the last frame
