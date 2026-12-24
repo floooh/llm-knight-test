@@ -33,6 +33,11 @@ static inline float step_angle(int i, int num) {
     return 2.0f * VECMATH_PI * (float)i / (float)num;
 }
 
+// to -PI..PI
+static inline float wrap_angle(float a) {
+    return remainderf(a, 2.0f * VECMATH_PI);
+}
+
 static inline mat44_t frame44(vec3_t x, vec3_t y, vec3_t z, vec3_t p) {
     return (mat44_t){
         .x = { x.x, x.y, x.z, 0.0f },

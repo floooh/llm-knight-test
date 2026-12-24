@@ -97,8 +97,13 @@ See the comment at the top of `src/app/args.h` for all args.
 - `src/cloth/`: cloth simulation on the GPU
   - `cloth.c`, `cloth.glsl`: the simulation, for many pieces of cloth at once
   - `cloth_mesh.c`, `cloth_vertex.glsl`: drawing the cloth
+- `src/character/`: animation of two-legged characters
+  - `skeleton.c`: bones and IK
+  - `pose.c`: poses, blending and keyframe animations
+  - `gait.c`: walking and running
 - `src/knight/`
-  - `knight.c`: animation, IK and plume physics
+  - `knight.c`: actions, movement, armour and plume physics
+  - `knight_moves.c`: poses and animations of the knight
   - `knight_mesh.c`: knight and helmet meshes
   - `knight_render.c`, `knight.glsl`: instanced rendering and sword trail
   - `cape.c`: shape of the cape, and how it collides with the body

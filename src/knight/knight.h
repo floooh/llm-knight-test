@@ -2,6 +2,9 @@
 #pragma once
 #include "base/common.h"
 #include "base/rng.h"
+#include "character/gait.h"
+#include "character/pose.h"
+#include "character/skeleton.h"
 
 #define MAX_KNIGHTS (512)
 #define NUM_PUFFS (14)
@@ -9,37 +12,25 @@
 #define TRAIL_SAMPLES (12)
 
 enum {
-    BONE_WORLD,     // always identity, only used in static scenery
-    BONE_HIPS,
-    BONE_CHEST,
-    BONE_HEAD,
-    // paired bones: left (+X) first, then right (-X)
-    BONE_ARM, BONE_ARM_R,
-    BONE_PAULDRON, BONE_PAULDRON_R,
-    BONE_FOREARM, BONE_FOREARM_R,
-    BONE_HAND, BONE_HAND_R,
-    BONE_LEG, BONE_LEG_R,
-    BONE_SHIN, BONE_SHIN_R,
-    BONE_FOOT, BONE_FOOT_R,
-    BONE_EYE, BONE_EYE_R,
+    BONE_PAULDRON = NUM_BODY_BONES, BONE_PAULDRON_R,
     BONE_SHIELD,
     BONE_PLUME,
     BONE_PUFF = BONE_PLUME + NUM_PLUME,
     NUM_BONES = BONE_PUFF + NUM_PUFFS,
 };
 
-// Joint positions in the rest pose (left side for paired bones, mirror X for the right side).
-// Hand and shield meshes are modelled around their own origin, and don't have a rest joint.
-static const vec3_t joint_hips = { 0, 0.48f, 0 };
-static const vec3_t joint_chest = { 0, 0.62f, 0 };
-static const vec3_t joint_head = { 0, 0.97f, 0 };
-static const vec3_t joint_arm = { 0.27f, 0.87f, 0 };
-static const vec3_t joint_elbow = { 0.27f, 0.68f, 0 };
-static const vec3_t joint_wrist = { 0.27f, 0.50f, 0 };
-static const vec3_t joint_leg = { 0.125f, 0.47f, 0 };
-static const vec3_t joint_knee = { 0.125f, 0.29f, 0 };
-static const vec3_t joint_ankle = { 0.125f, 0.10f, 0 };
-static const vec3_t joint_eye = { 0.125f, 1.255f, 0.385f };
+static const joints_t knight_joints = {
+    .hips = { 0, 0.48f, 0 },
+    .chest = { 0, 0.62f, 0 },
+    .head = { 0, 0.97f, 0 },
+    .arm = { 0.27f, 0.87f, 0 },
+    .elbow = { 0.27f, 0.68f, 0 },
+    .wrist = { 0.27f, 0.50f, 0 },
+    .leg = { 0.125f, 0.47f, 0 },
+    .knee = { 0.125f, 0.29f, 0 },
+    .ankle = { 0.125f, 0.10f, 0 },
+    .eye = { 0.125f, 1.255f, 0.385f },
+};
 static const vec3_t joint_plume[NUM_PLUME + 1] = {
     { 0, 1.67f, -0.03f }, { 0, 1.83f, -0.08f }, { 0, 1.92f, -0.21f }, { 0, 1.88f, -0.37f }, { 0, 1.74f, -0.49f },
 };
@@ -68,23 +59,6 @@ typedef enum {
     NUM_ACTIONS,
 } action_t;
 
-// An abstract pose, only made of floats so that it can be blended generically.
-// Hands and feet are IK targets, weapon and shield are oriented by direction vectors.
-typedef struct {
-    // lower body
-    vec3_t hips, hips_rot;      // offset from rest position, pitch/yaw/roll
-    vec3_t foot_l, foot_r;      // offset of ankle from rest position in character space
-    vec3_t foot_l_rot, foot_r_rot;
-    float spin;                 // yaw of the entire character
-    float squash;               // >0: stretch, <0: squash
-    // upper body
-    vec3_t chest_rot, head_rot;
-    vec3_t hand_l, hand_r;      // relative to chest joint
-    vec3_t shield, blade;       // shield normal and blade direction in chest space
-    float eye_open, eye_angry;
-    float look_x, look_y;
-} pose_t;
-
 typedef struct {
     vec3_t move;                // desired movement direction in world space, length 0..1
     bool run;
@@ -98,15 +72,16 @@ typedef struct {
     float max_radius;           // stays inside this distance from the world origin
     // locomotion
     vec3_t pos, vel;
-    float yaw, yaw_vel, phase, time;
+    float yaw, yaw_vel, time;
+    gait_t gait;
     // animation state
     action_t action;
     float action_time;
     bool combo_queued;
     float strike;               // strength of an attack at the moment when the weapon hits, otherwise 0
     int hits;                   // number of hits taken since the last fall
-    pose_t pose, blend_from;
-    float blend_time, blend_dur;
+    pose_t pose;
+    crossfade_t fade;
     float blink_timer;
     float shake;                // camera shake, set by impacts
     // skeleton

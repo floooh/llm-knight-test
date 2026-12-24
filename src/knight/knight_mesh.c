@@ -46,7 +46,7 @@ static const knot_t bucket_profile[] = {
 };
 static const profile_t bucket_helm = { bucket_profile, COUNTOF(bucket_profile) };
 
-// height and distance of the eyes from the center, must match joint_eye
+// height and distance of the eyes from the center, must match knight_joints.eye
 #define EYE_Y (1.255f)
 #define EYE_X (0.125f)
 
@@ -540,19 +540,19 @@ static void build_limbs(mesh_t* m, int side) {
     ring_t rings[N];
     for (int i = 0; i < N; i++) {
         const float t = step01(i, N);
-        const float y = vm_lerp(joint_arm.y + 0.02f, joint_wrist.y, t);
+        const float y = vm_lerp(knight_joints.arm.y + 0.02f, knight_joints.wrist.y, t);
         rings[i] = limb_ring(
-            vec3(sx * joint_arm.x, y, 0), vm_lerp(0.075f, 0.058f, t), arm, fore,
-            vm_smoothstep(joint_elbow.y + 0.06f, joint_elbow.y - 0.06f, y)
+            vec3(sx * knight_joints.arm.x, y, 0), vm_lerp(0.075f, 0.058f, t), arm, fore,
+            vm_smoothstep(knight_joints.elbow.y + 0.06f, knight_joints.elbow.y - 0.06f, y)
         );
     }
     mesh_tube(m, cloth(MAIL), rings, N, 18, 0, false);
     for (int i = 0; i < N; i++) {
         const float t = step01(i, N);
-        const float y = vm_lerp(joint_leg.y + 0.02f, joint_ankle.y, t);
+        const float y = vm_lerp(knight_joints.leg.y + 0.02f, knight_joints.ankle.y, t);
         rings[i] = limb_ring(
-            vec3(sx * joint_leg.x, y, 0), vm_lerp(0.095f, 0.07f, t), leg, shin,
-            vm_smoothstep(joint_knee.y + 0.06f, joint_knee.y - 0.06f, y)
+            vec3(sx * knight_joints.leg.x, y, 0), vm_lerp(0.095f, 0.07f, t), leg, shin,
+            vm_smoothstep(knight_joints.knee.y + 0.06f, knight_joints.knee.y - 0.06f, y)
         );
     }
     mesh_tube(m, cloth(MAIL), rings, N, 18, 0, false);
@@ -561,7 +561,7 @@ static void build_limbs(mesh_t* m, int side) {
     const uint8_t pauldron = (uint8_t)(BONE_PAULDRON + side);
     shape_blob(m, &(blob_t){
         .style = cloth(MAIL),
-        .pos = { sx * joint_arm.x, joint_arm.y, 0 },
+        .pos = { sx * knight_joints.arm.x, knight_joints.arm.y, 0 },
         .size = vec3f(0.080f),
         .res = 12,
         .bone = arm,
@@ -594,14 +594,14 @@ static void build_limbs(mesh_t* m, int side) {
     };
     shape_lathe(m, &(lathe_t){
         .style = metal(STEEL),
-        .pos = { sx * joint_wrist.x, 0, 0 },
+        .pos = { sx * knight_joints.wrist.x, 0, 0 },
         .rows = cuff,
         .num_rows = COUNTOF(cuff),
         .bone = fore,
     });
     shape_hoop(m, &(hoop_t){
         .style = trim(GOLD),
-        .pos = { sx * joint_wrist.x, 0.625f, 0 },
+        .pos = { sx * knight_joints.wrist.x, 0.625f, 0 },
         .radius = 0.093f,
         .width = 0.010f,
         .height = 0.014f,
@@ -631,14 +631,14 @@ static void build_limbs(mesh_t* m, int side) {
     };
     shape_lathe(m, &(lathe_t){
         .style = metal(STEEL),
-        .pos = { sx * joint_ankle.x, 0, 0 },
+        .pos = { sx * knight_joints.ankle.x, 0, 0 },
         .rows = greave,
         .num_rows = COUNTOF(greave),
         .bone = shin,
     });
     shape_blob(m, &(blob_t){
         .style = trim(GOLD),
-        .pos = { sx * joint_knee.x, joint_knee.y - 0.005f, 0.075f },
+        .pos = { sx * knight_joints.knee.x, knight_joints.knee.y - 0.005f, 0.075f },
         .size = { 0.054f, 0.054f, 0.040f },
         .res = 12,
         .bone = shin,
@@ -657,7 +657,7 @@ static void build_limbs(mesh_t* m, int side) {
         const float t = 0.5f - 0.5f * cosf(VECMATH_PI * (float)i / (B - 1));
         const float h = curve(boot_h, COUNTOF(boot_h), t);
         boot[i] = (ring_t){
-            .c = vec3(sx * joint_ankle.x, 0.022f + h, vm_lerp(-0.105f, 0.205f, t)),
+            .c = vec3(sx * knight_joints.ankle.x, 0.022f + h, vm_lerp(-0.105f, 0.205f, t)),
             .u = vec3(curve(boot_w, COUNTOF(boot_w), t), 0, 0),
             .v = vec3(0, h, 0),
             .power = 2.6f,
@@ -667,7 +667,7 @@ static void build_limbs(mesh_t* m, int side) {
     mesh_tube(m, metal(STEEL_D), boot, B, 20, 0, false);
     shape_blob(m, &(blob_t){
         .style = cloth(LEATHER),
-        .pos = { sx * joint_ankle.x, 0.017f, 0.05f },
+        .pos = { sx * knight_joints.ankle.x, 0.017f, 0.05f },
         .size = { 0.095f, 0.017f, 0.158f },
         .power_xz = 2.8f,
         .power_y = 5,

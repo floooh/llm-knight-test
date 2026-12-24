@@ -34,7 +34,7 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   | drawing | `gfx` | what is visible, and in which order it's drawn |
   | game | `game` | crowd, AI, demo mode |
   | content | `knight`, `scenery` | simulation, meshes and drawing of one kind of thing |
-  | systems | `cloth` | generic simulation and animation |
+  | systems | `character`, `cloth` | generic simulation and animation |
   | renderer | `render` | render passes, pipelines and shared shader code |
   | building blocks | `procgen` | |
   | base | `base` | |
