@@ -133,6 +133,11 @@ static void touch_event(const sapp_event* ev, input_actions_t* act) {
     state.touch.spread = spread;
 }
 
+void input_cancel_touch(void) {
+    state.touch.num = 0;
+    state.tap.active = false;
+}
+
 input_actions_t input_event(const sapp_event* ev) {
     input_actions_t act = { 0 };
     switch (ev->type) {

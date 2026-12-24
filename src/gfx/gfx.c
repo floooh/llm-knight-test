@@ -2,6 +2,7 @@
 #include "sokol_gfx.h"
 #include "sokol_log.h"
 #include "sokol_debugtext.h"
+#include "dbgui/dbgui.h"
 #include "gfx/gfx.h"
 #include "gfx/culling.h"
 #include "render/render.h"
@@ -59,11 +60,11 @@ void gfx_draw(const gfx_frame_t* frame) {
     render_sky();
     knight_render_trail();
     sdtx_draw();
+    dbgui_draw();
     sg_end_pass();
     sg_commit();
 }
 
 void gfx_shutdown(void) {
     sdtx_shutdown();
-    render_shutdown();
 }

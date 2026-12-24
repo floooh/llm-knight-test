@@ -6,7 +6,9 @@
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_log.h"
+#include "sokol_glue.h"
 #include "sokol_debugtext.h"
+#include "dbgui/dbgui.h"
 #include "knight/knight.h"
 #include "game/demo.h"
 #include "game/crowd.h"
@@ -51,32 +53,42 @@ static struct {
 } state;
 
 static void draw_help(void) {
+    const char* name = knight_state_name(state.player);
+    const char* mode = state.demo ? "  (demo)" : "";
+    // the keyboard help neither fits nor makes sense on phones
+    const bool narrow = sapp_widthf() / sapp_dpi_scale() < 560.0f;
+    const char* text = narrow ?
+        "Drag: orbit\nPinch: zoom\nTap: switch helmet\nTwo-finger tap: many knights\n" :
+        "WASD    run (Right Shift: walk)\n"
+        "Space   jump\n"
+        "LShift  attack, repeat for combo\n"
+        "K       whirlwind\n"
+        "L       block (hold)\n"
+        "C / V   cheer / dance\n"
+        "X       switch helmet\n"
+        "M       many knights\n"
+        "Mouse   orbit and zoom\n"
+        "Tab     demo mode\n"
+        "H       hide help\n";
+    if (dbgui_text_panel("Help", &state.help, "%s%s\n\n%s", name, mode, text)) {
+        return;
+    }
     sdtx_canvas(sapp_widthf() / (sapp_dpi_scale() * 1.5f), sapp_heightf() / (sapp_dpi_scale() * 1.5f));
     sdtx_origin(1.5f, 1.5f);
     sdtx_color3b(255, 255, 255);
-    sdtx_puts(knight_state_name(state.player));
-    sdtx_puts(state.demo ? "  (demo)\n\n" : "\n\n");
+    sdtx_puts(name);
+    sdtx_puts(mode);
+    sdtx_puts("\n\n");
     sdtx_color3b(30, 50, 80);
-    // the keyboard help neither fits nor makes sense on phones
-    const bool narrow = sapp_widthf() / sapp_dpi_scale() < 560.0f;
-    sdtx_puts(narrow ? "Drag: orbit\nPinch: zoom\nTap: switch helmet\nTwo-finger tap: many knights\n" :
-              "WASD    run (Right Shift: walk)\n"
-              "Space   jump\n"
-              "LShift  attack, repeat for combo\n"
-              "K       whirlwind\n"
-              "L       block (hold)\n"
-              "C / V   cheer / dance\n"
-              "X       switch helmet\n"
-              "M       many knights\n"
-              "Mouse   orbit and zoom\n"
-              "Tab     demo mode\n"
-              "H       hide help\n");
+    sdtx_puts(text);
 }
 
 static void draw(void) {
+    dbgui_begin_frame();
     if (state.help) {
         draw_help();
     }
+    dbgui_end_frame();
     gfx_draw(&(gfx_frame_t){
         .view = camera_view(&state.cam, state.player->shake, state.player->time),
         .num_knights = state.crowd.on ? state.crowd.size : 1,
@@ -160,6 +172,8 @@ static void tick_freeze_frame(void) {
 
 static void init(void) {
     const args_t* args = &state.args;
+    sg_setup(&(sg_desc){ .environment = sglue_environment(), .logger.func = slog_func });
+    dbgui_setup();
     gfx_init(args->simple_cloth);
     state.crowd.on = args->crowd.is_set;
     state.crowd.size = (int)args->crowd.value;
@@ -203,6 +217,11 @@ static void frame(void) {
 }
 
 static void event(const sapp_event* ev) {
+    if (dbgui_event(ev)) {
+        // the UI only knows that a touch is for itself after the game has already seen the start of it
+        input_cancel_touch();
+        return;
+    }
     // in the browser, pointer lock is better left alone
     if (!IS_WEB && ev->type == SAPP_EVENTTYPE_MOUSE_DOWN) {
         sapp_lock_mouse(true);
@@ -249,15 +268,16 @@ static void event(const sapp_event* ev) {
 
 static void cleanup(void) {
     gfx_shutdown();
+    dbgui_shutdown();
+    sg_shutdown();
 }
 
-// NOTE: the web version never quits, without the callback the cleanup code isn't linked
 sapp_desc sokol_main(int argc, char* argv[]) {
     state.args = args_parse(argc, argv);
     return (sapp_desc){
         .init_cb = init,
         .frame_cb = frame,
-        .cleanup_cb = IS_WEB ? 0 : cleanup,
+        .cleanup_cb = cleanup,
         .event_cb = event,
         .width = 1024,
         .height = 768,

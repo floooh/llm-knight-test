@@ -16,5 +16,7 @@ typedef struct {
 } input_actions_t;
 
 input_actions_t input_event(const sapp_event* ev);
+// forget the current touches, when they are used by something else
+void input_cancel_touch(void);
 // Writes the state of the movement and block keys, relative to the camera direction.
 void input_held_keys(knight_input_t* in, float cam_yaw);

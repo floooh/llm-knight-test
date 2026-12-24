@@ -11,8 +11,8 @@ typedef struct {
     float dt;               // simulation time since the last frame
 } gfx_frame_t;
 
-// 'simple_cloth' doesn't simulate cloth, see cloth.h
+// after sg_setup(), 'simple_cloth' doesn't simulate cloth, see cloth.h
 void gfx_init(bool simple_cloth);
-// also draws the text which has been printed with sokol_debugtext.h
+// also draws the text which has been printed with sokol_debugtext.h, and the debug UI
 void gfx_draw(const gfx_frame_t* frame);
 void gfx_shutdown(void);

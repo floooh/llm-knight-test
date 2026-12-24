@@ -25,8 +25,8 @@ jobs:
       - name: assemble webpage
         run: |
           mkdir webpage
-          cp .fibs/dist/emsc-make-release/knight.{js,wasm} webpage/
-          cp .fibs/dist/emsc-make-release/knight.html webpage/index.html
+          cp .fibs/dist/emsc-make-release/knight{,-ui}.{html,js,wasm} webpage/
+          cp webpage/knight.html webpage/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: webpage

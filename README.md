@@ -12,7 +12,8 @@ Web version: https://floooh.github.io/llm-knight-test/
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
 There are no asset files, the meshes and animations are created in code.
 
-WASM size: 210 KB (86 KB gzipped), plus 24 KB of Javascript (10 KB gzipped).
+WASM size: 240 KB (92 KB gzipped), plus 25 KB of Javascript (10 KB gzipped). The version with the debug
+UI is larger: 936 KB (382 KB gzipped).
 
 ## Build and run
 
@@ -37,6 +38,15 @@ For the web version, also install http-server (`npm install -g http-server`), th
 ./fibs build
 ./fibs run knight
 ```
+
+The target `knight-ui` is the same program with a debug UI (Dear ImGui) for looking at the sokol-gfx
+objects and calls, and the sokol-app state and events. The help text is a floating panel there:
+
+```
+./fibs run knight-ui
+```
+
+On the webpage, use the button in the lower right corner to switch between the two versions.
 
 To update the webpage, manually run the `Deploy Webpage` workflow on GitHub.
 
@@ -90,6 +100,8 @@ See the comment at the top of `src/app/args.h` for all args.
   - `mesh.c`: mesh builder
   - `shapes.c`: blobs, rings, lathes, and patches on curved surfaces
   - `logo.h`: pixels of the sokol logo
+- `src/dbgui/`: debug UI, only in the target `knight-ui`
+  - `dbgui.c`: glue code between the sokol headers and Dear ImGui
 - `src/render/`: generic renderer
   - `render.c`, `render.glsl`: render passes, shadow map, static meshes and sky
   - `common.glsl`, `toon.glsl`: shared shader code, also for the knights and the ground

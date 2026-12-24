@@ -56,7 +56,6 @@ static const sg_vertex_attr_state render_attr_skin = {
 };
 
 void render_init(void);
-void render_shutdown(void);
 
 // frees the mesh
 render_mesh_t render_make_mesh(mesh_t mesh, const char* vertices_label, const char* indices_label);

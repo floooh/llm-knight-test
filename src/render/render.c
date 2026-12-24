@@ -3,7 +3,6 @@
 #include <assert.h>
 #include "sokol_app.h"
 #include "sokol_gfx.h"
-#include "sokol_log.h"
 #include "sokol_glue.h"
 #include "render/render.h"
 #include "render.glsl.h"
@@ -58,7 +57,6 @@ static void init_shadow_map(void) {
 }
 
 void render_init(void) {
-    sg_setup(&(sg_desc){ .environment = sglue_environment(), .logger.func = slog_func });
     init_shadow_map();
     const sg_backend backend = sg_query_backend();
     state.meshes[STAGE_SHADOW] = render_make_pipeline(STAGE_SHADOW, &(sg_pipeline_desc){
@@ -90,10 +88,6 @@ void render_init(void) {
         .depth.compare = SG_COMPAREFUNC_LESS_EQUAL,
         .label = "sky-pipeline",
     });
-}
-
-void render_shutdown(void) {
-    sg_shutdown();
 }
 
 render_mesh_t render_make_mesh(mesh_t mesh, const char* vertices_label, const char* indices_label) {

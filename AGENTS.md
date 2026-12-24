@@ -36,7 +36,7 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   | content | `knight`, `scenery` | simulation, meshes and drawing of one kind of thing |
   | systems | `character`, `cloth` | generic simulation and animation |
   | renderer | `render` | render passes, pipelines and shared shader code |
-  | building blocks | `procgen` | |
+  | building blocks | `procgen`, `dbgui` | |
   | base | `base` | |
 
 - High-level layers call into low-level layers, never the opposite. This also applies to includes,
@@ -51,7 +51,8 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
 ## Sokol headers
 
 - Use the sokol headers for everything platform specific: window, input, rendering, logging,
-  args, debug text. Ask before you add any other dependency.
+  args, debug text, debug UI. The only other dependency is dcimgui (Dear ImGui with C bindings,
+  docking version), for the debug UI. Ask before you add another one.
 - The headers are imported into `.fibs/imports/sokol/`. Never edit files in `.fibs/`.
 - The sokol APIs change. Read the documentation in the imported headers, don't rely on memory.
 - `src/base/sokol.c` is the only file with `SOKOL_IMPL`. New sokol headers are also added there.
@@ -112,13 +113,17 @@ Don't mix style cleanups with functional changes.
 ```
 ./fibs build
 ./fibs run knight
+./fibs run knight-ui
 ./fibs list configs
 ./fibs config [config-name]
 ```
 
 - Add new source files and shaders to `fibs.ts`, then run `./fibs config [config-name]` again.
   `CMakeLists.txt` is generated.
-- The build must be free of warnings.
+- `knight-ui` is `knight` with the debug UI, both are made by the same function in `fibs.ts`. The
+  debug UI is compiled in with `USE_DBG_UI`. Only `src/base/sokol.c` and `src/dbgui/` check this
+  define, all other code calls the `dbgui_*()` functions, which do nothing in `knight`.
+- The build must be free of warnings, in both targets.
 - After changes to shaders or rendering, also build the web version (`emsc-ninja-release`), then
   switch back to the previous config (`./fibs config --get` before the switch).
 - To look at an animation, freeze it at a specific time:

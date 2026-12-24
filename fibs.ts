@@ -14,6 +14,12 @@ export function configure(c: Configurer) {
     url: "https://github.com/floooh/fibs-libs",
     files: ["sokol.ts"],
   });
+  // Dear ImGui with C bindings, only used by the debug UI
+  c.addImport({
+    name: "dcimgui",
+    url: "https://github.com/floooh/dcimgui",
+    files: ["fibs-docking.ts"],
+  });
   c.addJob({ name: "shader", help: () => {}, validate: () => ({ valid: true, hints: [] }), build: buildShaderJob });
 }
 
@@ -31,7 +37,13 @@ export function build(b: Builder) {
     t.setDir("ext");
     t.addIncludeDirectories(["."]);
   });
-  b.addTarget("knight", "windowed-exe", (t) => {
+  addKnight(b, "knight", { dbgui: false });
+  addKnight(b, "knight-ui", { dbgui: true });
+}
+
+// 'dbgui' adds a debug UI, everything else is the same
+function addKnight(b: Builder, name: string, { dbgui }: { dbgui: boolean }) {
+  b.addTarget(name, "windowed-exe", (t) => {
     const shdcOutDir = t.buildDir();
     t.setDir("src");
     t.addSources([
@@ -43,6 +55,7 @@ export function build(b: Builder) {
       "procgen/shapes.c",
       "procgen/shapes.h",
       "procgen/logo.h",
+      "dbgui/dbgui.h",
       "render/render.c",
       "render/render.h",
       "render/render.glsl",
@@ -98,6 +111,11 @@ export function build(b: Builder) {
       "app/input.h",
     ]);
     t.addDependencies(["ext", "sokol"]);
+    if (dbgui) {
+      t.addSource("dbgui/dbgui.c");
+      t.addDependencies(["imgui-docking"]);
+      t.addCompileDefinitions({ USE_DBG_UI: "1" });
+    }
     const common = "render/common.glsl", toon = "render/toon.glsl", clothVertex = "cloth/cloth_vertex.glsl";
     const shaders = [
       { src: "render/render.glsl", includes: [common, toon] },

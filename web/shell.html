@@ -32,10 +32,14 @@
                 image-rendering: pixelated;
                 -ms-interpolation-mode: nearest-neighbor;
             }
-            .source-link {
+            .links {
                 position: absolute;
                 right: 12px;
                 bottom: 12px;
+                display: flex;
+                gap: 8px;
+            }
+            .links a {
                 padding: 8px 12px;
                 border-radius: 8px;
                 background-color: rgba(20, 19, 31, 0.6);
@@ -43,15 +47,24 @@
                 font: 14px system-ui, sans-serif;
                 text-decoration: none;
             }
-            .source-link:hover {
+            .links a:hover {
                 background-color: rgba(20, 19, 31, 0.85);
             }
         </style>
     </head>
     <body>
         <canvas class="game" id="canvas" oncontextmenu="event.preventDefault()"></canvas>
-        <a class="source-link" href="https://github.com/floooh/llm-knight-test" target="_blank" rel="noopener">Source on GitHub</a>
+        <div class="links">
+            <a id="switch-ui"></a>
+            <a href="https://github.com/floooh/llm-knight-test" target="_blank" rel="noopener">Source on GitHub</a>
+        </div>
         <script type="text/javascript">
+            // this file is used for knight.html and knight-ui.html, the link switches between them
+            // and keeps the URL args
+            const isUI = location.pathname.includes('knight-ui');
+            const switchLink = document.getElementById('switch-ui');
+            switchLink.textContent = isUI ? 'Hide debug UI' : 'Show debug UI';
+            switchLink.href = (isUI ? 'knight.html' : 'knight-ui.html') + location.search;
             // NOTE: Module must remain var, otherwise the Emscripten shim throws an error
             var Module = {
                 canvas: document.getElementById('canvas'),
