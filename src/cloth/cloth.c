@@ -36,6 +36,19 @@ static void init_shared(void) {
     state.solve = make_pipeline(cloth_solve_shader_desc(sg_query_backend()), "cloth-solve");
 }
 
+typedef struct {
+    char str[32];
+} label_t;
+
+static label_t make_label(const cloth_t* cloth, const char* suffix) {
+    label_t res = { 0 };
+    const size_t len = strlen(cloth->desc.label), suffix_len = strlen(suffix);
+    assert(len + suffix_len < sizeof(res.str));
+    memcpy(res.str, cloth->desc.label, len);
+    memcpy(res.str + len, suffix, suffix_len);
+    return res;
+}
+
 static vec4_t* alloc_pixels(int num) {
     vec4_t* res = calloc((size_t)num, sizeof(vec4_t));
     assert(res);
@@ -43,19 +56,21 @@ static vec4_t* alloc_pixels(int num) {
 }
 
 // creates the texture which is written on the CPU
-static sg_view init_upload(cloth_t* cloth, int width, int height, const char* label) {
+static sg_view init_upload(cloth_t* cloth, int width, int height, const char* label_suffix) {
+    const label_t label = make_label(cloth, label_suffix);
     cloth->upload = alloc_pixels(width * height);
     cloth->upload_img = sg_make_image(&(sg_image_desc){
         .usage.write_transient = true,
         .width = width,
         .height = height,
         .pixel_format = SG_PIXELFORMAT_RGBA32F,
-        .label = label,
+        .label = label.str,
     });
-    return sg_make_view(&(sg_view_desc){ .texture.image = cloth->upload_img, .label = label });
+    return sg_make_view(&(sg_view_desc){ .texture.image = cloth->upload_img, .label = label.str });
 }
 
-static sg_view make_rest_texture(const cloth_desc_t* desc) {
+static sg_view make_rest_texture(const cloth_t* cloth, const cloth_desc_t* desc) {
+    const label_t label = make_label(cloth, "-rest");
     const int num = desc->cols * desc->rows;
     vec4_t* pixels = alloc_pixels(num);
     for (int i = 0; i < num; i++) {
@@ -67,10 +82,10 @@ static sg_view make_rest_texture(const cloth_desc_t* desc) {
         .height = desc->rows,
         .pixel_format = SG_PIXELFORMAT_RGBA32F,
         .data = { pixels, (size_t)num * sizeof(vec4_t) },
-        .label = "cloth-rest",
+        .label = label.str,
     });
     free(pixels);
-    return sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "cloth-rest" });
+    return sg_make_view(&(sg_view_desc){ .texture.image = img, .label = label.str });
 }
 
 void cloth_init(cloth_t* cloth, const cloth_desc_t* desc) {
@@ -85,6 +100,9 @@ void cloth_init(cloth_t* cloth, const cloth_desc_t* desc) {
     if (cloth->desc.wind == 0) {
         cloth->desc.wind = 1.0f;
     }
+    if (cloth->desc.label == 0) {
+        cloth->desc.label = "cloth";
+    }
     if (!sg_query_pixelformat(SG_PIXELFORMAT_RGBA32F).render) {
         cloth->desc.simple = true;
     }
@@ -95,13 +113,14 @@ void cloth_init(cloth_t* cloth, const cloth_desc_t* desc) {
         assert(rest);
         memcpy(rest, desc->rest, size);
         cloth->desc.rest = rest;
-        cloth->pos[0].tex = init_upload(cloth, cloth->width, cloth->height, "cloth-positions");
+        cloth->pos[0].tex = init_upload(cloth, cloth->width, cloth->height, "-positions");
         return;
     }
     init_shared();
     cloth->desc.rest = 0;
-    cloth->rest_tex = make_rest_texture(desc);
-    cloth->data_tex = init_upload(cloth, DATA_WIDTH(desc->num_capsules), desc->max_pieces, "cloth-data");
+    cloth->rest_tex = make_rest_texture(cloth, desc);
+    cloth->data_tex = init_upload(cloth, DATA_WIDTH(desc->num_capsules), desc->max_pieces, "-data");
+    const label_t pos_label = make_label(cloth, "-positions"), attachment_label = make_label(cloth, "-attachment");
     for (int i = 0; i < COUNTOF(cloth->pos); i++) {
         const sg_image img = sg_make_image(&(sg_image_desc){
             .usage.color_attachment = true,
@@ -109,12 +128,12 @@ void cloth_init(cloth_t* cloth, const cloth_desc_t* desc) {
             .height = cloth->height,
             .pixel_format = SG_PIXELFORMAT_RGBA32F,
             .sample_count = 1,
-            .label = "cloth-positions",
+            .label = pos_label.str,
         });
-        cloth->pos[i].tex = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "cloth-positions" });
+        cloth->pos[i].tex = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = pos_label.str });
         cloth->pos[i].attachment = sg_make_view(&(sg_view_desc){
             .color_attachment.image = img,
-            .label = "cloth-attachment",
+            .label = attachment_label.str,
         });
     }
 }

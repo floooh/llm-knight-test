@@ -226,6 +226,7 @@ void banner_init(bool simple) {
         .rest = &rest[0][0],
         .wind = WIND,
         .simple = simple,
+        .label = "banner",
     });
     mesh_t poles = { 0 }, cloth = { 0 };
     for (int i = 0; i < NUM_BANNERS; i++) {

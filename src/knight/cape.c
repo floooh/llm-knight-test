@@ -28,6 +28,7 @@ void cape_init(bool simple) {
         .num_capsules = NUM_CAPSULES,
         .rest = &rest[0][0],
         .simple = simple,
+        .label = "cape",
     });
 }
 

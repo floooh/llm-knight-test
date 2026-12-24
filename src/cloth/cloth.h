@@ -30,6 +30,7 @@ typedef struct {
     float wind;                     // strength of the gusts (default: 1)
     // Doesn't simulate the cloth, this is also the fallback when the GPU can't render to float textures.
     bool simple;
+    const char* label;              // prefix for the labels of the textures (default: "cloth")
 } cloth_desc_t;
 
 typedef struct {
