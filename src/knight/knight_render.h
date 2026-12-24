@@ -22,7 +22,7 @@ typedef struct {
     int num_knights;
     const knight_instance_t* instances;
     int num_instances;
-    float cape_dt;              // simulation time since the last frame
+    float dt;                   // simulation time since the last frame
 } knight_frame_t;
 
 void knight_render_init(void);

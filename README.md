@@ -90,6 +90,7 @@ See the comment at the top of `src/app/main.c` for all args.
 - `src/procgen/`: building blocks for procedural meshes
   - `mesh.c`: mesh builder
   - `shapes.c`: blobs, rings, lathes, and patches on curved surfaces
+  - `logo.h`: pixels of the sokol logo
 - `src/render/`: generic renderer
   - `render.c`, `render.glsl`: render passes, shadow map, static meshes and sky
   - `common.glsl`, `toon.glsl`: shared shader code, also for the knights and the ground
@@ -104,6 +105,7 @@ See the comment at the top of `src/app/main.c` for all args.
 - `src/scenery/`
   - `scene_mesh.c`: trees, rocks and grass
   - `scene_render.c`, `ground.glsl`: draws the scenery and the ground
+  - `banner.c`, `banner.glsl`: heraldic banners around the arena
 - `src/game/`
   - `crowd.c`: many knights
   - `ai.c`: controls the other knights

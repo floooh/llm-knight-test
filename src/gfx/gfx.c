@@ -5,22 +5,24 @@
 #include "gfx/gfx.h"
 #include "gfx/culling.h"
 #include "render/render.h"
+#include "knight/cape.h"
 #include "knight/knight_render.h"
 #include "scenery/scene_render.h"
 #include "game/crowd.h"
 
-void gfx_init(void) {
+void gfx_init(bool simple_cloth) {
     render_init();
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_kc854(), .logger.func = slog_func });
+    cape_init(simple_cloth);
     knight_render_init();
-    scene_render_init();
+    scene_render_init(simple_cloth);
 }
 
 void gfx_draw(const gfx_frame_t* frame) {
     static visible_knights_t visible;
     const knight_t* knights = crowd_knights();
     const vec3_t player_pos = knights[0].pos;
-    // the rocks and trees would be in the way of the crowd
+    // everything around the arena would be in the way of the crowd
     const bool is_crowd = frame->num_knights > 1;
 
     cull_knights(&visible, &frame->view, frame->num_knights, frame->helmet);
@@ -29,8 +31,9 @@ void gfx_draw(const gfx_frame_t* frame) {
         .num_knights = frame->num_knights,
         .instances = visible.instances,
         .num_instances = visible.num_instances,
-        .cape_dt = frame->cape_dt,
+        .dt = frame->dt,
     });
+    scene_render_update(is_crowd, frame->dt);
     render_begin_frame(&(render_frame_t){
         .view = frame->view,
         // the shadow map follows the player

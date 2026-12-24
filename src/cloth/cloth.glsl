@@ -44,6 +44,7 @@ layout(binding=0) uniform integrate_params {
     float inv_prev_dt;
     float first_reset;      // this and all following pieces start in the rest shape...
     float first_still;      // ...without velocity
+    float wind;
 };
 @image_sample_type prev_tex unfilterable_float
 layout(binding=1) uniform texture2D prev_tex;
@@ -67,7 +68,7 @@ void main() {
     float time = accel_time.w;
     // gentle gusts plus air drag
     float gust = sin(time * 1.7 + p.x * 1.3) + 0.6 * sin(time * 4.1 + float(cr.x) * 0.6 + float(cr.y) * 0.35);
-    vec3 acc = (vec3(0.25, 0.05, 0.12) * gust - vel) * 2.6;
+    vec3 acc = (vec3(0.25, 0.05, 0.12) * gust * wind - vel) * 2.6;
     acc += vec3(0.0, -7.5, 0.0) + accel_time.xyz;
     frag_pos = vec4(p + vel * dt + acc * dt * dt, 1.0);
 }

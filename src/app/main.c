@@ -45,7 +45,7 @@ static struct {
     helmet_t helmet;
     float accum;
     int freeze_tick;                    // see tick_freeze_frame()
-    float cape_dt;                      // simulation time since the last cape update
+    float draw_dt;                      // simulation time since the last frame was drawn
     demo_t script;
     struct {
         bool on;
@@ -86,9 +86,9 @@ static void draw(void) {
         .view = camera_view(&state.cam, state.player->shake, state.player->time),
         .num_knights = state.crowd.on ? state.crowd.size : 1,
         .helmet = state.helmet,
-        .cape_dt = state.cape_dt,
+        .dt = state.draw_dt,
     });
-    state.cape_dt = 0;
+    state.draw_dt = 0;
 }
 
 static void show_crowd_view(void) {
@@ -130,7 +130,7 @@ static void tick(float dt) {
     }
     // in the crowd, the AI plays the demo
     crowd_update(state.demo && state.crowd.on ? 0 : &state.input, state.crowd.on, dt);
-    state.cape_dt += dt;
+    state.draw_dt += dt;
     state.input.jump = state.input.attack = state.input.spin = state.input.cheer = state.input.dance = false;
     camera_update(&state.cam, state.player->pos, dt);
 }
@@ -178,7 +178,7 @@ static void tick_freeze_frame(void) {
         .run = run,
     };
     crowd_update(&in, state.crowd.on, TICK);
-    state.cape_dt += TICK;
+    state.draw_dt += TICK;
     state.cam.center = vm_add(state.player->pos, vec3(0, CAMERA_HEIGHT, 0));
     const bool fall = 0 == strcmp(action, "fall");
     if (start && (fall || 0 == strcmp(action, "hit"))) {
@@ -189,8 +189,7 @@ static void tick_freeze_frame(void) {
 }
 
 static void init(void) {
-    gfx_init();
-    cape_init(0 == strcmp(sargs_value("cape"), "simple"));
+    gfx_init(0 == strcmp(sargs_value("cape"), "simple"));
     state.crowd.on = sargs_exists("crowd");
     state.crowd.size = (int)float_arg("crowd", DEFAULT_CROWD_SIZE);
     if (state.crowd.size < 2) {

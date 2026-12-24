@@ -27,6 +27,7 @@ typedef struct {
     int max_pieces;
     int num_capsules;               // per piece
     const vec3_t* rest;             // rows * cols points
+    float wind;                     // strength of the gusts (default: 1)
     // Doesn't simulate the cloth, this is also the fallback when the GPU can't render to float textures.
     bool simple;
 } cloth_desc_t;

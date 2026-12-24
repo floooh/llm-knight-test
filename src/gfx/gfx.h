@@ -8,10 +8,11 @@ typedef struct {
     render_view_t view;
     int num_knights;        // 1: only the player, >1: the crowd
     helmet_t helmet;
-    float cape_dt;          // simulation time since the last frame
+    float dt;               // simulation time since the last frame
 } gfx_frame_t;
 
-void gfx_init(void);
+// 'simple_cloth' doesn't simulate cloth, see cloth.h
+void gfx_init(bool simple_cloth);
 // also draws the text which has been printed with sokol_debugtext.h
 void gfx_draw(const gfx_frame_t* frame);
 void gfx_shutdown(void);

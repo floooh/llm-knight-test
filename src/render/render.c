@@ -72,6 +72,7 @@ void render_init(void) {
             [ATTR_toon_pos] = render_attr_pos,
             [ATTR_toon_normal] = render_attr_normal,
             [ATTR_toon_color0] = render_attr_color,
+            [ATTR_toon_skin] = render_attr_skin,
         },
         .label = "static-toon-pipeline",
     });

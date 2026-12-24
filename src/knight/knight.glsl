@@ -20,7 +20,7 @@ const ivec2 CAPE_SIZE = ivec2(16, 14);  // keep in sync with cape.h
 vec3 animate(inout vec3 n) {
     int knight = int(inst.x);
     if (int(skin.x) == CLOTH_BONE) {
-        return cloth_vertex(knight, CAPE_SIZE, int(skin.y), pos, n);
+        return cloth_vertex(knight, CAPE_SIZE, pos, skin.y, n);
     }
     vec4 rows[3];
     float w = float(skin.z) / 255.0;
@@ -40,36 +40,17 @@ vec3 animate(inout vec3 n) {
 @include_block vs_common
 @include_block vs_cloth
 @include_block vs_knight
-void main() {
-    vec3 n = vec3(0.0);
-    gl_Position = light_view_proj * vec4(animate(n), 1.0);
-}
+@include_block vs_animated_shadow
 @end
 @program knight_shadow vs_knight_shadow fs_shadow
 
 @vs vs_knight_toon
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_shadowpos
 @include_block vs_cloth
 @include_block vs_knight
-@include_block vs_shadowpos
-in vec4 normal;
-in vec4 color0;
-out vec3 world_pos;
-out vec3 world_normal;
-out vec4 light_pos;
-out vec3 color;
-out float material;
-void main() {
-    vec3 n = normal.xyz;
-    world_pos = animate(n);
-    world_normal = n;
-    vec4 wp = vec4(world_pos, 1.0);
-    light_pos = shadow_pos(wp);
-    color = normal.w > 0.0 ? inst.yzw * normal.w : pow(color0.xyz, vec3(2.2));
-    material = float(skin.w);
-    gl_Position = view_proj * wp;
-}
+@include_block vs_animated_toon
 @end
 @program knight_toon vs_knight_toon fs_toon
 
@@ -79,17 +60,7 @@ void main() {
 @include_block vs_outline_color
 @include_block vs_cloth
 @include_block vs_knight
-in vec4 onormal;
-in vec4 color0;
-out vec3 color;
-void main() {
-    vec3 n = onormal.xyz;
-    vec4 wp = vec4(animate(n), 1.0);
-    float dist = (view_proj * wp).w;
-    wp.xyz += normalize(n) * outline.x * min(dist, 9.0) * onormal.w;
-    color = outline_color(color0.xyz, dist);
-    gl_Position = view_proj * wp;
-}
+@include_block vs_animated_outline
 @end
 @program knight_outline vs_knight_outline fs_outline
 

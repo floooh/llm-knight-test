@@ -82,6 +82,9 @@ void cloth_init(cloth_t* cloth, const cloth_desc_t* desc) {
         .prev = 1,
         .first_still = desc->max_pieces,
     };
+    if (cloth->desc.wind == 0) {
+        cloth->desc.wind = 1.0f;
+    }
     if (!sg_query_pixelformat(SG_PIXELFORMAT_RGBA32F).render) {
         cloth->desc.simple = true;
     }
@@ -144,11 +147,13 @@ static void upload(const cloth_t* cloth, int width, int height) {
 static void update_simple(cloth_t* cloth, const cloth_piece_t* pieces, int num) {
     const int cols = cloth->desc.cols, rows = cloth->desc.rows;
     const vec3_t* rest = cloth->desc.rest;
+    // there are no collisions, strong gusts would move the cloth through the capsules
+    const float wind = fminf(cloth->desc.wind, 1.0f);
     for (int i = 0; i < num; i++) {
         const cloth_piece_t* piece = &pieces[i];
         const vec3_t vel = piece->motion.vel;
         const float yaw_vel = piece->motion.yaw_vel, time = piece->time;
-        const float gust = 0.03f * sinf(time * 1.7f) + 0.02f * sinf(time * 4.1f);
+        const float gust = wind * (0.03f * sinf(time * 1.7f) + 0.02f * sinf(time * 4.1f));
         vec4_t* tile = &cloth->upload[(i / CLOTH_TILES_X) * rows * cloth->width + (i % CLOTH_TILES_X) * cols];
         for (int c = 0; c < cols; c++) {
             const vec3_t top = vec3_transform_coord(rest[c], piece->xf);
@@ -223,6 +228,7 @@ void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt
         .inv_prev_dt = 1.0f / fmaxf(cloth->prev_dt, 0.001f),
         .first_reset = (float)cloth->first_reset,
         .first_still = (float)cloth->first_still,
+        .wind = cloth->desc.wind,
     };
     int src = cloth->cur, dst = 3 - cloth->cur - cloth->prev;
     draw_pass(cloth, state.integrate, dst, &(sg_bindings){

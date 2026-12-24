@@ -1,6 +1,7 @@
 // LLM maintained
 #include "scenery/scene_render.h"
 #include "scenery/scene_mesh.h"
+#include "scenery/banner.h"
 #include "ground.glsl.h"
 
 static struct {
@@ -8,7 +9,8 @@ static struct {
     sg_pipeline ground;
 } state;
 
-void scene_render_init(void) {
+void scene_render_init(bool simple_cloth) {
+    banner_init(simple_cloth);
     mesh_t grass = { 0 }, scene = { 0 };
     grass_mesh_build(&grass);
     scene_mesh_build(&scene);
@@ -22,8 +24,17 @@ void scene_render_init(void) {
     });
 }
 
+void scene_render_update(bool open, float dt) {
+    if (!open) {
+        banner_update(dt);
+    }
+}
+
 void scene_render_draw(render_stage_t stage, bool open) {
     render_static_meshes(stage, state.meshes, open ? 1 : COUNTOF(state.meshes));
+    if (!open) {
+        banner_draw(stage);
+    }
 }
 
 void scene_render_ground(void) {

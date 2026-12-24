@@ -21,6 +21,7 @@ void main() {
 in vec3 pos;
 in vec4 normal;
 in vec4 color0;
+in uvec4 skin;     // w: material
 out vec3 world_pos;
 out vec3 world_normal;
 out vec4 light_pos;
@@ -32,7 +33,7 @@ void main() {
     world_normal = normal.xyz;
     light_pos = shadow_pos(wp);
     color = pow(color0.xyz, vec3(2.2));
-    material = 0.0;
+    material = float(skin.w);
     gl_Position = view_proj * wp;
 }
 @end

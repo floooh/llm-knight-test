@@ -1,6 +1,7 @@
 // LLM maintained
 // builds the skinned knight and helmet meshes in the rest pose (facing +Z)
 #include "procgen/shapes.h"
+#include "procgen/logo.h"
 #include "knight/knight_mesh.h"
 
 #define STEEL   (0xB9C4D6)
@@ -419,23 +420,24 @@ static void chest_block(mesh_t* m, uint32_t color, float x0, float x1, float y0,
     mesh_grid(m, (style_t){ color, MAT_CLOTH, 0.0f, HARD }, &v[0][0], N, 4, 0, false);
 }
 
-// the sokol logo: a pixelated 'S' with a drop shadow
+// the sokol logo with a drop shadow, neighbouring pixels are merged into a single block
 static void build_logo(mesh_t* m) {
-    static const struct { int row, col, num; uint32_t color; } runs[] = {
-        { 0, 1, 4, 0xFF7043 },
-        { 1, 0, 2, 0xFFA726 }, { 1, 4, 2, 0xFFA726 },
-        { 2, 0, 2, 0xFFEE58 },
-        { 3, 1, 4, 0xD4E157 },
-        { 4, 4, 2, 0x9CCC65 },
-        { 5, 0, 2, 0x66BB6A }, { 5, 4, 2, 0x66BB6A },
-        { 6, 1, 4, 0x42A5F5 },
-    };
     const float size = 0.029f, left = -3.0f * size, top = 0.735f + 3.5f * size, shadow = size / 3.0f;
-    for (int i = 0; i < COUNTOF(runs); i++) {
-        const float x0 = left + (float)runs[i].col * size, x1 = x0 + (float)runs[i].num * size;
-        const float y1 = top - (float)runs[i].row * size, y0 = y1 - size;
-        chest_block(m, runs[i].color, x0, x1, y0, y1, 0.012f);
-        chest_block(m, DARK, x0 + shadow, x1 + shadow, y0 - shadow, y1 - shadow, 0.005f);
+    for (int row = 0; row < LOGO_ROWS; row++) {
+        const float y1 = top - (float)row * size, y0 = y1 - size;
+        int num = 0;
+        for (int col = 0; col < LOGO_COLS; col += num > 0 ? num : 1) {
+            const uint32_t color = logo_pixels[row][col];
+            num = 0;
+            while (color != 0 && col + num < LOGO_COLS && logo_pixels[row][col + num] == color) {
+                num++;
+            }
+            if (num > 0) {
+                const float x0 = left + (float)col * size, x1 = x0 + (float)num * size;
+                chest_block(m, color, x0, x1, y0, y1, 0.012f);
+                chest_block(m, DARK, x0 + shadow, x1 + shadow, y0 - shadow, y1 - shadow, 0.005f);
+            }
+        }
     }
 }
 

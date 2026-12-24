@@ -59,3 +59,48 @@ void main() {
     frag_color = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);
 }
 @end
+
+//=== vertex shaders for animated meshes ======================================
+// These need a block with:
+//  - in vec3 pos, in uvec4 skin (w: material), in vec4 inst (yzw: tint color)
+//  - vec3 animate(inout vec3 n), which returns the world space position and transforms the normal
+@block vs_animated_shadow
+void main() {
+    vec3 n = vec3(0.0);
+    gl_Position = light_view_proj * vec4(animate(n), 1.0);
+}
+@end
+
+@block vs_animated_toon
+in vec4 normal;
+in vec4 color0;
+out vec3 world_pos;
+out vec3 world_normal;
+out vec4 light_pos;
+out vec3 color;
+out float material;
+void main() {
+    vec3 n = normal.xyz;
+    world_pos = animate(n);
+    world_normal = n;
+    vec4 wp = vec4(world_pos, 1.0);
+    light_pos = shadow_pos(wp);
+    color = normal.w > 0.0 ? inst.yzw * normal.w : pow(color0.xyz, vec3(2.2));
+    material = float(skin.w);
+    gl_Position = view_proj * wp;
+}
+@end
+
+@block vs_animated_outline
+in vec4 onormal;
+in vec4 color0;
+out vec3 color;
+void main() {
+    vec3 n = onormal.xyz;
+    vec4 wp = vec4(animate(n), 1.0);
+    float dist = (view_proj * wp).w;
+    wp.xyz += normalize(n) * outline.x * min(dist, 9.0) * onormal.w;
+    color = outline_color(color0.xyz, dist);
+    gl_Position = view_proj * wp;
+}
+@end

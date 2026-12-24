@@ -1,8 +1,10 @@
 // LLM maintained
 #pragma once
+// Meshes for cloth. The vertices only have a position in the cloth (column and row), and the distance
+// from it: they get their real position in the vertex shader, see cloth_vertex.glsl.
 #include "procgen/mesh.h"
 
-#define CLOTH_BONE (255)        // vertices with this value in skin[0] belong to a cloth, see cloth_vertex.glsl
+#define CLOTH_BONE (255)        // vertices with this value in skin[0] belong to a cloth
 
 typedef struct {
     int cols, rows;             // size of the cloth
@@ -14,6 +16,14 @@ typedef struct {
     uint32_t hem;               // color of the last row on the outside
 } cloth_mesh_desc_t;
 
-// Two layers with opposite normals. The vertices only have the index of a point in the cloth, and the
-// distance from it: they get their position in the vertex shader.
+// Two layers with opposite normals.
 void cloth_mesh_build(mesh_t* m, const cloth_mesh_desc_t* desc);
+
+// A colored rectangle for patterns, not larger than the distance between two points of the cloth.
+typedef struct {
+    float x0, y0, x1, y1;       // column and row, can be in between points
+    uint32_t color;
+} cloth_quad_t;
+
+// Adds a rectangle to both sides of a cloth, only uses the size and thickness from 'desc'.
+void cloth_quad_build(mesh_t* m, const cloth_mesh_desc_t* desc, cloth_quad_t quad);

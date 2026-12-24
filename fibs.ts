@@ -38,6 +38,7 @@ export function build(b: Builder) {
       "procgen/mesh.h",
       "procgen/shapes.c",
       "procgen/shapes.h",
+      "procgen/logo.h",
       "render/render.c",
       "render/render.h",
       "render/render.glsl",
@@ -63,6 +64,9 @@ export function build(b: Builder) {
       "scenery/scene_render.c",
       "scenery/scene_render.h",
       "scenery/ground.glsl",
+      "scenery/banner.c",
+      "scenery/banner.h",
+      "scenery/banner.glsl",
       "game/crowd.c",
       "game/crowd.h",
       "game/ai.c",
@@ -80,12 +84,13 @@ export function build(b: Builder) {
       "app/input.h",
     ]);
     t.addDependencies(["sokol"]);
-    const common = "render/common.glsl", toon = "render/toon.glsl";
+    const common = "render/common.glsl", toon = "render/toon.glsl", clothVertex = "cloth/cloth_vertex.glsl";
     const shaders = [
       { src: "render/render.glsl", includes: [common, toon] },
       { src: "cloth/cloth.glsl", includes: [] },
-      { src: "knight/knight.glsl", includes: [common, toon, "cloth/cloth_vertex.glsl"] },
+      { src: "knight/knight.glsl", includes: [common, toon, clothVertex] },
       { src: "scenery/ground.glsl", includes: [common] },
+      { src: "scenery/banner.glsl", includes: [common, toon, clothVertex] },
     ];
     for (const { src, includes } of shaders) {
       t.addJob({ job: "shader", args: { src, includes, outDir: shdcOutDir } });

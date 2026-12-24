@@ -214,7 +214,7 @@ void knight_render_update(const knight_frame_t* frame) {
         .src.data = { frame->instances, (size_t)frame->num_instances * sizeof(knight_instance_t) },
         .dst.buffer = state.instances,
     });
-    cape_update(frame->knights, frame->num_knights, frame->cape_dt);
+    cape_update(frame->knights, frame->num_knights, frame->dt);
     update_trail(&frame->knights[0]);
 }
 
