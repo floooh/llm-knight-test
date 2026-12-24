@@ -95,7 +95,7 @@ void cloth_init(cloth_t* cloth, const cloth_desc_t* desc) {
         .width = CLOTH_TILES_X * desc->cols,
         .height = (desc->max_pieces + CLOTH_TILES_X - 1) / CLOTH_TILES_X * desc->rows,
         .prev = 1,
-        .first_still = desc->max_pieces,
+        .reset = { 0, desc->max_pieces },
     };
     if (cloth->desc.wind == 0) {
         cloth->desc.wind = 1.0f;
@@ -147,10 +147,12 @@ void cloth_set_rest(cloth_t* cloth, const vec3_t* rest) {
     init_rest_texture(cloth, rest);
 }
 
-void cloth_reset(cloth_t* cloth, int first) {
-    if (first < cloth->first_reset) {
-        cloth->first_reset = first;
-    }
+void cloth_reset(cloth_t* cloth, int first, int num) {
+    // more than one reset per update only happens for neighbours, so a single range is enough
+    cloth_range_t* r = &cloth->reset;
+    const bool empty = r->first >= r->end;
+    r->first = (empty || first < r->first) ? first : r->first;
+    r->end = (empty || first + num > r->end) ? first + num : r->end;
 }
 
 sg_view cloth_texture(const cloth_t* cloth) {
@@ -254,8 +256,8 @@ void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt
     const integrate_params_t integrate_params = {
         .dt = dt,
         .inv_prev_dt = 1.0f / fmaxf(cloth->prev_dt, 0.001f),
-        .first_reset = (float)cloth->first_reset,
-        .first_still = (float)cloth->first_still,
+        .reset = { (float)cloth->reset.first, (float)cloth->reset.end },
+        .still = { (float)cloth->still.first, (float)cloth->still.end },
         .wind = cloth->desc.wind,
     };
     int src = cloth->cur, dst = 3 - cloth->cur - cloth->prev;
@@ -289,6 +291,6 @@ void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt
     cloth->cur = src;
     cloth->prev = new_prev;
     cloth->prev_dt = dt;
-    cloth->first_still = cloth->first_reset;
-    cloth->first_reset = cloth->desc.max_pieces;
+    cloth->still = cloth->reset;
+    cloth->reset = (cloth_range_t){ 0 };
 }

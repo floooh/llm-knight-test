@@ -29,6 +29,7 @@ typedef struct {
     vec3_t arm, elbow, wrist;
     vec3_t leg, knee, ankle;
     vec3_t eye;
+    vec3_t elbow_dir;       // the elbows point into this direction, relative to the chest
 } joints_t;
 
 static inline vec3_t mirror_x(vec3_t v, int side) {

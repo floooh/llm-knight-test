@@ -1,6 +1,6 @@
 // LLM maintained
 //------------------------------------------------------------------------------
-//  A cartoony animated knight, everything is procedural: mesh, animation,
+//  Cartoony animated characters, everything is procedural: mesh, animation,
 //  shading. The command line args are described in args.h.
 //------------------------------------------------------------------------------
 #include "sokol_app.h"
@@ -9,11 +9,10 @@
 #include "sokol_glue.h"
 #include "sokol_debugtext.h"
 #include "dbgui/dbgui.h"
-#include "knight/knight.h"
-#include "knight/knight_params.h"
+#include "character/character_render.h"
+#include "game/cast.h"
 #include "game/demo.h"
 #include "game/crowd.h"
-#include "knight/cape.h"
 #include "app/args.h"
 #include "app/camera.h"
 #include "app/debug_windows.h"
@@ -23,7 +22,7 @@
 #define TICK (1.0f / 120.0f)
 #define ARENA_RADIUS (5.8f)
 #define DEFAULT_CROWD_SIZE (400)
-#define CAM_HEIGHT (0.92f)              // the camera looks at this height above the feet of the knight
+#define CAM_HEIGHT (0.95f)              // the camera looks at this height, relative to the neck
 #define DEMO_MIN_VIEW_TIME (20.0f)      // see tick()
 
 #if defined(__EMSCRIPTEN__)
@@ -33,20 +32,21 @@
 #endif
 
 typedef enum {
-    MODE_ARENA,             // a single knight
+    MODE_ARENA,             // a single character
     MODE_CROWD,
-    MODE_DESIGNER,          // the knight stays in the center, for looking at it from all sides
+    MODE_DESIGNER,          // the character stays in the center, for looking at it from all sides
     NUM_MODES,
 } game_mode_t;
 
 static struct {
     args_t args;
     game_mode_t mode;
-    knight_t* player;
-    knight_input_t input;
+    character_t* player;
+    character_input_t input;
     camera_t cam;
     bool frozen, demo, help;
-    equipment_t equipment;
+    int character;                      // type of the player, index into cast_types
+    look_t looks[NUM_CAST];             // of the player
     float accum;
     int freeze_tick;                    // see tick_freeze_frame()
     float draw_dt;                      // simulation time since the last frame was drawn
@@ -62,16 +62,16 @@ static bool is_crowd(void) {
 }
 
 static float camera_height(void) {
-    return CAM_HEIGHT * knight_shape()->head_height;
+    return CAM_HEIGHT * cast_types[state.character]->shape->joints.head.y;
 }
 
 static void draw_help(void) {
-    const char* name = knight_state_name(state.player);
+    const char* name = character_state_name(state.player);
     const char* mode = state.demo ? "  (demo)" : "";
     // the keyboard help neither fits nor makes sense on phones
     const bool narrow = sapp_widthf() / sapp_dpi_scale() < 560.0f;
     const char* text = narrow ?
-        "Drag: orbit\nPinch: zoom\nTap: switch helmet\nTwo-finger tap: many knights\n" :
+        "Drag: orbit\nPinch: zoom\nTap: switch helmet\nTwo-finger tap: crowd\nThree-finger tap: next character\n" :
         "WASD    run (Right Shift: walk)\n"
         "Space   jump\n"
         "LShift  attack, repeat for combo\n"
@@ -79,7 +79,8 @@ static void draw_help(void) {
         "L       block (hold)\n"
         "C / V   cheer / dance\n"
         "X/G/B   switch helmet, weapon, shield\n"
-        "M       many knights\n"
+        "N       next character\n"
+        "M       crowd\n"
         "Mouse   orbit and zoom\n"
         "Tab     demo mode\n"
         "H       hide help\n";
@@ -96,9 +97,9 @@ static void draw_help(void) {
     sdtx_puts(text);
 }
 
-// after the knight was moved to the center of the arena
+// after the character was moved to the center of the arena
 static void center_camera(void) {
-    cape_reset(0);
+    character_render_reset_cloth(0, 1);
     state.cam.center = vec3(0, camera_height(), 0);
 }
 
@@ -119,23 +120,23 @@ static void set_mode(game_mode_t mode) {
     if (old == MODE_DESIGNER) {
         state.demo = state.before_designer.demo;
         state.script = (demo_t){ 0 };
-        state.input = (knight_input_t){ 0 };
+        state.input = (character_input_t){ 0 };
     }
     switch (mode) {
         case MODE_CROWD:
-            cape_reset(1);
+            character_render_reset_cloth(1, MAX_CHARACTERS - 1);
             break;
         case MODE_DESIGNER:
             state.before_designer.mode = old;
             state.before_designer.demo = state.demo;
-            // the demo would move the knight around, and turn it towards the camera
+            // the demo would move the character around, and turn it towards the camera
             state.demo = false;
-            state.input = (knight_input_t){ 0 };
+            state.input = (character_input_t){ 0 };
             state.args.freeze.is_set = false;
             // once, afterwards only the camera moves
-            knight_init(state.player, vec3(0, 0, 0), cam->yaw + 0.35f, 0);
+            character_init(state.player, cast_types[state.character], vec3(0, 0, 0), cam->yaw + 0.35f, 0);
             // the first update initializes the animation
-            knight_update(state.player, &state.input, TICK);
+            character_update(state.player, &state.input, TICK);
             center_camera();
             break;
         default:
@@ -156,13 +157,27 @@ static void set_mode(game_mode_t mode) {
     state.view_time = 0;
 }
 
+// the player continues as somebody else at the same place
+static void set_character(int character) {
+    character_t* player = state.player;
+    const float max_radius = player->max_radius;
+    state.character = character;
+    character_init(player, cast_types[character], player->pos, player->yaw, 0);
+    player->max_radius = max_radius;
+    // the first update initializes the animation
+    character_update(player, &(character_input_t){ 0 }, TICK);
+    character_render_reset_cloth(0, 1);
+}
+
 static void draw(void) {
     dbgui_begin_frame();
     bool designer = state.mode == MODE_DESIGNER;
+    int character = state.character;
     state.cam.want_shift = debug_windows_draw(&(debug_windows_t){
         .help = &state.help,
         .designer = &designer,
-        .equipment = &state.equipment,
+        .character = &character,
+        .looks = state.looks,
     });
     if (state.help) {
         draw_help();
@@ -171,10 +186,13 @@ static void draw(void) {
     if (designer != (state.mode == MODE_DESIGNER)) {
         set_mode(designer ? MODE_DESIGNER : state.before_designer.mode);
     }
+    if (character != state.character) {
+        set_character(character);
+    }
     gfx_draw(&(gfx_frame_t){
         .view = camera_view(&state.cam, state.player->shake, state.player->time),
-        .num_knights = is_crowd() ? state.crowd_size : 1,
-        .equipment = state.equipment,
+        .num_characters = is_crowd() ? state.crowd_size : 1,
+        .look = state.looks[state.character],
         .dt = state.draw_dt,
     });
     state.draw_dt = 0;
@@ -184,7 +202,7 @@ static void tick(float dt) {
     if (state.demo) {
         demo_input(&state.script, state.player, &state.input, state.cam.yaw + 0.35f, dt);
         state.view_time += dt;
-        // switch between a single knight and the crowd at the end of the demo loop
+        // switch between a single character and the crowd at the end of the demo loop
         const bool loop_end = state.script.step == 0 && state.script.time == 0;
         if (loop_end && state.view_time > DEMO_MIN_VIEW_TIME) {
             set_mode(is_crowd() ? MODE_ARENA : MODE_CROWD);
@@ -206,7 +224,7 @@ static void tick_freeze_frame(void) {
     const int warmup = 60;
     const bool warm = state.freeze_tick >= warmup, start = state.freeze_tick == warmup;
     const bool walk = action == ARG_ACTION_WALK, run = action == ARG_ACTION_RUN;
-    const knight_input_t in = {
+    const character_input_t in = {
         .jump = start && action == ARG_ACTION_JUMP,
         .attack = (start && action == ARG_ACTION_SLASH) || (warm && action == ARG_ACTION_SMASH),
         .spin = start && action == ARG_ACTION_SPIN,
@@ -221,7 +239,7 @@ static void tick_freeze_frame(void) {
     state.cam.center = vm_add(state.player->pos, vec3(0, camera_height(), 0));
     const bool fall = action == ARG_ACTION_FALL;
     if (start && (fall || action == ARG_ACTION_HIT)) {
-        knight_hit(state.player, vec3(0, 0, 5), fall ? 3.0f : 1.0f);
+        character_hit(state.player, vec3(0, 0, 5), fall ? 3.0f : 1.0f);
     }
     state.freeze_tick++;
     state.frozen = state.freeze_tick >= warmup + (int)(state.args.freeze.value / TICK);
@@ -231,21 +249,22 @@ static void init(void) {
     const args_t* args = &state.args;
     sg_setup(&(sg_desc){ .environment = sglue_environment(), .logger.func = slog_func });
     dbgui_setup();
+    cast_init();
     gfx_init(args->simple_cloth);
     state.crowd_size = (int)args->crowd.value;
     if (state.crowd_size < 2) {
         state.crowd_size = DEFAULT_CROWD_SIZE;
     }
-    if (state.crowd_size > MAX_KNIGHTS) {
-        state.crowd_size = MAX_KNIGHTS;
+    if (state.crowd_size > MAX_CHARACTERS) {
+        state.crowd_size = MAX_CHARACTERS;
     }
     crowd_init(state.crowd_size);
-    cape_reset(0);
-    state.player = &crowd_knights()[0];
+    state.player = &crowd_characters()[0];
     state.player->max_radius = ARENA_RADIUS;
+    set_character(args->character);
     state.demo = !args->freeze.is_set;
     state.help = !args->no_help;
-    state.equipment = args->equipment;
+    state.looks[args->character] = args->look;
     state.cam = (camera_t){
         .yaw = vm_radians(28.0f),
         .pitch = vm_radians(12.0f),
@@ -304,19 +323,19 @@ static void event(const sapp_event* ev) {
     if (act.toggle_demo && state.mode != MODE_DESIGNER) {
         state.demo = !state.demo;
         state.script = (demo_t){ 0 };
-        state.input = (knight_input_t){ 0 };
+        state.input = (character_input_t){ 0 };
     }
     if (act.toggle_crowd) {
         set_mode(is_crowd() ? MODE_ARENA : MODE_CROWD);
     }
-    if (act.switch_helmet) {
-        state.equipment.helmet = (state.equipment.helmet + 1) % NUM_HELMETS;
+    if (act.next_character) {
+        set_character((state.character + 1) % NUM_CAST);
     }
-    if (act.switch_weapon) {
-        state.equipment.weapon = (state.equipment.weapon + 1) % NUM_WEAPONS;
-    }
-    if (act.switch_shield) {
-        state.equipment.shield = (state.equipment.shield + 1) % NUM_SHIELDS;
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        if (act.next_item[i]) {
+            int* item = &state.looks[state.character].items[i];
+            *item = (*item + 1) % cast_types[state.character]->slots[i].num_items;
+        }
     }
     if (act.orbit.active) {
         camera_orbit(&state.cam, act.orbit.dx, act.orbit.dy);
@@ -327,7 +346,7 @@ static void event(const sapp_event* ev) {
     }
     if (act.take_over && state.demo) {
         state.demo = false;
-        state.input = (knight_input_t){ 0 };
+        state.input = (character_input_t){ 0 };
     }
     // these stay set until the next tick
     state.input.jump |= act.jump;

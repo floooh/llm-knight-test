@@ -8,7 +8,7 @@ static struct {
     struct { bool active; int num; float x, y, spread; } tap;
 } state;
 
-void input_held_keys(knight_input_t* in, float cam_yaw) {
+void input_held_keys(character_input_t* in, float cam_yaw) {
     const float x = (float)(state.keys[SAPP_KEYCODE_D] || state.keys[SAPP_KEYCODE_RIGHT])
         - (float)(state.keys[SAPP_KEYCODE_A] || state.keys[SAPP_KEYCODE_LEFT]);
     const float y = (float)(state.keys[SAPP_KEYCODE_W] || state.keys[SAPP_KEYCODE_UP])
@@ -44,14 +44,17 @@ static void key_down(const sapp_event* ev, input_actions_t* act) {
         case SAPP_KEYCODE_H:
             act->toggle_help = true;
             return;
+        case SAPP_KEYCODE_N:
+            act->next_character = true;
+            return;
         case SAPP_KEYCODE_X:
-            act->switch_helmet = true;
+            act->next_item[0] = true;
             return;
         case SAPP_KEYCODE_G:
-            act->switch_weapon = true;
+            act->next_item[1] = true;
             return;
         case SAPP_KEYCODE_B:
-            act->switch_shield = true;
+            act->next_item[2] = true;
             return;
         case SAPP_KEYCODE_M:
             act->toggle_crowd = true;
@@ -71,7 +74,8 @@ static void key_down(const sapp_event* ev, input_actions_t* act) {
     act->take_over = true;
 }
 
-// drag to orbit, pinch to zoom, tap to switch the helmet, two-finger tap for many knights
+// drag to orbit, pinch to zoom, tap to switch the helmet, two-finger tap for the crowd,
+// three-finger tap to switch the character
 static void touch_event(const sapp_event* ev, input_actions_t* act) {
     const bool ended = ev->type == SAPP_EVENTTYPE_TOUCHES_ENDED || ev->type == SAPP_EVENTTYPE_TOUCHES_CANCELLED;
     int num = 0;
@@ -126,10 +130,13 @@ static void touch_event(const sapp_event* ev, input_actions_t* act) {
         if (num == 0 && state.tap.active) {
             state.tap.active = false;
             if (state.tap.num == 1) {
-                act->switch_helmet = true;
+                act->next_item[0] = true;
             }
             if (state.tap.num == 2) {
                 act->toggle_crowd = true;
+            }
+            if (state.tap.num == 3) {
+                act->next_character = true;
             }
         }
     }

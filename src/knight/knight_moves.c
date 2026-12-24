@@ -1,9 +1,10 @@
 // LLM maintained
+#include "knight/knight.h"
 #include "knight/knight_moves.h"
 
 // In all poses, aim_l is the normal of the shield, and aim_r the direction of the blade.
 
-static clip_t clips[NUM_ACTIONS];
+clip_t knight_clips[NUM_ACTIONS];
 
 //=== procedural poses ========================================================
 static pose_t pose_stand(void) {
@@ -46,7 +47,7 @@ pose_t knight_idle_pose(float t) {
 pose_t knight_gait_pose(const gait_t* gait) {
     const float run = gait->run, c = cosf(2.0f * VECMATH_PI * gait->phase);
     pose_t p = pose_stand();
-    gait_pose(&p, gait);
+    gait_pose(&p, &knight_type.gait, gait);
     const float swing = vm_lerp(0.10f, 0.15f, run) * c;
     // shield arm hangs lower and swings less, to keep the shield's top edge away from shoulder and helmet
     p.hand_l = vec3(vm_lerp(0.36f, 0.40f, run), -0.02f - 0.25f * swing, 0.13f - vm_lerp(0.8f, 0.65f, run) * swing);
@@ -126,29 +127,22 @@ static pose_t pose_dance(float t) {
     return p;
 }
 
-pose_t knight_action_pose(const knight_t* k) {
+pose_t knight_action_pose(const character_t* k) {
     switch (k->action) {
         case ACTION_BLOCK: return pose_block(k->time);
         case ACTION_DANCE: return pose_dance(k->action_time);
         case ACTION_AIR: return pose_air(k->vel.y);
-        default: return clip_sample(&clips[k->action], k->action_time);
+        default: return clip_sample(&knight_clips[k->action], k->action_time);
     }
 }
 
 //=== clips ===================================================================
-const clip_t* knight_clip(action_t action) {
-    return &clips[action];
-}
-
 void knight_moves_init(void) {
-    if (clips[ACTION_SLASH].num_keys > 0) {
-        return;
-    }
     const pose_t stand = pose_stand();
     pose_t p;
 
     // diagonal slash from the upper right to the lower left
-    clip_t* c = &clips[ACTION_SLASH];
+    clip_t* c = &knight_clips[ACTION_SLASH];
     *c = (clip_t){
         .name = "slash",
         .duration = 0.72f,
@@ -156,6 +150,7 @@ void knight_moves_init(void) {
         .blend_out = 0.18f,
         .legs_free = 0.45f,
         .combo_time = 0.36f,
+        .strikes = { { 0.26f, 1.0f } },
     };
     clip_key(c, 0, stand);
     p = stand;
@@ -201,7 +196,7 @@ void knight_moves_init(void) {
     clip_key(c, 0.72f, stand);
 
     // horizontal backhand, picks up where the slash ends
-    c = &clips[ACTION_BACKHAND];
+    c = &knight_clips[ACTION_BACKHAND];
     *c = (clip_t){
         .name = "backhand",
         .duration = 0.72f,
@@ -209,6 +204,7 @@ void knight_moves_init(void) {
         .blend_out = 0.18f,
         .legs_free = 0.45f,
         .combo_time = 0.36f,
+        .strikes = { { 0.23f, 1.0f } },
     };
     p.hand_r = vec3(0.04f, 0.14f, 0.34f);
     p.aim_r = vec3(0.95f, 0.10f, 0.12f);
@@ -245,7 +241,7 @@ void knight_moves_init(void) {
     clip_key(c, 0.72f, stand);
 
     // leaping overhead smash
-    c = &clips[ACTION_SMASH];
+    c = &knight_clips[ACTION_SMASH];
     *c = (clip_t){
         .name = "smash",
         .duration = 1.25f,
@@ -253,6 +249,8 @@ void knight_moves_init(void) {
         .blend_out = 0.2f,
         .legs_free = 1.0f,
         .combo_time = 2.0f,
+        .strikes = { { 0.62f, 3.0f } },
+        .impact = 1.0f,
     };
     p = stand;
     p.eye_open = 0.52f;
@@ -319,7 +317,7 @@ void knight_moves_init(void) {
     clip_key(c, 1.25f, stand);
 
     // whirlwind, two full turns with stretched out blade
-    c = &clips[ACTION_SPIN];
+    c = &knight_clips[ACTION_SPIN];
     *c = (clip_t){
         .name = "whirlwind",
         .duration = 1.45f,
@@ -327,6 +325,7 @@ void knight_moves_init(void) {
         .blend_out = 0.2f,
         .legs_free = 1.25f,
         .combo_time = 2.0f,
+        .strikes = { { 0.45f, 1.0f }, { 0.75f, 1.0f } },
     };
     p = stand;
     p.eye_open = 0.52f;
@@ -375,7 +374,7 @@ void knight_moves_init(void) {
     clip_key(c, 1.45f, p);
 
     // victory hops with raised sword
-    c = &clips[ACTION_CHEER];
+    c = &knight_clips[ACTION_CHEER];
     *c = (clip_t){
         .name = "cheer",
         .duration = 1.9f,
@@ -427,7 +426,7 @@ void knight_moves_init(void) {
     clip_key(c, 1.90f, stand);
 
     // jump anticipation and landing
-    c = &clips[ACTION_CROUCH];
+    c = &knight_clips[ACTION_CROUCH];
     *c = (clip_t){ .name = "jump", .duration = 0.10f, .blend_in = 0.07f, .legs_free = 1.0f, .combo_time = 3.0f };
     p = stand;
     p.hips = vec3(0, -0.15f, -0.02f);
@@ -441,7 +440,7 @@ void knight_moves_init(void) {
     p.squash = -0.12f;
     clip_key(c, 0, p);
     clip_key(c, 0.10f, p);
-    c = &clips[ACTION_LAND];
+    c = &knight_clips[ACTION_LAND];
     *c = (clip_t){
         .name = "land",
         .duration = 0.34f,
@@ -461,7 +460,7 @@ void knight_moves_init(void) {
     clip_key(c, 0.34f, stand);
 
     // hit by a weapon
-    c = &clips[ACTION_HIT];
+    c = &knight_clips[ACTION_HIT];
     *c = (clip_t){
         .name = "ouch",
         .duration = 0.42f,
@@ -489,7 +488,7 @@ void knight_moves_init(void) {
     clip_key(c, 0.42f, stand);
 
     // The helmet is so large that the body doesn't lie flat on the ground.
-    c = &clips[ACTION_FALL];
+    c = &knight_clips[ACTION_FALL];
     *c = (clip_t){
         .name = "knocked down",
         .duration = 2.7f,
@@ -558,7 +557,7 @@ void knight_moves_init(void) {
     clip_key(c, 2.20f, p);
     clip_key(c, 2.70f, stand);
 
-    clips[ACTION_BLOCK] = (clip_t){ .name = "block", .blend_in = 0.10f, .blend_out = 0.15f, .combo_time = 3.0f };
-    clips[ACTION_DANCE] = (clip_t){ .name = "dance", .blend_in = 0.20f, .blend_out = 0.20f, .combo_time = 3.0f };
-    clips[ACTION_AIR] = (clip_t){ .name = "jump", .blend_in = 0.08f, .legs_free = 100.0f, .combo_time = 3.0f };
+    knight_clips[ACTION_BLOCK] = (clip_t){ .name = "block", .blend_in = 0.10f, .blend_out = 0.15f, .combo_time = 3.0f };
+    knight_clips[ACTION_DANCE] = (clip_t){ .name = "dance", .blend_in = 0.20f, .blend_out = 0.20f, .combo_time = 3.0f };
+    knight_clips[ACTION_AIR] = (clip_t){ .name = "jump", .blend_in = 0.08f, .legs_free = 100.0f, .combo_time = 3.0f };
 }

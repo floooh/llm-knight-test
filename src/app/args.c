@@ -53,17 +53,31 @@ static arg_action_t parse_action(void) {
     return ARG_ACTION_NONE;
 }
 
-static equipment_t parse_equipment(void) {
-    return (equipment_t){
-        .helmet = has_value("helmet", "round") ? HELMET_ROUND
-            : (has_value("helmet", "hound") ? HELMET_HOUND : HELMET_BUCKET),
-        .weapon = has_value("weapon", "star") ? WEAPON_MORNING_STAR : WEAPON_SWORD,
-        .shield = has_value("shield", "round") ? SHIELD_ROUND : SHIELD_HEATER,
-    };
+static cast_t parse_character(void) {
+    for (int i = 0; i < NUM_CAST; i++) {
+        if (has_value("character", cast_types[i]->name.arg)) {
+            return (cast_t)i;
+        }
+    }
+    return CAST_KNIGHT;
+}
+
+static look_t parse_look(const character_type_t* type) {
+    look_t look = { 0 };
+    for (int s = 0; s < MAX_SLOTS; s++) {
+        const slot_t* slot = &type->slots[s];
+        for (int i = 0; i < slot->num_items; i++) {
+            if (has_value(slot->name.arg, slot->items[i].arg)) {
+                look.items[s] = i;
+            }
+        }
+    }
+    return look;
 }
 
 args_t args_parse(int argc, char* argv[]) {
     sargs_setup(&(sargs_desc){ .argc = argc, .argv = argv });
+    const cast_t character = parse_character();
     const args_t args = {
         .action = parse_action(),
         .freeze = parse_number("freeze"),
@@ -71,7 +85,8 @@ args_t args_parse(int argc, char* argv[]) {
         .pitch = parse_number("pitch"),
         .dist = parse_number("dist"),
         .crowd = parse_number("crowd"),
-        .equipment = parse_equipment(),
+        .character = character,
+        .look = parse_look(cast_types[character]),
         .designer = sargs_exists("designer"),
         .simple_cloth = has_value("cape", "simple"),
         .no_help = sargs_exists("nohelp"),

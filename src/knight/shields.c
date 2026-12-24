@@ -1,7 +1,6 @@
 // LLM maintained
 // Shields are modelled around the origin of their bone, facing +Z.
 #include "knight/knight_mesh.h"
-#include "knight/knight_parts.h"
 
 static float heater_z(float x, float y) {
     return 0.05f - 1.1f * x * x - 0.25f * y * y;
@@ -30,7 +29,7 @@ static void build_heater_shield(mesh_t* m, const knight_params_t* p) {
     }
     // scale, z offset and color of the concentric loops, front to back
     const struct { float s, z; uint32_t c; } loops[ROWS] = {
-        { 0.0f, 0, TABARD }, { 0.3f, 0, TABARD }, { 0.6f, 0, TABARD }, { 0.86f, 0, p->steel },
+        { 0.0f, 0, TINT }, { 0.3f, 0, TINT }, { 0.6f, 0, TINT }, { 0.86f, 0, p->steel },
         { 0.87f, 0.018f, p->steel }, { 0.93f, 0.024f, p->steel }, { 0.985f, 0.018f, p->steel },
         { 1.0f, 0, p->steel }, { 0.985f, -0.022f, p->leather }, { 0.6f, -0.022f, p->leather },
         { 0.0f, -0.022f, p->leather },
@@ -41,7 +40,7 @@ static void build_heater_shield(mesh_t* m, const knight_params_t* p) {
         colors[r] = loops[r].c;
         for (int s = 0; s < SEGS; s++) {
             const float x = outline[s].x * loops[r].s, y = outline[s].y * loops[r].s;
-            v[r * SEGS + s] = (pvert_t){ .p = vec3(x, y, heater_z(x, y) + loops[r].z), .b0 = BONE_SHIELD };
+            v[r * SEGS + s] = (pvert_t){ .p = vec3(x, y, heater_z(x, y) + loops[r].z), .b0 = BONE_PROP };
         }
     }
     style_t st = style_metal(p->steel);
@@ -61,7 +60,7 @@ static void build_heater_shield(mesh_t* m, const knight_params_t* p) {
                 .u = axis ? vec3(0, w, 0) : vec3(w, 0, 0),
                 .v = vec3(0, 0, 0.012f),
                 .power = 5,
-                .b0 = BONE_SHIELD,
+                .b0 = BONE_PROP,
             };
         }
         mesh_tube(m, style_trim(p->gold), bar, N, 16, 0, false);
@@ -71,7 +70,7 @@ static void build_heater_shield(mesh_t* m, const knight_params_t* p) {
         .pos = { 0, 0.06f, heater_z(0, 0.06f) + 0.005f },
         .size = { 0.066f, 0.066f, 0.036f },
         .res = 14,
-        .bone = BONE_SHIELD,
+        .bone = BONE_PROP,
     });
 }
 
@@ -91,7 +90,7 @@ static void build_quarter(mesh_t* m, uint32_t color, float start) {
             const float r = vm_lerp(0.05f, 0.245f, step01(front ? j : 2 * K - 1 - j, K));
             v[i][j] = (pvert_t){
                 .p = vec3(cosf(a) * r, sinf(a) * r, round_z(r) + (front ? 0.006f : -0.010f)),
-                .b0 = BONE_SHIELD,
+                .b0 = BONE_PROP,
             };
         }
     }
@@ -102,7 +101,7 @@ static void build_round_shield(mesh_t* m, const knight_params_t* p) {
     enum { SEGS = 40 };
     // radius, z offset and color of the concentric loops, front to back
     const struct { float r, z; uint32_t c; } loops[] = {
-        { 0.0f, 0, TABARD }, { 0.08f, 0, TABARD }, { 0.16f, 0, TABARD }, { 0.245f, 0, p->steel },
+        { 0.0f, 0, TINT }, { 0.08f, 0, TINT }, { 0.16f, 0, TINT }, { 0.245f, 0, p->steel },
         { 0.248f, 0.020f, p->steel }, { 0.268f, 0.028f, p->steel }, { 0.288f, 0.020f, p->steel },
         { 0.293f, 0, p->steel }, { 0.285f, -0.022f, p->leather }, { 0.15f, -0.022f, p->leather },
         { 0.0f, -0.022f, p->leather },
@@ -115,7 +114,7 @@ static void build_round_shield(mesh_t* m, const knight_params_t* p) {
             .c = vec3(0, 0, round_z(r) + loops[i].z),
             .u = vec3(r, 0, 0),
             .v = vec3(0, r, 0),
-            .b0 = BONE_SHIELD,
+            .b0 = BONE_PROP,
         };
         colors[i] = loops[i].c;
     }
@@ -130,14 +129,14 @@ static void build_round_shield(mesh_t* m, const knight_params_t* p) {
         .style = style_trim(p->gold),
         .pos = { 0, 0, round_z(0) },
         .size = { 0.096f, 0.096f, 0.020f },
-        .bone = BONE_SHIELD,
+        .bone = BONE_PROP,
     });
     shape_blob(m, &(blob_t){
         .style = style_metal(p->steel),
         .pos = { 0, 0, round_z(0) + 0.008f },
         .size = { 0.070f, 0.070f, 0.058f },
         .res = 14,
-        .bone = BONE_SHIELD,
+        .bone = BONE_PROP,
     });
     for (int i = 0; i < 8; i++) {
         const float a = step_angle(i, 8), r = 0.268f;
@@ -146,7 +145,7 @@ static void build_round_shield(mesh_t* m, const knight_params_t* p) {
             .pos = { cosf(a) * r, sinf(a) * r, round_z(r) + 0.030f },
             .size = vec3f(0.016f),
             .res = 6,
-            .bone = BONE_SHIELD,
+            .bone = BONE_PROP,
         });
     }
 }
@@ -159,6 +158,6 @@ void knight_shield_build(mesh_t* m, shield_t shield) {
         case SHIELD_ROUND: build_round_shield(m, p); break;
         default: break;
     }
-    knight_apply_shape(m, first, &knight_shape()->shield, 0);
-    knight_resolve_colors(m, first);
+    parts_apply_shape(m, first, &knight_shape()->prop, 0);
+    parts_resolve_colors(m, first, knight_params()->tabard);
 }

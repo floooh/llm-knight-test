@@ -15,7 +15,7 @@ typedef struct {
     // upper body
     vec3_t chest_rot, head_rot;
     vec3_t hand_l, hand_r;      // relative to chest joint
-    vec3_t aim_l, aim_r;        // direction of the things in the hands in chest space, not used by the skeleton
+    vec3_t aim_l, aim_r;        // direction of the things in the hands in chest space
     float eye_open, eye_angry;
     float look_x, look_y;
 } pose_t;
@@ -36,6 +36,7 @@ pose_t crossfade_update(crossfade_t* fade, const pose_t* target, float dt);
 
 //=== clips: keyframe animations ==============================================
 #define MAX_KEYS (9)
+#define MAX_STRIKES (2)
 
 typedef struct {
     const char* name;
@@ -44,6 +45,10 @@ typedef struct {
     float blend_out;
     float legs_free;            // time after which locomotion may take over the legs again
     float combo_time;           // earliest time to chain into the next attack
+    // attacks: the moments when the weapon hits something
+    struct { float time, strength; } strikes[MAX_STRIKES];
+    float impact;               // dust and camera shake when it hits
+    struct { float start, end, speed; } dash;   // moves forward
     int num_keys;               // 0: the poses are computed somewhere else
     struct { float t; pose_t p; } keys[MAX_KEYS];
 } clip_t;

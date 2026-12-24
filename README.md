@@ -47,8 +47,8 @@ The target `knight-ui` is the same program with a debug UI (Dear ImGui):
 
 - `Sokol` menu: sokol-gfx objects and calls, sokol-app state and events
 - `Windows > Renderer`: switch the render passes on and off, change light, toon shading, outlines and fog
-- `Windows > Character Designer`: change the equipment, proportions and colors of the knights. The
-  knight stays in the middle of the arena while this window is open, drag with the mouse to look at it
+- `Windows > Character Designer`: change the equipment, proportions and colors of the characters. The
+  character stays in the middle of the arena while this window is open, drag with the mouse to look at it
   from all sides. The action keys still work, and it runs on the spot.
 
 On the webpage, use the button in the lower right corner to switch between the two versions.
@@ -57,9 +57,9 @@ To update the webpage, manually run the `Deploy Webpage` workflow on GitHub.
 
 ## Controls
 
-Starts in demo mode, which switches between a single knight and many knights from time to time.
+Starts in demo mode, which switches between a single character and a crowd from time to time.
 Press any of the movement or action keys to take over, and Tab to go back to demo mode.
-The other knights are controlled by a simple AI. They wander around, play random animations and
+The other characters are controlled by a simple AI. They wander around, play random animations and
 sometimes start a fight.
 
 | Input | Action |
@@ -71,10 +71,11 @@ sometimes start a fight.
 | L | block |
 | C | cheer |
 | V | dance |
+| N, three-finger tap | next character |
 | X, tap | switch helmet |
 | G | switch weapon |
 | B | switch shield |
-| M, two-finger tap | many knights |
+| M, two-finger tap | crowd |
 | H | toggle help |
 | mouse drag, touch drag | rotate camera |
 | mouse wheel, pinch | zoom |
@@ -89,7 +90,7 @@ knight action=smash freeze=1.3 yaw=45 dist=4
 
 ...or as URL args: https://floooh.github.io/llm-knight-test/?action=smash&freeze=1.3&yaw=45&dist=4
 
-Start with many knights (up to 512):
+Start with a crowd (up to 512):
 
 ```
 knight crowd=400
@@ -112,33 +113,36 @@ See the comment at the top of `src/app/args.h` for all args.
   - `dbgui.c`: glue code between the sokol headers and Dear ImGui
 - `src/render/`: generic renderer
   - `render.c`, `render.glsl`: render passes, shadow map, static meshes and sky
-  - `common.glsl`, `toon.glsl`: shared shader code, also for the knights and the ground
+  - `common.glsl`, `toon.glsl`: shared shader code, also for the characters and the ground
 - `src/cloth/`: cloth simulation on the GPU
   - `cloth.c`, `cloth.glsl`: the simulation, for many pieces of cloth at once
   - `cloth_mesh.c`, `cloth_vertex.glsl`: drawing the cloth
-- `src/character/`: animation of two-legged characters
+- `src/character/`: everything which is the same for all characters
+  - `character.c`: actions, movement and tail physics, and the description of a character type
+  - `shape.c`: proportions, and how they change the skeleton
+  - `parts.c`: helpers for building the meshes
+  - `character_render.c`, `character.glsl`: instanced rendering and weapon trail
+  - `character_cloth.c`: capes and flags, and how they collide with the body
   - `skeleton.c`: bones and IK
   - `pose.c`: poses, blending and keyframe animations
   - `gait.c`: walking and running
 - `src/knight/`
-  - `knight.c`: actions, movement, armour and plume physics
-  - `knight_moves.c`: poses and animations of the knight
-  - `knight_params.c`: proportions and colors, and how they change the skeleton
+  - `knight.c`: describes the knight: proportions, colors, movement, shield and cape
+  - `knight_moves.c`: poses and animations
   - `knight_mesh.c`: mesh of the body
   - `helmets.c`, `weapons.c`, `shields.c`: meshes of the equipment
-  - `knight_render.c`, `knight.glsl`: instanced rendering and weapon trail
-  - `cape.c`: shape of the cape, and how it collides with the body
 - `src/scenery/`
   - `scene_mesh.c`: trees, rocks and grass
   - `scene_render.c`, `ground.glsl`: draws the scenery and the ground
   - `banner.c`, `banner.glsl`: heraldic banners around the arena
 - `src/game/`
-  - `crowd.c`: many knights
-  - `ai.c`: controls the other knights
+  - `cast.c`: list of all character types
+  - `crowd.c`: many characters
+  - `ai.c`: controls the other characters
   - `demo.c`: demo mode
 - `src/gfx/`
   - `gfx.c`: draws a frame of the game
-  - `culling.c`: finds the visible knights and their level of detail
+  - `culling.c`: finds the visible characters and their level of detail
 - `src/app/`
   - `main.c`: app state and main loop
   - `args.c`: command line args

@@ -27,23 +27,19 @@ void ai_provoke(ai_t* ai, int attacker) {
     }
 }
 
-static vec3_t to_knight(const knight_t* from, const knight_t* to) {
+static vec3_t direction(const character_t* from, const character_t* to) {
     return vec3(to->pos.x - from->pos.x, 0, to->pos.z - from->pos.z);
 }
 
-static bool is_attacking(const knight_t* k) {
-    return k->action >= ACTION_SLASH && k->action <= ACTION_SPIN;
-}
-
-// both knights agree to fight each other
-static bool find_opponent(ai_t* ais, const knight_t* knights, int num, int self) {
+// both characters agree to fight each other
+static bool find_opponent(ai_t* ais, const character_t* characters, int num, int self) {
     int best = -1;
     float best_dist = SEARCH_RADIUS;
     for (int i = 0; i < num; i++) {
-        if (i == self || ais[i].state > AI_WANDER || knights[i].action == ACTION_FALL) {
+        if (i == self || ais[i].state > AI_WANDER || characters[i].action == ACTION_FALL) {
             continue;
         }
-        const float dist = vm_length(to_knight(&knights[self], &knights[i]));
+        const float dist = vm_length(direction(&characters[self], &characters[i]));
         if (dist < best_dist) {
             best = i;
             best_dist = dist;
@@ -61,10 +57,10 @@ static bool find_opponent(ai_t* ais, const knight_t* knights, int num, int self)
 }
 
 // Looks for somebody who is in the way, and returns the angle for walking around them.
-static float find_way_around(const knight_t* knights, int num, int self, vec3_t dir) {
+static float find_way_around(const character_t* characters, int num, int self, vec3_t dir) {
     float best = AVOID_DISTANCE, angle = 0;
     for (int i = 0; i < num; i++) {
-        const vec3_t d = to_knight(&knights[self], &knights[i]);
+        const vec3_t d = direction(&characters[self], &characters[i]);
         const float ahead = vm_dot(d, dir), side = d.x * dir.z - d.z * dir.x;
         if (i == self || ahead <= 0 || ahead >= best || fabsf(side) > 1.1f) {
             continue;
@@ -82,7 +78,7 @@ static void start_moves(ai_t* ai) {
 }
 
 // one of the animations, just for fun
-static void random_move(ai_t* ai, knight_input_t* in) {
+static void random_move(ai_t* ai, character_input_t* in) {
     const float what = rng_float(&ai->rng);
     ai->num_moves--;
     ai->combo = 0;
@@ -109,35 +105,35 @@ static void random_move(ai_t* ai, knight_input_t* in) {
     }
 }
 
-static void walk_to(const knight_t* k, vec3_t goal, float run_dist, knight_input_t* in) {
-    const vec3_t d = vec3(goal.x - k->pos.x, 0, goal.z - k->pos.z);
+static void walk_to(const character_t* c, vec3_t goal, float run_dist, character_input_t* in) {
+    const vec3_t d = vec3(goal.x - c->pos.x, 0, goal.z - c->pos.z);
     in->move = vm_normalize(d);
     in->run = vm_length(d) > run_dist;
 }
 
-static void fight(ai_t* ai, const knight_t* k, const knight_t* opponent, knight_input_t* in, float dt) {
-    const vec3_t d = to_knight(k, opponent);
+static void fight(ai_t* ai, const character_t* c, const character_t* opponent, character_input_t* in, float dt) {
+    const vec3_t d = direction(c, opponent);
     const float dist = vm_length(d);
     in->face = true;
     in->face_yaw = atan2f(d.x, d.z);
     if (opponent->action == ACTION_FALL) {
         // won!
         set_state(ai, AI_PERFORM, 2.2f);
-        in->cheer = !is_attacking(k);
+        in->cheer = !character_is_attacking(c);
         return;
     }
     if (dist > ATTACK_DISTANCE) {
         ai->block = false;
         ai->combo = 0;
         ai->decision_timer = 0.25f * rng_float(&ai->rng);
-        if (!is_attacking(k)) {
-            walk_to(k, opponent->pos, 2.5f, in);
+        if (!character_is_attacking(c)) {
+            walk_to(c, opponent->pos, 2.5f, in);
         }
         return;
     }
     // sometimes react to an attack with a block
-    const bool attacked = is_attacking(opponent);
-    if (attacked && !ai->saw_attack && !is_attacking(k) && rng_float(&ai->rng) < 0.6f) {
+    const bool attacked = character_is_attacking(opponent);
+    if (attacked && !ai->saw_attack && !character_is_attacking(c) && rng_float(&ai->rng) < 0.6f) {
         ai->block = true;
         ai->decision_timer = rng_range(&ai->rng, 0.5f, 1.1f);
     }
@@ -183,11 +179,11 @@ void ai_update_player(ai_t* ais, int self, float dt) {
     }
 }
 
-void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_input_t* in, float dt) {
+void ai_update(ai_t* ais, const character_t* characters, int num, int self, character_input_t* in, float dt) {
     ai_t* ai = &ais[self];
-    const knight_t* k = &knights[self];
-    *in = (knight_input_t){ 0 };
-    if (k->action == ACTION_FALL) {
+    const character_t* c = &characters[self];
+    *in = (character_input_t){ 0 };
+    if (c->action == ACTION_FALL) {
         // take a break after getting up
         set_state(ai, AI_IDLE, rng_range(&ai->rng, 0.5f, 2.0f));
         return;
@@ -197,7 +193,7 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
         case AI_IDLE:
             if (ai->timer <= 0) {
                 const float what = rng_float(&ai->rng);
-                if (what < 0.02f && find_opponent(ais, knights, num, self)) {
+                if (what < 0.02f && find_opponent(ais, characters, num, self)) {
                     break;
                 }
                 if (what < 0.70f) {
@@ -207,7 +203,7 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
                     ai->goal = vm_add(ai->home, vec3(cosf(a) * r, 0, sinf(a) * r));
                     ai->goal = vm_mul(
                         ai->goal,
-                        fminf(1.0f, (k->max_radius - 1.0f) / fmaxf(vm_length(ai->goal), 0.001f))
+                        fminf(1.0f, (c->max_radius - 1.0f) / fmaxf(vm_length(ai->goal), 0.001f))
                     );
                     ai->run = rng_float(&ai->rng) < 0.45f;
                     ai->decision_timer = rng_range(&ai->rng, 0.8f, 3.0f);
@@ -217,15 +213,15 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
             }
             break;
         case AI_WANDER: {
-            walk_to(k, ai->goal, ai->run ? 1.0f : 100.0f, in);
+            walk_to(c, ai->goal, ai->run ? 1.0f : 100.0f, in);
             ai->avoid_timer -= dt;
             if (ai->avoid_timer <= 0) {
                 ai->avoid_timer = rng_range(&ai->rng, 0.10f, 0.20f);
-                ai->avoid = find_way_around(knights, num, self, in->move);
+                ai->avoid = find_way_around(characters, num, self, in->move);
             }
-            const float s = sinf(ai->avoid), c = cosf(ai->avoid);
-            in->move = vec3(in->move.x * c + in->move.z * s, 0, in->move.z * c - in->move.x * s);
-            // sometimes jump or swing the sword on the way
+            const float sa = sinf(ai->avoid), ca = cosf(ai->avoid);
+            in->move = vec3(in->move.x * ca + in->move.z * sa, 0, in->move.z * ca - in->move.x * sa);
+            // sometimes jump or swing the weapon on the way
             ai->decision_timer -= dt;
             if (ai->decision_timer <= 0) {
                 ai->decision_timer = rng_range(&ai->rng, 1.0f, 4.0f);
@@ -233,7 +229,7 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
                 in->jump = what < 0.30f;
                 in->attack = what > 0.75f;
             }
-            if (ai->timer <= 0 || vm_length(vm_sub(ai->goal, k->pos)) < 0.5f) {
+            if (ai->timer <= 0 || vm_length(vm_sub(ai->goal, c->pos)) < 0.5f) {
                 if (rng_float(&ai->rng) < 0.55f) {
                     start_moves(ai);
                 } else {
@@ -244,7 +240,7 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
         }
         case AI_PERFORM:
             if (ai->timer <= 0) {
-                if (k->action == ACTION_DANCE) {
+                if (c->action == ACTION_DANCE) {
                     in->dance = true;       // stops dancing
                     ai->timer = 0.3f;
                 } else if (ai->num_moves > 0) {
@@ -263,7 +259,7 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
             }
             break;
         case AI_FIGHT:
-            fight(ai, k, &knights[ai->target], in, dt);
+            fight(ai, c, &characters[ai->target], in, dt);
             if (ai->state == AI_FIGHT && ai->timer <= 0) {
                 set_state(ai, AI_IDLE, rng_range(&ai->rng, 1.0f, 3.0f));
             }

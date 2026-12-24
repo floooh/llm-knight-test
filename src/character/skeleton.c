@@ -25,10 +25,10 @@ static mat44_t limb_frame(vec3_t hinge, vec3_t y, vec3_t p) {
 }
 
 static void solve_arm(mat44_t* f, const joints_t* j, const pose_t* p, int side) {
-    const float sx = side ? -1.0f : 1.0f;
+    vec3_t hand = vec3_transform_coord(side ? p->hand_r : p->hand_l, f[BONE_CHEST]);
     const vec3_t shoulder = vec3_transform_coord(vm_sub(mirror_x(j->arm, side), j->chest), f[BONE_CHEST]);
-    vec3_t hand = vec3_transform_coord(side ? p->hand_r : p->hand_l, f[BONE_CHEST]), elbow;
-    const vec3_t pole = vec3_transform_normal(vec3(sx * 0.6f, -0.45f, -0.7f), f[BONE_CHEST]);
+    vec3_t elbow;
+    const vec3_t pole = vec3_transform_normal(mirror_x(j->elbow_dir, side), f[BONE_CHEST]);
     solve_ik(shoulder, &hand, j->arm.y - j->elbow.y, j->elbow.y - j->wrist.y, pole, 1.08f, &elbow);
     const vec3_t hinge = vm_normalize(vm_cross(pole, vm_sub(shoulder, hand)));
     f[BONE_ARM + side] = limb_frame(hinge, vm_sub(shoulder, elbow), shoulder);

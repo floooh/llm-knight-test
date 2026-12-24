@@ -2,40 +2,8 @@
 // the body with armour and clothes
 #include "procgen/logo.h"
 #include "knight/knight_mesh.h"
-#include "knight/knight_parts.h"
 
 #define HARD (0.85f)
-
-//=== shared by all parts =====================================================
-void knight_apply_shape(mesh_t* m, int first_vert, const deform_t* deform, int side) {
-    deform_t d = *deform;
-    d.from = mirror_x(d.from, side);
-    d.to = mirror_x(d.to, side);
-    mesh_deform(m, first_vert, &d);
-}
-
-// a darker version of the tabard
-static uint32_t hem_color(uint32_t c) {
-    const uint32_t r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-    return ((r * 0x1C / 0x2B) << 16) | ((g * 0x3F / 0x62) << 8) | (b * 0x8F / 0xC9);
-}
-
-// The parts with a placeholder get their color from the instance data, the vertex color is only used for
-// their outlines.
-void knight_resolve_colors(mesh_t* m, int first_vert) {
-    const uint32_t tabard = mesh_pack_color(TABARD), hem = mesh_pack_color(HEM);
-    const uint32_t color = knight_params()->tabard;
-    for (int i = first_vert; i < m->num_verts; i++) {
-        vertex_t* v = &m->verts[i];
-        if (v->color == tabard) {
-            v->color = mesh_pack_color(color);
-            v->normal[3] = mesh_pack_snorm(1.0f);
-        } else if (v->color == hem) {
-            v->color = mesh_pack_color(hem_color(color));
-            v->normal[3] = mesh_pack_snorm(0.4f);
-        }
-    }
-}
 
 //=== torso ===================================================================
 static const lathe_row_t torso[] = {
@@ -96,7 +64,7 @@ static void build_logo(mesh_t* m) {
 static void build_torso(mesh_t* m, const knight_params_t* p) {
     const int first = m->num_verts;
     shape_lathe(m, &(lathe_t){
-        .style = style_cloth(TABARD),
+        .style = style_cloth(TINT),
         .rows = torso,
         .num_rows = COUNTOF(torso),
         .power = TORSO_POWER,
@@ -153,7 +121,7 @@ static void build_torso(mesh_t* m, const knight_params_t* p) {
         const bool inside = r >= ROWS - 2;
         const float d = inside ? (r == ROWS - 1 ? 0.35f : 0.98f) : (float)r / (ROWS - 3);
         const float shrink = inside ? 0.022f : 0.0f;
-        colors[r] = r >= ROWS - 3 ? HEM : (r >= ROWS - 4 ? p->gold : TABARD);
+        colors[r] = r >= ROWS - 3 ? TINT_DARK : (r >= ROWS - 4 ? p->gold : TINT);
         for (int s = 0; s < SEGS; s++) {
             const float a = step_angle(s, SEGS);
             const float ruffle = 1.0f + 0.045f * d * cosf(a * 8.0f);
@@ -168,21 +136,14 @@ static void build_torso(mesh_t* m, const knight_params_t* p) {
             };
         }
     }
-    mesh_grid(m, style_cloth(TABARD), v, ROWS, SEGS, colors, false);
-    knight_apply_shape(m, first, &knight_shape()->torso, 0);
+    mesh_grid(m, style_cloth(TINT), v, ROWS, SEGS, colors, false);
+    parts_apply_shape(m, first, &knight_shape()->torso, 0);
 }
 
 //=== limbs ===================================================================
-static ring_t limb_ring(vec3_t p, float r, uint8_t b0, uint8_t b1, float w) {
-    ring_t ring = ring_xz(p, r, r, b0);
-    ring.b1 = b1;
-    ring.w = w;
-    return ring;
-}
-
 static void build_limbs(mesh_t* m, const knight_params_t* p, int side) {
-    const joints_t* joints = &knight_default_joints;
-    const knight_shape_t* shape = knight_shape();
+    const joints_t* joints = &knight_rest.joints;
+    const shape_t* shape = knight_shape();
     const float sx = side ? -1.0f : 1.0f;
     const uint8_t arm = (uint8_t)(BONE_ARM + side);
     const uint8_t fore = (uint8_t)(BONE_FOREARM + side);
@@ -198,27 +159,27 @@ static void build_limbs(mesh_t* m, const knight_params_t* p, int side) {
     for (int i = 0; i < N; i++) {
         const float t = step01(i, N);
         const float y = vm_lerp(joints->arm.y + 0.02f, joints->wrist.y, t);
-        rings[i] = limb_ring(
+        rings[i] = parts_limb_ring(
             vec3(sx * joints->arm.x, y, 0), vm_lerp(0.075f, 0.058f, t), arm, fore,
             vm_smoothstep(joints->elbow.y + 0.06f, joints->elbow.y - 0.06f, y)
         );
     }
     mesh_tube(m, style_cloth(p->mail), rings, N, 18, 0, false);
-    knight_apply_shape(m, first, &shape->arm, side);
+    parts_apply_shape(m, first, &shape->arm, side);
     first = m->num_verts;
     for (int i = 0; i < N; i++) {
         const float t = step01(i, N);
         const float y = vm_lerp(joints->leg.y + 0.02f, joints->ankle.y, t);
-        rings[i] = limb_ring(
+        rings[i] = parts_limb_ring(
             vec3(sx * joints->leg.x, y, 0), vm_lerp(0.095f, 0.07f, t), leg, shin,
             vm_smoothstep(joints->knee.y + 0.06f, joints->knee.y - 0.06f, y)
         );
     }
     mesh_tube(m, style_cloth(p->mail), rings, N, 18, 0, false);
-    knight_apply_shape(m, first, &shape->leg, side);
+    parts_apply_shape(m, first, &shape->leg, side);
 
     // pauldrons, and a round shoulder below
-    const uint8_t pauldron = (uint8_t)(BONE_PAULDRON + side);
+    const uint8_t pauldron = (uint8_t)(BONE_SHOULDER_ARMOUR + side);
     first = m->num_verts;
     shape_blob(m, &(blob_t){
         .style = style_cloth(p->mail),
@@ -227,7 +188,7 @@ static void build_limbs(mesh_t* m, const knight_params_t* p, int side) {
         .res = 12,
         .bone = arm,
     });
-    knight_apply_shape(m, first, &shape->arm, side);
+    parts_apply_shape(m, first, &shape->arm, side);
     first = m->num_verts;
     for (int layer = 0; layer < 2; layer++) {
         const float s = layer ? 1.0f : 0.90f, y = layer ? 0.885f : 0.835f;
@@ -249,7 +210,7 @@ static void build_limbs(mesh_t* m, const knight_params_t* p, int side) {
         }
         mesh_tube(m, style_metal(p->steel), dome, 12, 28, colors, false);
     }
-    knight_apply_shape(m, first, &shape->pauldron, side);
+    parts_apply_shape(m, first, &shape->shoulder_armour, side);
 
     // gauntlet: flared cuff on the forearm, fist and thumb on the hand
     static const lathe_row_t cuff[] = {
@@ -272,7 +233,7 @@ static void build_limbs(mesh_t* m, const knight_params_t* p, int side) {
         .height = 0.014f,
         .bone = fore,
     });
-    knight_apply_shape(m, first, &shape->arm, side);
+    parts_apply_shape(m, first, &shape->arm, side);
     first = m->num_verts;
     shape_blob(m, &(blob_t){
         .style = style_metal(p->dark_steel),
@@ -289,7 +250,7 @@ static void build_limbs(mesh_t* m, const knight_params_t* p, int side) {
         .size = { 0.028f, 0.026f, 0.042f },
         .bone = hand,
     });
-    knight_apply_shape(m, first, &shape->hand, side);
+    parts_apply_shape(m, first, &shape->hand, side);
 
     // greave, knee cop, boot and sole
     static const lathe_row_t greave[] = {
@@ -312,7 +273,7 @@ static void build_limbs(mesh_t* m, const knight_params_t* p, int side) {
         .res = 12,
         .bone = shin,
     });
-    knight_apply_shape(m, first, &shape->leg, side);
+    parts_apply_shape(m, first, &shape->leg, side);
     first = m->num_verts;
     enum { B = 14 };
     ring_t boot[B];
@@ -345,7 +306,7 @@ static void build_limbs(mesh_t* m, const knight_params_t* p, int side) {
         .res = 14,
         .bone = foot,
     });
-    knight_apply_shape(m, first, &shape->foot, side);
+    parts_apply_shape(m, first, &shape->foot, side);
 }
 
 void knight_body_build(mesh_t* m) {
@@ -354,12 +315,6 @@ void knight_body_build(mesh_t* m) {
     build_torso(m, p);
     build_limbs(m, p, 0);
     build_limbs(m, p, 1);
-    for (int i = 0; i < NUM_PUFFS; i++) {
-        shape_blob(m, &(blob_t){
-            .style = { 0xE8DCC8, MAT_CLOTH, 0.5f, -1.0f },
-            .size = vec3f(1),
-            .bone = (uint8_t)(BONE_PUFF + i),
-        });
-    }
-    knight_resolve_colors(m, first);
+    parts_build_puffs(m);
+    parts_resolve_colors(m, first, knight_params()->tabard);
 }

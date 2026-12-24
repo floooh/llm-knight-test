@@ -25,6 +25,8 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   blending, IK, clips) vs 'knight' (its proportions, moves and armour). There will be more
   variations of characters, helmets, weapons and scenery later.
 - Dependencies only go from special to generic: generic modules don't know about knights.
+- A character type is described by a `character_type_t`: proportions, parameters, clips, meshes. New
+  types are added to the list in `src/game/cast.c`, the rest of the game works with all of them.
 - The source is grouped by topic in one level of directories under `src/`. These belong to layers,
   from high to low:
 
@@ -32,9 +34,10 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   |---|---|---|
   | app | `app` | main loop, input, camera |
   | drawing | `gfx` | what is visible, and in which order it's drawn |
-  | game | `game` | crowd, AI, demo mode |
-  | content | `knight`, `scenery` | simulation, meshes and drawing of one kind of thing |
-  | systems | `character`, `cloth` | generic simulation and animation |
+  | game | `game` | list of all characters, crowd, AI, demo mode |
+  | content | `knight`, `scenery` | everything special about one kind of thing |
+  | characters | `character` | simulation, animation and drawing of all characters |
+  | cloth | `cloth` | cloth simulation |
   | renderer | `render` | render passes, pipelines and shared shader code |
   | building blocks | `procgen`, `dbgui` | |
   | base | `base` | |
@@ -124,7 +127,7 @@ Don't mix style cleanups with functional changes.
   debug UI is compiled in with `USE_DBG_UI`. Only `src/base/sokol.c` and `src/dbgui/` check this
   define, all other code calls the `dbgui_*()` functions, which do nothing in `knight`.
 - Values which are interesting to play with go into a params struct with a `params_desc_t` (see
-  `base/params.h`, `knight_params.c`). `dbgui_params()` shows all of them in a window.
+  `base/params.h`, `knight.c`). `dbgui_params()` shows all of them in a window.
 - The build must be free of warnings, in both targets.
 - After changes to shaders or rendering, also build the web version (`emsc-ninja-release`), then
   switch back to the previous config (`./fibs config --get` before the switch).

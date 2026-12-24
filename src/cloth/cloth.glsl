@@ -40,15 +40,17 @@ vec3 cloth_pos(ivec2 texel) { return texelFetch(sampler2D(cloth_tex, smp), texel
 @fs fs_integrate
 @include_block fs_common
 layout(binding=0) uniform integrate_params {
+    vec2 reset;             // first and end of the pieces which start in the rest shape...
+    vec2 still;             // ...and of the ones without velocity
     float dt;
     float inv_prev_dt;
-    float first_reset;      // this and all following pieces start in the rest shape...
-    float first_still;      // ...without velocity
     float wind;
 };
 @image_sample_type prev_tex unfilterable_float
 layout(binding=1) uniform texture2D prev_tex;
 out vec4 frag_pos;
+
+bool in_range(int piece, vec2 range) { return float(piece) >= range.x && float(piece) < range.y; }
 
 void main() {
     ivec2 size = textureSize(sampler2D(rest_tex, smp), 0);
@@ -56,14 +58,14 @@ void main() {
     ivec2 tile = texel / size;
     ivec2 cr = texel - tile * size;     // column and row in the cloth
     int piece = tile.y * TILES_X + tile.x;
-    if (cr.y == 0 || float(piece) >= first_reset) {
+    if (cr.y == 0 || in_range(piece, reset)) {
         vec4 v = vec4(rest_pos(cr), 1.0);
         frag_pos = vec4(dot(piece_data(0, piece), v), dot(piece_data(1, piece), v), dot(piece_data(2, piece), v), 1.0);
         return;
     }
     vec3 p = cloth_pos(texel);
     vec3 vel = vec3(0.0);
-    if (float(piece) < first_still) { vel = (p - texelFetch(sampler2D(prev_tex, smp), texel, 0).xyz) * inv_prev_dt; }
+    if (!in_range(piece, still)) { vel = (p - texelFetch(sampler2D(prev_tex, smp), texel, 0).xyz) * inv_prev_dt; }
     vec4 accel_time = piece_data(3, piece);
     float time = accel_time.w;
     // gentle gusts plus air drag

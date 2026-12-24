@@ -3,30 +3,33 @@
 @include ../render/toon.glsl
 @include ../cloth/cloth_vertex.glsl
 
-// Skinning for the knights. The pose texture has a row for each knight with 3 texels per bone (a transposed
+// Skinning for the characters. The pose texture has a row for each character with 3 texels per bone (a transposed
 // 4x3 matrix, to world space).
 // NOTE: only has the vertex attributes which are needed by all shaders, GL drops unused
 // attributes, and sokol-gfx then warns that they are missing
-@block vs_knight
+@block vs_character
 @image_sample_type pose_tex unfilterable_float
 layout(binding=1) uniform texture2D pose_tex;
 in vec3 pos;
 in uvec4 skin;
-in vec4 inst;       // x: index of the knight, yzw: tint color
-
-const ivec2 CAPE_SIZE = ivec2(16, 14);  // keep in sync with cape.h
+in vec4 inst;       // x: index of the character, or its piece of cloth, yzw: tint color
+layout(binding=2) uniform cloth_params {
+    vec4 cloth_size;    // xy: columns and rows
+};
 
 // returns the world space position, and transforms the normal
 vec3 animate(inout vec3 n) {
-    int knight = int(inst.x);
+    int index = int(inst.x);
     if (int(skin.x) == CLOTH_BONE) {
-        return cloth_vertex(knight, CAPE_SIZE, pos, skin.y, n);
+        return cloth_vertex(index, ivec2(cloth_size.xy), pos, skin.y, n);
     }
     vec4 rows[3];
     float w = float(skin.z) / 255.0;
     for (int i = 0; i < 3; i++) {
-        rows[i] = texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.x) * 3 + i, knight), 0);
-        if (w > 0.0) { rows[i] = mix(rows[i], texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.y) * 3 + i, knight), 0), w); }
+        rows[i] = texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.x) * 3 + i, index), 0);
+        if (w > 0.0) {
+            rows[i] = mix(rows[i], texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.y) * 3 + i, index), 0), w);
+        }
     }
     n = vec3(dot(rows[0].xyz, n), dot(rows[1].xyz, n), dot(rows[2].xyz, n));
     vec4 v = vec4(pos, 1.0);
@@ -35,36 +38,36 @@ vec3 animate(inout vec3 n) {
 @end
 
 //=== toon shading with outlines and shadows ==================================
-@vs vs_knight_shadow
+@vs vs_character_shadow
 @glsl_options fixup_clipspace
 @include_block vs_common
 @include_block vs_cloth
-@include_block vs_knight
+@include_block vs_character
 @include_block vs_animated_shadow
 @end
-@program knight_shadow vs_knight_shadow fs_shadow
+@program character_shadow vs_character_shadow fs_shadow
 
-@vs vs_knight_toon
+@vs vs_character_toon
 @glsl_options fixup_clipspace
 @include_block vs_common
 @include_block vs_shadowpos
 @include_block vs_cloth
-@include_block vs_knight
+@include_block vs_character
 @include_block vs_animated_toon
 @end
-@program knight_toon vs_knight_toon fs_toon
+@program character_toon vs_character_toon fs_toon
 
-@vs vs_knight_outline
+@vs vs_character_outline
 @glsl_options fixup_clipspace
 @include_block vs_common
 @include_block vs_outline_color
 @include_block vs_cloth
-@include_block vs_knight
+@include_block vs_character
 @include_block vs_animated_outline
 @end
-@program knight_outline vs_knight_outline fs_outline
+@program character_outline vs_character_outline fs_outline
 
-//=== sword trail =============================================================
+//=== weapon trail ============================================================
 @vs vs_trail
 @glsl_options fixup_clipspace
 @include_block vs_common

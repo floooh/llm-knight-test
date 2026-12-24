@@ -1,8 +1,7 @@
 // LLM maintained
 #pragma once
-// Builds the skinned meshes of the knight in the rest pose (facing +Z), with the current parameters.
-#include "procgen/mesh.h"
-#include "knight/knight.h"
+// Builds the skinned meshes of the knight in the rest pose, with the current parameters.
+#include "knight/knight_parts.h"
 
 void knight_body_build(mesh_t* m);                          // knight_mesh.c
 void knight_helmet_build(mesh_t* m, helmet_t helmet);       // helmets.c

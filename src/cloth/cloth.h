@@ -33,14 +33,16 @@ typedef struct {
     const char* label;              // prefix for the labels of the textures (default: "cloth")
 } cloth_desc_t;
 
+typedef struct { int first, end; } cloth_range_t;
+
 typedef struct {
     cloth_desc_t desc;
     int width, height;              // of the position textures
     // current and previous positions, and one for ping-ponging
     struct { sg_view tex, attachment; } pos[3];
     int cur, prev;
-    int first_reset;                // pieces starting here need a reset...
-    int first_still;                // ...and these had a reset in the last update
+    cloth_range_t reset;            // these pieces need a reset...
+    cloth_range_t still;            // ...and these had a reset in the last update
     float prev_dt;
     sg_image rest_img;
     sg_view rest_tex, data_tex;
@@ -52,8 +54,8 @@ typedef struct {
 void cloth_init(cloth_t* cloth, const cloth_desc_t* desc);
 // Changes the shape, 'rest' has the same number of points as in cloth_init().
 void cloth_set_rest(cloth_t* cloth, const vec3_t* rest);
-// The piece 'first' and all following pieces start in the rest shape with the next update.
-void cloth_reset(cloth_t* cloth, int first);
+// These pieces start in the rest shape with the next update.
+void cloth_reset(cloth_t* cloth, int first, int num);
 // Call once per frame outside of render passes.
 void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt);
 // Texture with the current positions, see cloth_vertex.glsl.

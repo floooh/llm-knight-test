@@ -1,6 +1,5 @@
 // LLM maintained
 #include "knight/knight_mesh.h"
-#include "knight/knight_parts.h"
 
 static const knot_t round_profile[] = {
     { 1.00f, 0.315f }, { 1.05f, 0.350f }, { 1.14f, 0.388f }, { 1.26f, 0.405f }, { 1.38f, 0.395f },
@@ -15,7 +14,7 @@ static const knot_t bucket_profile[] = {
 };
 static const profile_t bucket_helm = { bucket_profile, COUNTOF(bucket_profile) };
 
-// height and distance of the eyes from the center, must match knight_default_joints.eye
+// height and distance of the eyes from the center, must match knight_rest.joints.eye
 #define EYE_Y (1.255f)
 #define EYE_X (0.125f)
 
@@ -43,24 +42,17 @@ static void helm_rivet(mesh_t* m, uint32_t color, const profile_t* helm, float a
     });
 }
 
-// center line of the plume, 's' is the position in the bone chain
-static vec3_t plume_point(float s) {
-    knot_t ky[NUM_PLUME + 1], kz[NUM_PLUME + 1];
-    for (int i = 0; i <= NUM_PLUME; i++) {
-        ky[i] = (knot_t){ (float)i, knight_default_plume[i].y };
-        kz[i] = (knot_t){ (float)i, knight_default_plume[i].z };
-    }
-    return vec3(0, curve(ky, NUM_PLUME + 1, s), curve(kz, NUM_PLUME + 1, s));
+static vec3_t plume_point(float t) {
+    return parts_tail_point(&knight_rest, t);
+}
+
+static ring_t plume_ring(float t, float half_x, float half_up) {
+    return parts_tail_ring(&knight_rest, t, half_x, half_up);
 }
 
 // plumes and feathers are attached to the helmet at 'base'
 static void apply_plume_shape(mesh_t* m, int first_vert, vec3_t base) {
-    const knight_shape_t* shape = knight_shape();
-    knight_apply_shape(m, first_vert, &(deform_t){
-        .from = base,
-        .to = deform_point(&shape->head, base),
-        .scale = shape->crest.scale,
-    }, 0);
+    parts_apply_tail_shape(m, first_vert, knight_shape(), base);
 }
 
 // the end of plumes and feathers is a bit lighter
@@ -69,24 +61,6 @@ static uint32_t plume_tip_color(uint32_t c) {
     #define CLAMP_BYTE(v) ((v) > 0xFF ? 0xFF : (v))
     return (CLAMP_BYTE(r) << 16) | (CLAMP_BYTE(g) << 8) | CLAMP_BYTE(b);
     #undef CLAMP_BYTE
-}
-
-// a cross section of the plume at t = 0..1, skinned along the bone chain
-static ring_t plume_ring(float t, float half_x, float half_up) {
-    const float s = t * NUM_PLUME;
-    const vec3_t tangent = vm_normalize(vm_sub(plume_point(s + 0.05f), plume_point(s - 0.05f)));
-    const vec3_t up = vm_cross(tangent, vec3(1, 0, 0));
-    // each vertex blends between the two bones whose segment centers it lies in between
-    const float bs = vm_clamp(s - 0.5f, 0.0f, NUM_PLUME - 1.001f);
-    const int b = (int)bs;
-    return (ring_t){
-        .c = plume_point(s),
-        .u = vec3(half_x, 0, 0),
-        .v = vm_mul(up, half_up),
-        .b0 = (uint8_t)(BONE_PLUME + b),
-        .b1 = (uint8_t)(BONE_PLUME + b + 1),
-        .w = bs - (float)b,
-    };
 }
 
 // helmet with a visor and a plume
@@ -139,10 +113,10 @@ static void build_round_helmet(mesh_t* m, const knight_params_t* p) {
         shape_patch(m, &(patch_t){
             .style = style_unlit(p->eyes),
             .profile = helm,
-            .angle = sx * 0.315f * p->eye_distance,
+            .angle = sx * 0.315f * p->sizes.eye_distance,
             .y = EYE_Y,
-            .half_angle = 0.125f * p->eye_size,
-            .half_height = 0.082f * p->eye_size,
+            .half_angle = 0.125f * p->sizes.eye_size,
+            .half_height = 0.082f * p->sizes.eye_size,
             .power = 2.3f,
             .offset = 0.016f,
             .dome = 0.006f,
@@ -178,7 +152,7 @@ static void build_round_helmet(mesh_t* m, const knight_params_t* p) {
         };
     }
     mesh_tube(m, style_trim(p->gold), crest, N, 12, 0, false);
-    knight_apply_shape(m, first, head, 0);
+    parts_apply_shape(m, first, head, 0);
 
     // plume, skinned along its bone chain
     first = m->num_verts;
@@ -213,7 +187,7 @@ static void build_round_helmet(mesh_t* m, const knight_params_t* p) {
             .bone = BONE_HEAD,
         });
     }
-    knight_apply_shape(m, first, head, 0);
+    parts_apply_shape(m, first, head, 0);
 }
 
 #define FEATHER_DEPTH (0.055f)      // how much lower than the plume they are attached
@@ -276,7 +250,7 @@ static void build_bucket_helmet(mesh_t* m, const knight_params_t* p) {
     }
     mesh_tube(m, style_metal(p->steel), rings, COUNTOF(rings), 48, 0, false);
 
-    knight_apply_shape(m, first, head, 0);
+    parts_apply_shape(m, first, head, 0);
 
     // three feathers in a golden socket
     first = m->num_verts;
@@ -347,7 +321,7 @@ static void build_bucket_helmet(mesh_t* m, const knight_params_t* p) {
     }
     for (int side = 0; side < 2; side++) {
         const float sx = side ? -1.0f : 1.0f;
-        const float angle = asinf(EYE_X / 0.352f), eye_angle = asinf(EYE_X * p->eye_distance / 0.352f);
+        const float angle = asinf(EYE_X / 0.352f), eye_angle = asinf(EYE_X * p->sizes.eye_distance / 0.352f);
         shape_patch(m, &(patch_t){
             .style = style_unlit(DARK),
             .profile = helm,
@@ -364,8 +338,8 @@ static void build_bucket_helmet(mesh_t* m, const knight_params_t* p) {
             .profile = helm,
             .angle = sx * eye_angle,
             .y = EYE_Y,
-            .half_angle = 0.115f * p->eye_size,
-            .half_height = 0.050f * p->eye_size,
+            .half_angle = 0.115f * p->sizes.eye_size,
+            .half_height = 0.050f * p->sizes.eye_size,
             .power = 2.3f,
             .offset = 0.033f,
             .dome = 0.005f,
@@ -380,7 +354,7 @@ static void build_bucket_helmet(mesh_t* m, const knight_params_t* p) {
             helm_hole(m, helm, sx * a, upper ? 1.122f : 1.075f, 0.032f, 0.013f);
         }
     }
-    knight_apply_shape(m, first, head, 0);
+    parts_apply_shape(m, first, head, 0);
 }
 
 // Pointed helmet with a visor like the snout of a dog ('hounskull'), and a chainmail collar.
@@ -469,7 +443,7 @@ static void build_hound_helmet(mesh_t* m, const knight_params_t* p) {
         .bone = BONE_HEAD,
     });
     build_snout(m, p);
-    knight_apply_shape(m, first, head, 0);
+    parts_apply_shape(m, first, head, 0);
 
     // a thin tail instead of a plume
     first = m->num_verts;
@@ -526,10 +500,10 @@ static void build_hound_helmet(mesh_t* m, const knight_params_t* p) {
         shape_patch(m, &(patch_t){
             .style = style_unlit(p->eyes),
             .profile = helm,
-            .angle = sx * 0.315f * p->eye_distance,
+            .angle = sx * 0.315f * p->sizes.eye_distance,
             .y = EYE_Y + 0.010f,
-            .half_angle = 0.110f * p->eye_size,
-            .half_height = 0.064f * p->eye_size,
+            .half_angle = 0.110f * p->sizes.eye_size,
+            .half_height = 0.064f * p->sizes.eye_size,
             .power = 2.3f,
             .offset = 0.016f,
             .dome = 0.006f,
@@ -543,7 +517,7 @@ static void build_hound_helmet(mesh_t* m, const knight_params_t* p) {
             .bone = BONE_HEAD,
         });
     }
-    knight_apply_shape(m, first, head, 0);
+    parts_apply_shape(m, first, head, 0);
 }
 
 void knight_helmet_build(mesh_t* m, helmet_t helmet) {

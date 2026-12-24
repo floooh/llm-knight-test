@@ -28,8 +28,8 @@ banners aren't simulated in the crowd. Sharing the textures would hardly save an
 It covers the whole scene up to the trees. A second map with more detail around the player was tried
 and removed, the shadows close to the knight were too sharp anyway.
 
-The knights in the crowd had flat stencil shadows before, which looked different from the real ones.
-They are removed. Knights outside of the shadow map have no shadow, if we want these later, we'll use
+The characters in the crowd had flat stencil shadows before, which looked different from the real ones.
+They are removed. Characters outside of the shadow map have no shadow, if we want these later, we'll use
 cascaded shadow maps.
 
 ## The included files of shaders are listed by hand
@@ -39,7 +39,7 @@ A dependency file would be better, but this first needs changes in fibs, see `ex
 ## The debug UI is a separate target
 
 Like in the sokol-samples, `knight-ui` is the same program with the debug UI compiled in. The web
-version must stay a small download, and the debug UI makes it about four times as large.
+version must stay a small download, and the debug UI makes it more than three times as large.
 
 `sg_setup()` is called in `main.c` instead of the renderer, because the debug UI must be initialized
 between `sg_setup()` and the first sokol-gfx object.
@@ -48,11 +48,11 @@ between `sg_setup()` and the first sokol-gfx object.
 
 It's never called there and costs about 5 KB, but doesn't need a special case in the code.
 
-## Parts of the knight are built with default proportions, and then deformed
+## Parts of the characters are built with default proportions, and then deformed
 
 The builders contain many numbers which fit together, like the position of the eyes on a helmet. So
 the parameters of the character designer don't go into these numbers, instead each part is moved and
-scaled afterwards (`knight_apply_shape()`), together with its joints. Animations are also made for the
+scaled afterwards (`parts_apply_shape()`), together with its joints. Animations are also made for the
 default proportions, and adapted before the skeleton is solved.
 
 ## Each part of the equipment is a separate mesh
@@ -63,3 +63,9 @@ meshes and draw calls only grows with the sum of all variants.
 
 The meshes are built when they are first needed. The character designer rebuilds them for each change,
 and all variants together would be too slow for this.
+
+## A character type is data, not a separate implementation
+
+Other characters need the same state machine, blending, IK, instancing and cloth as the knight. What
+differs is in the `character_type_t`: mostly numbers and tables, and a few callbacks for the meshes and
+for what the equipment does.

@@ -2,7 +2,7 @@
 #pragma once
 // Draws the game: decides what is visible, and in which order everything is drawn.
 #include "render/render.h"
-#include "knight/knight.h"
+#include "character/character.h"
 #include "base/params.h"
 
 // switches for everything that is drawn or computed on the GPU
@@ -14,8 +14,8 @@ typedef struct {
 
 typedef struct {
     render_view_t view;
-    int num_knights;        // 1: only the player, >1: the crowd
-    equipment_t equipment;  // of the player
+    int num_characters;        // 1: only the player, >1: the crowd
+    look_t look;            // of the player
     float dt;               // simulation time since the last frame
 } gfx_frame_t;
 

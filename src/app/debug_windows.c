@@ -1,13 +1,14 @@
 // LLM maintained
 #include "dbgui/dbgui.h"
 #include "render/render.h"
-#include "knight/knight_params.h"
-#include "knight/knight_render.h"
+#include "character/character_render.h"
+#include "game/cast.h"
 #include "gfx/gfx.h"
 #include "app/debug_windows.h"
 
 // on the webpage, there are buttons in the lower right corner
 #define BOTTOM (0.92f)
+#define MAX_ITEMS (8)           // in a combo box
 
 static struct {
     bool renderer;      // is the window open?
@@ -60,13 +61,6 @@ static vec2_t free_center(dbgui_rect_t r) {
 }
 
 static vec2_t draw_designer(const debug_windows_t* desc) {
-    static const char* helmets[NUM_HELMETS] = {
-        [HELMET_BUCKET] = "Bucket",
-        [HELMET_ROUND] = "Round",
-        [HELMET_HOUND] = "Hound",
-    };
-    static const char* weapons[NUM_WEAPONS] = { [WEAPON_SWORD] = "Sword", [WEAPON_MORNING_STAR] = "Morning Star" };
-    static const char* shields[NUM_SHIELDS] = { [SHIELD_HEATER] = "Heater", [SHIELD_ROUND] = "Round" };
     // next to the character, or below it on phones
     const bool portrait = sapp_width() < sapp_height();
     const bool visible = dbgui_begin_window(&(dbgui_window_t){
@@ -78,15 +72,22 @@ static vec2_t draw_designer(const debug_windows_t* desc) {
         .height = portrait ? 0.42f : BOTTOM,
     });
     if (visible) {
-        int helmet = desc->equipment->helmet, weapon = desc->equipment->weapon, shield = desc->equipment->shield;
-        dbgui_combo("Helmet", &helmet, helmets, COUNTOF(helmets));
-        dbgui_combo("Weapon", &weapon, weapons, COUNTOF(weapons));
-        dbgui_combo("Shield", &shield, shields, COUNTOF(shields));
-        *desc->equipment = (equipment_t){ .helmet = helmet, .weapon = weapon, .shield = shield };
-        knight_params_t params = *knight_params();
-        if (dbgui_params(&knight_params_desc, &params)) {
-            knight_set_params(&params);
-            knight_render_update_shape();
+        const char* names[MAX_ITEMS];
+        for (int i = 0; i < NUM_CAST; i++) {
+            names[i] = cast_types[i]->name.name;
+        }
+        dbgui_combo("Character", desc->character, names, NUM_CAST);
+        const character_type_t* type = cast_types[*desc->character];
+        for (int s = 0; s < MAX_SLOTS; s++) {
+            const slot_t* slot = &type->slots[s];
+            for (int i = 0; i < slot->num_items; i++) {
+                names[i] = slot->items[i].name;
+            }
+            dbgui_combo(slot->name.name, &desc->looks[*desc->character].items[s], names, slot->num_items);
+        }
+        if (dbgui_params(type->params_desc, type->params)) {
+            character_update_shape(type);
+            character_render_update_shape(type);
         }
     }
     const vec2_t center = free_center(dbgui_window_rect());

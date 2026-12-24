@@ -1,7 +1,6 @@
 // LLM maintained
 // Weapons are modelled around the origin of the right hand, they point along +Y with the edges along Z.
 #include "knight/knight_mesh.h"
-#include "knight/knight_parts.h"
 
 #define GEM (0xD8302F)
 
@@ -32,7 +31,7 @@ static void build_sword(mesh_t* m, const knight_params_t* p) {
         .power = 1,     // diamond
         .bone = bone,
     });
-    knight_apply_shape(m, first, &knight_shape()->weapon, 0);
+    parts_apply_shape(m, first, &knight_shape()->weapon, 0);
     // cross guard with round ends
     const style_t gold = style_trim(p->gold);
     shape_blob(m, &(blob_t){
@@ -116,7 +115,7 @@ static void build_morning_star(mesh_t* m, const knight_params_t* p) {
     });
     deform_t deform = knight_shape()->weapon;
     deform.scale = vec3(1, deform.scale.y, 1);
-    knight_apply_shape(m, first, &deform, 0);
+    parts_apply_shape(m, first, &deform, 0);
 
     // the head moves with the end of the shaft, but isn't stretched
     first = m->num_verts;
@@ -133,7 +132,7 @@ static void build_morning_star(mesh_t* m, const knight_params_t* p) {
         const float a = step_angle(i, 10), y = (i & 1) ? -0.447f : 0.447f;
         build_spike(m, p->blade, center, radius, vec3(0.894f * sinf(a), y, 0.894f * cosf(a)));
     }
-    knight_apply_shape(m, first, &(deform_t){
+    parts_apply_shape(m, first, &(deform_t){
         .from = center,
         .to = deform_point(&deform, center),
         .scale = vec3f(knight_shape()->weapon.scale.x),

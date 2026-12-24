@@ -2,13 +2,14 @@
 #pragma once
 // Windows of the debug UI for the renderer and the character designer.
 #include "base/common.h"
-#include "knight/knight.h"
+#include "character/character.h"
 
 typedef struct {
     // the windows can be opened and closed from the outside too
     bool* help;
     bool* designer;
-    equipment_t* equipment;     // of the player
+    int* character;             // type of the player, index into cast_types
+    look_t* looks;              // of the player, for all types
 } debug_windows_t;
 
 // Call between dbgui_begin_frame() and dbgui_end_frame(). Returns the center of the area next to the character

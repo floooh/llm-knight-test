@@ -19,7 +19,7 @@ static const struct { demo_action_t what; float dur; } steps[] = {
     { DEMO_SPIN, 2.0f }, { DEMO_IDLE, 0.8f }, { DEMO_CHEER, 2.4f }, { DEMO_DANCE, 6.9f },
 };
 
-void demo_input(demo_t* demo, const knight_t* k, knight_input_t* in, float face_yaw, float dt) {
+void demo_input(demo_t* demo, const character_t* c, character_input_t* in, float face_yaw, float dt) {
     const bool start = demo->time == 0;
     const demo_action_t what = steps[demo->step].what;
     const float t = demo->time;
@@ -28,14 +28,14 @@ void demo_input(demo_t* demo, const knight_t* k, knight_input_t* in, float face_
         demo->step = (demo->step + 1) % COUNTOF(steps);
         demo->time = 0;
     }
-    *in = (knight_input_t){ .face = true, .face_yaw = face_yaw };
+    *in = (character_input_t){ .face = true, .face_yaw = face_yaw };
     switch (what) {
         case DEMO_WALK:
         case DEMO_RUN:
         case DEMO_JUMP: {
             // run in a circle
             const float want_r = what == DEMO_WALK ? 1.1f : 2.2f;
-            const vec3_t p = k->pos;
+            const vec3_t p = c->pos;
             const float r = sqrtf(p.x * p.x + p.z * p.z);
             const vec3_t out = r > 0.05f ? vec3(p.x / r, 0, p.z / r) : vec3(1, 0, 0);
             in->move = vm_normalize(mad3(vec3(out.z, 0, -out.x), out, vm_clamp((want_r - r) * 1.5f, -1.0f, 1.0f)));

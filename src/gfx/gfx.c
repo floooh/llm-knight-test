@@ -6,9 +6,9 @@
 #include "gfx/gfx.h"
 #include "gfx/culling.h"
 #include "render/render.h"
-#include "knight/cape.h"
-#include "knight/knight_render.h"
+#include "character/character_render.h"
 #include "scenery/scene_render.h"
+#include "game/cast.h"
 #include "game/crowd.h"
 
 #define SHADOW_RADIUS (21.0f)       // from the center of the arena up to the trees
@@ -58,25 +58,24 @@ void gfx_init(bool simple_cloth) {
     state.params = default_params;
     render_init();
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_kc854(), .logger.func = slog_func });
-    cape_init(simple_cloth);
-    knight_render_init();
+    character_render_init(cast_types, NUM_CAST, simple_cloth);
     scene_render_init(simple_cloth);
 }
 
 void gfx_draw(const gfx_frame_t* frame) {
-    static visible_knights_t visible;
+    static visible_characters_t visible;
     const gfx_params_t* show = &state.params;
     const float cloth_dt = show->cloth ? frame->dt : 0.0f;
-    const knight_t* knights = crowd_knights();
-    const vec3_t player_pos = knights[0].pos;
+    const character_t* characters = crowd_characters();
+    const vec3_t player_pos = characters[0].pos;
     // everything around the arena would be in the way of the crowd
-    const bool is_crowd = frame->num_knights > 1;
+    const bool is_crowd = frame->num_characters > 1;
 
-    cull_knights(&visible, &frame->view, frame->num_knights, &frame->equipment);
-    knight_render_update(&(knight_frame_t){
-        .knights = knights,
-        .num_knights = frame->num_knights,
-        .visible = visible.knights,
+    cull_characters(&visible, &frame->view, frame->num_characters, &frame->look);
+    character_render_update(&(character_frame_t){
+        .characters = characters,
+        .num_characters = frame->num_characters,
+        .visible = visible.characters,
         .num_visible = visible.num,
         .dt = cloth_dt,
     });
@@ -93,18 +92,18 @@ void gfx_draw(const gfx_frame_t* frame) {
     // an empty pass is still needed for clearing the shadow map
     render_begin_shadow_pass();
     if (show->shadows) {
-        knight_render_draw(STAGE_SHADOW);
+        character_render_draw(STAGE_SHADOW);
         scene_render_draw(STAGE_SHADOW, is_crowd);
     }
     sg_end_pass();
 
     render_begin_display_pass(!show->sky);
     if (show->meshes) {
-        knight_render_draw(STAGE_TOON);
+        character_render_draw(STAGE_TOON);
         scene_render_draw(STAGE_TOON, is_crowd);
     }
     if (show->outlines) {
-        knight_render_draw(STAGE_OUTLINE);
+        character_render_draw(STAGE_OUTLINE);
         scene_render_draw(STAGE_OUTLINE, is_crowd);
     }
     if (show->ground) {
@@ -114,7 +113,7 @@ void gfx_draw(const gfx_frame_t* frame) {
         render_sky();
     }
     if (show->trail) {
-        knight_render_trail();
+        character_render_trail();
     }
     sdtx_draw();
     dbgui_draw();
