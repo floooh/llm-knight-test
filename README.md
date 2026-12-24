@@ -7,6 +7,8 @@ and tweaking on the structural and architectural level.
 
 Web version: https://floooh.github.io/llm-knight-test/
 
+With debug UI and character designer: https://floooh.github.io/llm-knight-test/knight-ui.html
+
 [![screenshot](screenshots/screenshot.png)](https://floooh.github.io/llm-knight-test/)
 
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
