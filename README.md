@@ -89,6 +89,7 @@ See the comment at the top of `src/app/main.c` for all args.
   - `sokol.c`: implementation of the sokol headers
 - `src/procgen/`: building blocks for procedural meshes
   - `mesh.c`: mesh builder
+  - `shapes.c`: blobs, rings, lathes, and patches on curved surfaces
 - `src/knight/`
   - `knight.c`: animation, IK and plume physics
   - `knight_mesh.c`: knight and helmet meshes

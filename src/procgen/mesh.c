@@ -30,7 +30,7 @@ float curve(const knot_t* k, int num, float x) {
     return (2*t3-3*t2+1)*k[i].y + (t3-2*t2+t)*h*m0 + (-2*t3+3*t2)*k[i+1].y + (t3-t2)*h*m1;
 }
 
-static float spow(float v, float e) {
+float spow(float v, float e) {
     return copysignf(powf(fabsf(v), e), v);
 }
 
@@ -182,6 +182,7 @@ static void build_grid(
             }
             n = vm_normalize(n);
             on = vm_normalize(on);
+            const uint8_t b1 = (pv->b1 == 0 && pv->w == 0) ? pv->b0 : pv->b1;
             const vertex_t vtx = {
                 .pos = { pv->p.x, pv->p.y, pv->p.z },
                 .normal = { mesh_pack_snorm(n.x), mesh_pack_snorm(n.y), mesh_pack_snorm(n.z), 0 },
@@ -190,7 +191,7 @@ static void build_grid(
                     mesh_pack_snorm(st.outline),
                 },
                 .color = mesh_pack_color(tris[i].color),
-                .skin = { pv->b0, pv->b1, (uint8_t)lroundf(vm_clamp(pv->w, 0.0f, 1.0f) * 255.0f), (uint8_t)st.mat },
+                .skin = { pv->b0, b1, (uint8_t)lroundf(vm_clamp(pv->w, 0.0f, 1.0f) * 255.0f), (uint8_t)st.mat },
             };
             int* first = &first_out[tris[i].i[j]];
             int index = *first;
@@ -251,10 +252,10 @@ void mesh_tube(mesh_t* m, style_t st, const ring_t* rings, int num, int segs, co
     assert(num * segs <= MAX_PART_VERTS);
     for (int r = 0; r < num; r++) {
         const ring_t* ring = &rings[r];
+        const float power = ring->power == 0 ? 2.0f : ring->power;
         for (int s = 0; s < segs; s++) {
-            const float a = 2.0f * VECMATH_PI * (float)s / (float)segs;
             v[r*segs + s] = (pvert_t){
-                .p = superellipse(ring->c, ring->u, ring->v, ring->power, a),
+                .p = superellipse(ring->c, ring->u, ring->v, power, step_angle(s, segs)),
                 .b0 = ring->b0,
                 .b1 = ring->b1,
                 .w = ring->w,
@@ -262,42 +263,4 @@ void mesh_tube(mesh_t* m, style_t st, const ring_t* rings, int num, int segs, co
         }
     }
     mesh_grid(m, st, v, num, segs, row_colors, closed);
-}
-
-void mesh_blob(mesh_t* m, style_t st, mat44_t xf, vec3_t half, float pow_xz, float pow_y, int res, uint8_t bone) {
-    ring_t rings[33];
-    assert(res <= 32);
-    for (int i = 0; i <= res; i++) {
-        const float a = VECMATH_PI * ((float)i / (float)res - 0.5f);
-        const float r = (i == 0 || i == res) ? 0.0f : powf(cosf(a), 2.0f / pow_y);
-        rings[i] = (ring_t){
-            .c = vec3_transform_coord(vec3(0, half.y * spow(sinf(a), 2.0f / pow_y), 0), xf),
-            .u = vec3_transform_normal(vec3(half.x * r, 0, 0), xf),
-            .v = vec3_transform_normal(vec3(0, 0, half.z * r), xf),
-            .power = pow_xz,
-            .b0 = bone,
-            .b1 = bone,
-        };
-    }
-    mesh_tube(m, st, rings, res + 1, res * 2, 0, false);
-}
-
-void mesh_hoop(
-    mesh_t* m, style_t st, vec3_t c, float rx, float rz, float half_w, float half_h, float power,
-    uint8_t bone
-) {
-    ring_t rings[40];
-    for (int i = 0; i < COUNTOF(rings); i++) {
-        const float a = 2.0f * VECMATH_PI * (float)i / (float)COUNTOF(rings);
-        const vec3_t n = vm_normalize(vec3(cosf(a) / rx, 0, sinf(a) / rz));
-        rings[i] = (ring_t){
-            .c = vm_add(c, vec3(rx * cosf(a), 0, rz * sinf(a))),
-            .u = vm_mul(n, half_w),
-            .v = vec3(0, half_h, 0),
-            .power = power,
-            .b0 = bone,
-            .b1 = bone,
-        };
-    }
-    mesh_tube(m, st, rings, COUNTOF(rings), 10, 0, true);
 }

@@ -27,6 +27,8 @@ export function build(b: Builder) {
       "base/vecmath.h",
       "procgen/mesh.c",
       "procgen/mesh.h",
+      "procgen/shapes.c",
+      "procgen/shapes.h",
       "knight/knight.c",
       "knight/knight.h",
       "knight/knight_mesh.c",

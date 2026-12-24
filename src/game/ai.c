@@ -201,7 +201,8 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
                     break;
                 }
                 if (what < 0.70f) {
-                    const float a = 2.0f * VECMATH_PI * rng_float(&ai->rng), r = WANDER_RADIUS * sqrtf(rng_float(&ai->rng));
+                    const float a = 2.0f * VECMATH_PI * rng_float(&ai->rng);
+                    const float r = WANDER_RADIUS * sqrtf(rng_float(&ai->rng));
                     set_state(ai, AI_WANDER, 12.0f);
                     ai->goal = vm_add(ai->home, vec3(cosf(a) * r, 0, sinf(a) * r));
                     ai->goal = vm_mul(
