@@ -44,7 +44,10 @@ camera_view_t camera_view(const camera_t* cam, float shake, float time) {
     const float aspect = sapp_widthf() / sapp_heightf();
     const float tan_fov = tanf(vm_radians(FOV) * 0.5f);
     const float amp = shake * 0.05f;
-    const vec3_t center = vm_add(cam->center, vec3(amp * sinf(time * 71.0f), amp * sinf(time * 83.0f), amp * sinf(time * 67.0f)));
+    const vec3_t center = vm_add(
+        cam->center,
+        vec3(amp * sinf(time * 71.0f), amp * sinf(time * 83.0f), amp * sinf(time * 67.0f))
+    );
     const vec3_t back = vec3(sinf(cam->yaw) * cosf(cam->pitch), sinf(cam->pitch), cosf(cam->yaw) * cosf(cam->pitch));
     // move the camera back in portrait mode, otherwise the character doesn't fit into the frame
     const float dist = cam->dist * powf(camera_portrait_factor(), -0.7f);

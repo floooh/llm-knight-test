@@ -40,9 +40,18 @@ static bool is_crowd(void) {
 //=== setup ===================================================================
 // vertex attributes of vertex_t, each shader only uses some of them
 static const sg_vertex_attr_state attr_pos = { .offset = offsetof(vertex_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 };
-static const sg_vertex_attr_state attr_normal = { .offset = offsetof(vertex_t, normal), .format = SG_VERTEXFORMAT_BYTE4N };
-static const sg_vertex_attr_state attr_onormal = { .offset = offsetof(vertex_t, outline), .format = SG_VERTEXFORMAT_BYTE4N };
-static const sg_vertex_attr_state attr_color = { .offset = offsetof(vertex_t, color), .format = SG_VERTEXFORMAT_UBYTE4N };
+static const sg_vertex_attr_state attr_normal = {
+    .offset = offsetof(vertex_t, normal),
+    .format = SG_VERTEXFORMAT_BYTE4N,
+};
+static const sg_vertex_attr_state attr_onormal = {
+    .offset = offsetof(vertex_t, outline),
+    .format = SG_VERTEXFORMAT_BYTE4N,
+};
+static const sg_vertex_attr_state attr_color = {
+    .offset = offsetof(vertex_t, color),
+    .format = SG_VERTEXFORMAT_UBYTE4N,
+};
 static const sg_vertex_attr_state attr_skin = { .offset = offsetof(vertex_t, skin), .format = SG_VERTEXFORMAT_UBYTE4 };
 
 static sg_pipeline make_mesh_pipeline(sg_pipeline_desc desc) {
@@ -57,7 +66,10 @@ static sg_pipeline make_mesh_pipeline(sg_pipeline_desc desc) {
 // frees the mesh
 static drawable_t make_drawable(mesh_t mesh, const char* vertices_label, const char* indices_label) {
     const drawable_t res = {
-        .vbuf = sg_make_buffer(&(sg_buffer_desc){ .data = { mesh.verts, (size_t)mesh.num_verts * sizeof(vertex_t) }, .label = vertices_label }),
+        .vbuf = sg_make_buffer(&(sg_buffer_desc){
+            .data = { mesh.verts, (size_t)mesh.num_verts * sizeof(vertex_t) },
+            .label = vertices_label,
+        }),
         .ibuf = sg_make_buffer(&(sg_buffer_desc){
             .usage.index_buffer = true,
             .data = { mesh.indices, (size_t)mesh.num_indices * sizeof(uint16_t) },
@@ -81,24 +93,36 @@ static drawable_t make_combined_knight(int helmet, int lod) {
     mesh_t mesh = { 0 };
     mesh_set_lod(lod);
     knight_mesh_build(&mesh);
-    if (helmet == HELMET_BUCKET) { knight_bucket_helmet_build(&mesh); } else { knight_round_helmet_build(&mesh); }
+    if (helmet == HELMET_BUCKET) {
+        knight_bucket_helmet_build(&mesh);
+    } else {
+        knight_round_helmet_build(&mesh);
+    }
     mesh_set_lod(0);
     cape_mesh_build(&mesh, lod);
     return make_drawable(mesh, "knight-lod-vertices", "knight-lod-indices");
 }
 
-static void full_cape_build(mesh_t* m) { cape_mesh_build(m, 0); }
+static void full_cape_build(mesh_t* m) {
+    cape_mesh_build(m, 0);
+}
 
 void gfx_init(void) {
     sg_setup(&(sg_desc){ .environment = sglue_environment(), .logger.func = slog_func });
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_kc854(), .logger.func = slog_func });
     const sg_backend backend = sg_query_backend();
     state.body = make_drawable(build_mesh(knight_mesh_build), "knight-vertices", "knight-indices");
-    state.helmets[HELMET_BUCKET] = make_drawable(build_mesh(knight_bucket_helmet_build), "bucket-helmet-vertices", "bucket-helmet-indices");
-    state.helmets[HELMET_ROUND] = make_drawable(build_mesh(knight_round_helmet_build), "round-helmet-vertices", "round-helmet-indices");
+    state.helmets[HELMET_BUCKET] = make_drawable(
+        build_mesh(knight_bucket_helmet_build), "bucket-helmet-vertices", "bucket-helmet-indices"
+    );
+    state.helmets[HELMET_ROUND] = make_drawable(
+        build_mesh(knight_round_helmet_build), "round-helmet-vertices", "round-helmet-indices"
+    );
     state.cape = make_drawable(build_mesh(full_cape_build), "cape-vertices", "cape-indices");
     for (int i = 0; i < NUM_HELMETS; i++) {
-        for (int lod = 1; lod < NUM_LODS; lod++) { state.combined[i][lod - 1] = make_combined_knight(i, lod); }
+        for (int lod = 1; lod < NUM_LODS; lod++) {
+            state.combined[i][lod - 1] = make_combined_knight(i, lod);
+        }
     }
     state.grass = make_drawable(build_mesh(grass_mesh_build), "grass-vertices", "grass-indices");
     state.scene = make_drawable(build_mesh(scene_mesh_build), "scene-vertices", "scene-indices");
@@ -109,7 +133,8 @@ void gfx_init(void) {
     });
     state.pose_img = sg_make_image(&(sg_image_desc){
         .usage.write_transient = true,
-        .width = POSE_WIDTH, .height = MAX_KNIGHTS,
+        .width = POSE_WIDTH,
+        .height = MAX_KNIGHTS,
         .pixel_format = SG_PIXELFORMAT_RGBA32F,
         .label = "knight-poses",
     });
@@ -123,26 +148,39 @@ void gfx_init(void) {
 
     const sg_image shadow_img = sg_make_image(&(sg_image_desc){
         .usage.depth_stencil_attachment = true,
-        .width = SHADOWMAP_SIZE, .height = SHADOWMAP_SIZE,
+        .width = SHADOWMAP_SIZE,
+        .height = SHADOWMAP_SIZE,
         .pixel_format = SG_PIXELFORMAT_DEPTH,
         .sample_count = 1,
         .label = "shadow-map",
     });
     state.shadow_pass = (sg_pass){
-        .action.depth = { .load_action = SG_LOADACTION_CLEAR, .store_action = SG_STOREACTION_STORE, .clear_value = 1.0f },
-        .attachments.depth_stencil = sg_make_view(&(sg_view_desc){ .depth_stencil_attachment.image = shadow_img, .label = "shadow-attachment" }),
+        .action.depth = {
+            .load_action = SG_LOADACTION_CLEAR,
+            .store_action = SG_STOREACTION_STORE,
+            .clear_value = 1.0f,
+        },
+        .attachments.depth_stencil = sg_make_view(&(sg_view_desc){
+            .depth_stencil_attachment.image = shadow_img,
+            .label = "shadow-attachment",
+        }),
         .label = "shadow-pass",
     };
     state.shadow_tex = sg_make_view(&(sg_view_desc){ .texture.image = shadow_img, .label = "shadow-texture" });
     state.shadow_smp = sg_make_sampler(&(sg_sampler_desc){
-        .min_filter = SG_FILTER_LINEAR, .mag_filter = SG_FILTER_LINEAR,
-        .wrap_u = SG_WRAP_CLAMP_TO_EDGE, .wrap_v = SG_WRAP_CLAMP_TO_EDGE,
+        .min_filter = SG_FILTER_LINEAR,
+        .mag_filter = SG_FILTER_LINEAR,
+        .wrap_u = SG_WRAP_CLAMP_TO_EDGE,
+        .wrap_v = SG_WRAP_CLAMP_TO_EDGE,
         .compare = SG_COMPAREFUNC_LESS,
         .label = "shadow-sampler",
     });
 
     // instanced rendering for the knights
-    const sg_vertex_buffer_layout_state inst_layout = { .stride = sizeof(instance_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE };
+    const sg_vertex_buffer_layout_state inst_layout = {
+        .stride = sizeof(instance_t),
+        .step_func = SG_VERTEXSTEP_PER_INSTANCE,
+    };
     const sg_vertex_attr_state attr_inst = { .buffer_index = 1, .format = SG_VERTEXFORMAT_FLOAT4 };
 
     sg_pipeline_desc desc = {
@@ -158,14 +196,22 @@ void gfx_init(void) {
     desc.shader = sg_make_shader(knight_shadow_shader_desc(backend));
     desc.layout = (sg_vertex_layout_state){
         .buffers[1] = inst_layout,
-        .attrs = { [ATTR_knight_shadow_pos] = attr_pos, [ATTR_knight_shadow_skin] = attr_skin, [ATTR_knight_shadow_inst] = attr_inst },
+        .attrs = {
+            [ATTR_knight_shadow_pos] = attr_pos,
+            [ATTR_knight_shadow_skin] = attr_skin,
+            [ATTR_knight_shadow_inst] = attr_inst,
+        },
     };
     desc.label = "knight-shadow-pipeline";
     state.shadow.knights = make_mesh_pipeline(desc);
 
     desc = (sg_pipeline_desc){
         .shader = sg_make_shader(toon_shader_desc(backend)),
-        .layout.attrs = { [ATTR_toon_pos] = attr_pos, [ATTR_toon_normal] = attr_normal, [ATTR_toon_color0] = attr_color },
+        .layout.attrs = {
+            [ATTR_toon_pos] = attr_pos,
+            [ATTR_toon_normal] = attr_normal,
+            [ATTR_toon_color0] = attr_color,
+        },
         .cull_mode = SG_CULLMODE_BACK,
         .label = "scene-toon-pipeline",
     };
@@ -186,7 +232,11 @@ void gfx_init(void) {
 
     desc = (sg_pipeline_desc){
         .shader = sg_make_shader(outline_shader_desc(backend)),
-        .layout.attrs = { [ATTR_outline_pos] = attr_pos, [ATTR_outline_onormal] = attr_onormal, [ATTR_outline_color0] = attr_color },
+        .layout.attrs = {
+            [ATTR_outline_pos] = attr_pos,
+            [ATTR_outline_onormal] = attr_onormal,
+            [ATTR_outline_color0] = attr_color,
+        },
         .cull_mode = SG_CULLMODE_FRONT,
         .label = "scene-outline-pipeline",
     };
@@ -211,15 +261,28 @@ void gfx_init(void) {
         .shader = sg_make_shader(ground_shadow_shader_desc(backend)),
         .layout = {
             .buffers = { [0].stride = sizeof(vertex_t), [1] = inst_layout },
-            .attrs = { [ATTR_ground_shadow_pos] = attr_pos, [ATTR_ground_shadow_skin] = attr_skin, [ATTR_ground_shadow_inst] = attr_inst },
+            .attrs = {
+                [ATTR_ground_shadow_pos] = attr_pos,
+                [ATTR_ground_shadow_skin] = attr_skin,
+                [ATTR_ground_shadow_inst] = attr_inst,
+            },
         },
         .index_type = SG_INDEXTYPE_UINT16,
         .depth.compare = SG_COMPAREFUNC_LESS_EQUAL,
-        .stencil = { .enabled = true, .front = stencil, .back = stencil, .read_mask = 0xFF, .write_mask = 0xFF, .ref = 0 },
+        .stencil = {
+            .enabled = true,
+            .front = stencil,
+            .back = stencil,
+            .read_mask = 0xFF,
+            .write_mask = 0xFF,
+            .ref = 0,
+        },
         .colors[0].blend = {
             .enabled = true,
-            .src_factor_rgb = SG_BLENDFACTOR_DST_COLOR, .dst_factor_rgb = SG_BLENDFACTOR_ZERO,
-            .src_factor_alpha = SG_BLENDFACTOR_ZERO, .dst_factor_alpha = SG_BLENDFACTOR_ONE,
+            .src_factor_rgb = SG_BLENDFACTOR_DST_COLOR,
+            .dst_factor_rgb = SG_BLENDFACTOR_ZERO,
+            .src_factor_alpha = SG_BLENDFACTOR_ZERO,
+            .dst_factor_alpha = SG_BLENDFACTOR_ONE,
         },
         .label = "ground-shadow-pipeline",
     });
@@ -244,8 +307,10 @@ void gfx_init(void) {
         .depth.compare = SG_COMPAREFUNC_LESS_EQUAL,
         .colors[0].blend = {
             .enabled = true,
-            .src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA, .dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
-            .src_factor_alpha = SG_BLENDFACTOR_ZERO, .dst_factor_alpha = SG_BLENDFACTOR_ONE,
+            .src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
+            .dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+            .src_factor_alpha = SG_BLENDFACTOR_ZERO,
+            .dst_factor_alpha = SG_BLENDFACTOR_ONE,
         },
         .label = "trail-pipeline",
     });
@@ -279,7 +344,9 @@ static int update_trail_buffer(void) {
         verts[num++] = (trail_vertex_t){ { tip.x, tip.y, tip.z }, alpha, 1 };
         visible += alpha;
     }
-    if (visible <= 0) { return 0; }
+    if (visible <= 0) {
+        return 0;
+    }
     sg_write_buffer_transient(&(sg_write_buffer_desc){ .src.data = SG_RANGE(verts), .dst.buffer = state.trail_buf });
     return num;
 }
@@ -289,7 +356,9 @@ typedef struct { const vs_params_t* vs; const fs_params_t* fs; } params_t;     /
 
 static void apply_params(params_t params) {
     sg_apply_uniforms(UB_vs_params, &(sg_range){ params.vs, sizeof(*params.vs) });
-    if (params.fs) { sg_apply_uniforms(UB_fs_params, &(sg_range){ params.fs, sizeof(*params.fs) }); }
+    if (params.fs) {
+        sg_apply_uniforms(UB_fs_params, &(sg_range){ params.fs, sizeof(*params.fs) });
+    }
 }
 
 static void bind_shadow_map(sg_bindings* bind) {
@@ -303,9 +372,13 @@ static void draw_scene(sg_pipeline pip, bool textured, params_t params) {
     // rocks and trees would be in the way of the crowd
     for (int i = 0; i < (is_crowd() ? 1 : 2); i++) {
         sg_bindings bind = { .vertex_buffers[0] = items[i]->vbuf, .index_buffer = items[i]->ibuf };
-        if (textured) { bind_shadow_map(&bind); }
+        if (textured) {
+            bind_shadow_map(&bind);
+        }
         sg_apply_bindings(&bind);
-        if (i == 0) { apply_params(params); }
+        if (i == 0) {
+            apply_params(params);
+        }
         sg_draw(0, items[i]->num_indices, 1);
     }
 }
@@ -319,7 +392,9 @@ static void draw_batch(const drawable_t* mesh, bool textured, bool shadow_pass, 
         .views = { [VIEW_pose_tex] = state.pose_tex, [VIEW_cape_tex] = cape_texture() },
         .samplers[SMP_data_smp] = state.data_smp,
     };
-    if (textured) { bind_shadow_map(&bind); }
+    if (textured) {
+        bind_shadow_map(&bind);
+    }
     sg_apply_bindings(&bind);
     apply_params(params);
     sg_draw(0, shadow_pass ? mesh->num_shadow_indices : mesh->num_indices, batch.num);
@@ -337,15 +412,22 @@ static void draw_player(sg_pipeline pip, bool textured, bool shadow_pass, params
 }
 
 static void draw_crowd(sg_pipeline pip, bool textured, int min_lod, batches_t batches, params_t params) {
-    if (!is_crowd()) { return; }
+    if (!is_crowd()) {
+        return;
+    }
     sg_apply_pipeline(pip);
     for (int helmet = 0; helmet < NUM_HELMETS; helmet++) {
         for (int i = 0; i < NUM_LODS; i++) {
             const batch_t batch = batches[helmet][i];
             const int lod = i > min_lod ? i : min_lod;
-            if (batch.num == 0) { continue; }
-            if (lod == 0) { draw_full_detail(helmet, textured, false, batch, params); }
-            else { draw_batch(&state.combined[helmet][lod - 1], textured, false, batch, params); }
+            if (batch.num == 0) {
+                continue;
+            }
+            if (lod == 0) {
+                draw_full_detail(helmet, textured, false, batch, params);
+            } else {
+                draw_batch(&state.combined[helmet][lod - 1], textured, false, batch, params);
+            }
         }
     }
 }
@@ -378,7 +460,9 @@ static void upload_knights(batches_t batches) {
     cape_update(crowd_knights(), num, state.pose_tex, state.frame.cape_dt);
 }
 
-static vec4_t v4(vec3_t v, float w) { return (vec4_t){ v.x, v.y, v.z, w }; }
+static vec4_t v4(vec3_t v, float w) {
+    return (vec4_t){ v.x, v.y, v.z, w };
+}
 
 void gfx_draw(const gfx_frame_t* frame) {
     state.frame = *frame;
@@ -410,7 +494,10 @@ void gfx_draw(const gfx_frame_t* frame) {
         .cam_up = v4(vm_mul(view->up, view->tan_y), 0),
         .cam_fwd = v4(view->fwd, 0),
     };
-    const sg_bindings shadow_bind = { .views[VIEW_shadow_map] = state.shadow_tex, .samplers[SMP_shadow_smp] = state.shadow_smp };
+    const sg_bindings shadow_bind = {
+        .views[VIEW_shadow_map] = state.shadow_tex,
+        .samplers[SMP_shadow_smp] = state.shadow_smp,
+    };
 
     batches_t batches;
     upload_knights(batches);
@@ -422,7 +509,11 @@ void gfx_draw(const gfx_frame_t* frame) {
     draw_scene(state.shadow.scene, false, vs_only);
     sg_end_pass();
 
-    sg_begin_pass(&(sg_pass){ .action.colors[0].load_action = SG_LOADACTION_DONTCARE, .swapchain = sglue_swapchain(), .label = "display-pass" });
+    sg_begin_pass(&(sg_pass){
+        .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
+        .swapchain = sglue_swapchain(),
+        .label = "display-pass",
+    });
     draw_player(state.toon.knights, true, false, params);
     draw_crowd(state.toon.knights, true, 0, batches, params);
     draw_scene(state.toon.scene, true, params);

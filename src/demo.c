@@ -1,11 +1,22 @@
 // DISCLAIMER: this file is LLM generated
 #include "demo.h"
 
-typedef enum { DEMO_IDLE, DEMO_WALK, DEMO_RUN, DEMO_JUMP, DEMO_COMBO, DEMO_SPIN, DEMO_BLOCK, DEMO_CHEER, DEMO_DANCE } demo_action_t;
+typedef enum {
+    DEMO_IDLE,
+    DEMO_WALK,
+    DEMO_RUN,
+    DEMO_JUMP,
+    DEMO_COMBO,
+    DEMO_SPIN,
+    DEMO_BLOCK,
+    DEMO_CHEER,
+    DEMO_DANCE,
+} demo_action_t;
 
 static const struct { demo_action_t what; float dur; } steps[] = {
-    { DEMO_IDLE, 3.0f }, { DEMO_WALK, 4.5f }, { DEMO_RUN, 3.0f }, { DEMO_JUMP, 1.4f }, { DEMO_RUN, 1.8f }, { DEMO_IDLE, 1.0f },
-    { DEMO_COMBO, 2.6f }, { DEMO_BLOCK, 1.8f }, { DEMO_SPIN, 2.0f }, { DEMO_IDLE, 0.8f }, { DEMO_CHEER, 2.4f }, { DEMO_DANCE, 6.9f },
+    { DEMO_IDLE, 3.0f }, { DEMO_WALK, 4.5f }, { DEMO_RUN, 3.0f }, { DEMO_JUMP, 1.4f },
+    { DEMO_RUN, 1.8f }, { DEMO_IDLE, 1.0f }, { DEMO_COMBO, 2.6f }, { DEMO_BLOCK, 1.8f },
+    { DEMO_SPIN, 2.0f }, { DEMO_IDLE, 0.8f }, { DEMO_CHEER, 2.4f }, { DEMO_DANCE, 6.9f },
 };
 
 void demo_input(demo_t* demo, const knight_t* k, knight_input_t* in, float face_yaw, float dt) {
@@ -19,7 +30,9 @@ void demo_input(demo_t* demo, const knight_t* k, knight_input_t* in, float face_
     }
     *in = (knight_input_t){ .face = true, .face_yaw = face_yaw };
     switch (what) {
-        case DEMO_WALK: case DEMO_RUN: case DEMO_JUMP: {
+        case DEMO_WALK:
+        case DEMO_RUN:
+        case DEMO_JUMP: {
             // run in a circle
             const float want_r = what == DEMO_WALK ? 1.1f : 2.2f;
             const vec3_t p = k->pos;

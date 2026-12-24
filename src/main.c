@@ -122,7 +122,9 @@ static void tick(float dt) {
         state.view_time += dt;
         // switch between a single knight and the crowd at the end of the demo loop
         const bool loop_end = state.script.step == 0 && state.script.time == 0;
-        if (loop_end && state.view_time > DEMO_MIN_VIEW_TIME) { toggle_crowd(); }
+        if (loop_end && state.view_time > DEMO_MIN_VIEW_TIME) {
+            toggle_crowd();
+        }
     } else {
         input_held_keys(&state.input, state.cam.yaw);
     }
@@ -135,14 +137,23 @@ static void tick(float dt) {
 
 // NOTE: atof() would add about 8 KB (gzipped) to the web version
 static float float_arg(const char* name, float def) {
-    if (!sargs_exists(name)) { return def; }
+    if (!sargs_exists(name)) {
+        return def;
+    }
     const char* s = sargs_value(name);
     const float sign = *s == '-' ? -1.0f : 1.0f;
-    if (*s == '-' || *s == '+') { s++; }
+    if (*s == '-' || *s == '+') {
+        s++;
+    }
     float value = 0, scale = 1;
-    for (; *s >= '0' && *s <= '9'; s++) { value = value * 10.0f + (float)(*s - '0'); }
+    for (; *s >= '0' && *s <= '9'; s++) {
+        value = value * 10.0f + (float)(*s - '0');
+    }
     if (*s == '.') {
-        for (s++; *s >= '0' && *s <= '9'; s++) { scale *= 0.1f; value += (float)(*s - '0') * scale; }
+        for (s++; *s >= '0' && *s <= '9'; s++) {
+            scale *= 0.1f;
+            value += (float)(*s - '0') * scale;
+        }
     }
     return sign * value;
 }
@@ -153,7 +164,9 @@ static void tick_freeze_frame(void) {
     const char* action = sargs_value("action");
     const int warmup = 60;
     const bool warm = state.freeze_tick >= warmup, start = state.freeze_tick == warmup;
-    const bool walk = 0 == strcmp(action, "walk"), run = 0 == strcmp(action, "run"), smash = 0 == strcmp(action, "smash");
+    const bool walk = 0 == strcmp(action, "walk");
+    const bool run = 0 == strcmp(action, "run");
+    const bool smash = 0 == strcmp(action, "smash");
     const knight_input_t in = {
         .jump = start && 0 == strcmp(action, "jump"),
         .attack = (start && 0 == strcmp(action, "slash")) || (smash && warm),
@@ -168,7 +181,9 @@ static void tick_freeze_frame(void) {
     state.cape_dt += TICK;
     state.cam.center = vm_add(state.player->pos, vec3(0, CAMERA_HEIGHT, 0));
     const bool fall = 0 == strcmp(action, "fall");
-    if (start && (fall || 0 == strcmp(action, "hit"))) { knight_hit(state.player, vec3(0, 0, 5), fall ? 3.0f : 1.0f); }
+    if (start && (fall || 0 == strcmp(action, "hit"))) {
+        knight_hit(state.player, vec3(0, 0, 5), fall ? 3.0f : 1.0f);
+    }
     state.freeze_tick++;
     state.frozen = state.freeze_tick >= warmup + (int)(float_arg("freeze", 0.5f) / TICK);
 }
@@ -178,8 +193,12 @@ static void init(void) {
     cape_init(0 == strcmp(sargs_value("cape"), "simple"));
     state.crowd.on = sargs_exists("crowd");
     state.crowd.size = (int)float_arg("crowd", DEFAULT_CROWD_SIZE);
-    if (state.crowd.size < 2) { state.crowd.size = DEFAULT_CROWD_SIZE; }
-    if (state.crowd.size > MAX_KNIGHTS) { state.crowd.size = MAX_KNIGHTS; }
+    if (state.crowd.size < 2) {
+        state.crowd.size = DEFAULT_CROWD_SIZE;
+    }
+    if (state.crowd.size > MAX_KNIGHTS) {
+        state.crowd.size = MAX_KNIGHTS;
+    }
     crowd_init(state.crowd.size);
     cape_reset(0);
     state.player = &crowd_knights()[0];
@@ -194,18 +213,27 @@ static void init(void) {
     if (state.crowd.on) {
         state.crowd.old_pitch = vm_radians(12.0f);
         state.crowd.old_dist = 5.2f;
-        if (!sargs_exists("dist")) { state.cam.dist = CROWD_CAM_DIST; }
-        if (!sargs_exists("pitch")) { state.cam.pitch = vm_radians(CROWD_CAM_PITCH); }
+        if (!sargs_exists("dist")) {
+            state.cam.dist = CROWD_CAM_DIST;
+        }
+        if (!sargs_exists("pitch")) {
+            state.cam.pitch = vm_radians(CROWD_CAM_PITCH);
+        }
     }
 }
 
 static void frame(void) {
     if (sargs_exists("freeze")) {
         // always the same number of steps per frame, so that the result is always the same
-        for (int i = 0; i < 2 && !state.frozen; i++) { tick_freeze_frame(); }
+        for (int i = 0; i < 2 && !state.frozen; i++) {
+            tick_freeze_frame();
+        }
     } else {
         state.accum += fminf((float)sapp_frame_duration(), 0.1f);
-        while (state.accum >= TICK) { tick(TICK); state.accum -= TICK; }
+        while (state.accum >= TICK) {
+            tick(TICK);
+            state.accum -= TICK;
+        }
     }
     draw();
 }
@@ -264,8 +292,12 @@ static void cleanup(void) {
 sapp_desc sokol_main(int argc, char* argv[]) {
     sargs_setup(&(sargs_desc){ .argc = argc, .argv = argv });
     return (sapp_desc){
-        .init_cb = init, .frame_cb = frame, .cleanup_cb = IS_WEB ? 0 : cleanup, .event_cb = event,
-        .width = 1024, .height = 768,
+        .init_cb = init,
+        .frame_cb = frame,
+        .cleanup_cb = IS_WEB ? 0 : cleanup,
+        .event_cb = event,
+        .width = 1024,
+        .height = 768,
         .sample_count = 4,
         .depth_format = SAPP_PIXELFORMAT_DEPTH_STENCIL,     // stencil is used for the shadows of the crowd
         .high_dpi = true,

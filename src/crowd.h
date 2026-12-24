@@ -35,4 +35,7 @@ void crowd_update(const knight_input_t* player_input, bool all, float dt);
 void crowd_write_poses(int num, texel_t* out);
 // Collects the visible knights sorted by helmet and level of detail. The player is always
 // the first instance, and not part of the batches.
-int crowd_visible(int num, int player_helmet, const crowd_view_t* view, instance_t out[MAX_KNIGHTS], batch_t batches[NUM_HELMETS][NUM_LODS]);
+int crowd_visible(
+    int num, int player_helmet, const crowd_view_t* view, instance_t out[MAX_KNIGHTS],
+    batch_t batches[NUM_HELMETS][NUM_LODS]
+);

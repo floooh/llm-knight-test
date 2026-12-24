@@ -60,7 +60,10 @@ how the samples do it.
 - `const` for locals which don't change, declared where they are first used.
 - `snake_case` for functions and variables, `_t` suffix for types, `UPPER_CASE` for macros and
   enum items, parentheses around macro values: `#define NUM_LODS (3)`.
-- 4 spaces, opening brace on the same line, always braces, one statement per line.
+- 4 spaces, opening brace on the same line, always braces, no lines over 120 characters.
+- One statement per line, also in `if`, `for` and functions with a single statement. Exception:
+  `case X: do_something(); break;`.
+- Struct literals which don't fit on a line have one field per line. Data tables can be packed.
 - All sokol-gfx objects have a `.label`.
 - Math types and functions come from `src/vecmath.h` (vendored, don't edit), included via
   `src/common.h`. Use the generic `vm_*()` functions, nested no deeper than two levels. Only add
@@ -68,8 +71,7 @@ how the samples do it.
   'first a, then b'.
 - Comments are short, in simple English, and explain why, not what.
 
-The existing code doesn't follow all of this yet. New code does. Don't mix style cleanups with
-functional changes.
+Don't mix style cleanups with functional changes.
 
 ## Build and run
 

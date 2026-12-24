@@ -7,11 +7,15 @@
 #define ATTACK_DISTANCE (1.35f)
 
 static float rnd(ai_t* ai) {
-    ai->rng ^= ai->rng << 13; ai->rng ^= ai->rng >> 17; ai->rng ^= ai->rng << 5;
+    ai->rng ^= ai->rng << 13;
+    ai->rng ^= ai->rng >> 17;
+    ai->rng ^= ai->rng << 5;
     return (float)(ai->rng & 0xFFFF) / 65536.0f;
 }
 
-static float rnd_range(ai_t* ai, float lo, float hi) { return vm_lerp(lo, hi, rnd(ai)); }
+static float rnd_range(ai_t* ai, float lo, float hi) {
+    return vm_lerp(lo, hi, rnd(ai));
+}
 
 static void set_state(ai_t* ai, ai_state_t state, float time) {
     ai->state = state;
@@ -38,18 +42,27 @@ static vec3_t to_knight(const knight_t* from, const knight_t* to) {
     return vec3(to->pos.x - from->pos.x, 0, to->pos.z - from->pos.z);
 }
 
-static bool is_attacking(const knight_t* k) { return k->action >= ACTION_SLASH && k->action <= ACTION_SPIN; }
+static bool is_attacking(const knight_t* k) {
+    return k->action >= ACTION_SLASH && k->action <= ACTION_SPIN;
+}
 
 // both knights agree to fight each other
 static bool find_opponent(ai_t* ais, const knight_t* knights, int num, int self) {
     int best = -1;
     float best_dist = SEARCH_RADIUS;
     for (int i = 0; i < num; i++) {
-        if (i == self || ais[i].state > AI_WANDER || knights[i].action == ACTION_FALL) { continue; }
+        if (i == self || ais[i].state > AI_WANDER || knights[i].action == ACTION_FALL) {
+            continue;
+        }
         const float dist = vm_length(to_knight(&knights[self], &knights[i]));
-        if (dist < best_dist) { best = i; best_dist = dist; }
+        if (dist < best_dist) {
+            best = i;
+            best_dist = dist;
+        }
     }
-    if (best < 0) { return false; }
+    if (best < 0) {
+        return false;
+    }
     const float time = rnd_range(&ais[self], 6.0f, 12.0f);
     set_state(&ais[self], AI_FIGHT, time);
     set_state(&ais[best], AI_FIGHT, time);
@@ -64,7 +77,9 @@ static float find_way_around(const knight_t* knights, int num, int self, vec3_t 
     for (int i = 0; i < num; i++) {
         const vec3_t d = to_knight(&knights[self], &knights[i]);
         const float ahead = vm_dot(d, dir), side = d.x * dir.z - d.z * dir.x;
-        if (i == self || ahead <= 0 || ahead >= best || fabsf(side) > 1.1f) { continue; }
+        if (i == self || ahead <= 0 || ahead >= best || fabsf(side) > 1.1f) {
+            continue;
+        }
         best = ahead;
         // when it's a tie, everybody goes to the same side
         angle = (side > -0.1f ? -1.0f : 1.0f) * vm_lerp(1.2f, 0.4f, ahead / AVOID_DISTANCE);
@@ -126,7 +141,9 @@ static void fight(ai_t* ai, const knight_t* k, const knight_t* opponent, knight_
         ai->block = false;
         ai->combo = 0;
         ai->decision_timer = 0.25f * rnd(ai);
-        if (!is_attacking(k)) { walk_to(k, opponent->pos, 2.5f, in); }
+        if (!is_attacking(k)) {
+            walk_to(k, opponent->pos, 2.5f, in);
+        }
         return;
     }
     // sometimes react to an attack with a block
@@ -138,7 +155,9 @@ static void fight(ai_t* ai, const knight_t* k, const knight_t* opponent, knight_
     ai->saw_attack = attacked;
     in->block = ai->block;
     ai->decision_timer -= dt;
-    if (ai->decision_timer > 0) { return; }
+    if (ai->decision_timer > 0) {
+        return;
+    }
     ai->block = false;
     in->block = false;
     if (ai->combo > 0) {
@@ -167,7 +186,9 @@ void ai_update_player(ai_t* ais, int self, float dt) {
     ai->timer -= dt;
     if (ai->state == AI_FIGHT) {
         const ai_t* opponent = &ais[ai->target];
-        if (opponent->state != AI_FIGHT || opponent->target != self) { set_state(ai, AI_PERFORM, 4.0f); }
+        if (opponent->state != AI_FIGHT || opponent->target != self) {
+            set_state(ai, AI_PERFORM, 4.0f);
+        }
     } else if (ai->state != AI_IDLE && ai->timer <= 0) {
         set_state(ai, AI_IDLE, 0);
     }
@@ -187,12 +208,17 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
         case AI_IDLE:
             if (ai->timer <= 0) {
                 const float what = rnd(ai);
-                if (what < 0.02f && find_opponent(ais, knights, num, self)) { break; }
+                if (what < 0.02f && find_opponent(ais, knights, num, self)) {
+                    break;
+                }
                 if (what < 0.70f) {
                     const float a = 2.0f * VECMATH_PI * rnd(ai), r = WANDER_RADIUS * sqrtf(rnd(ai));
                     set_state(ai, AI_WANDER, 12.0f);
                     ai->goal = vm_add(ai->home, vec3(cosf(a) * r, 0, sinf(a) * r));
-                    ai->goal = vm_mul(ai->goal, fminf(1.0f, (k->max_radius - 1.0f) / fmaxf(vm_length(ai->goal), 0.001f)));
+                    ai->goal = vm_mul(
+                        ai->goal,
+                        fminf(1.0f, (k->max_radius - 1.0f) / fmaxf(vm_length(ai->goal), 0.001f))
+                    );
                     ai->run = rnd(ai) < 0.45f;
                     ai->decision_timer = rnd_range(ai, 0.8f, 3.0f);
                 } else {
@@ -218,7 +244,11 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
                 in->attack = what > 0.75f;
             }
             if (ai->timer <= 0 || vm_length(vm_sub(ai->goal, k->pos)) < 0.5f) {
-                if (rnd(ai) < 0.55f) { start_moves(ai); } else { set_state(ai, AI_IDLE, rnd_range(ai, 0.1f, 1.5f)); }
+                if (rnd(ai) < 0.55f) {
+                    start_moves(ai);
+                } else {
+                    set_state(ai, AI_IDLE, rnd_range(ai, 0.1f, 1.5f));
+                }
             }
             break;
         }
@@ -244,7 +274,9 @@ void ai_update(ai_t* ais, const knight_t* knights, int num, int self, knight_inp
             break;
         case AI_FIGHT:
             fight(ai, k, &knights[ai->target], in, dt);
-            if (ai->state == AI_FIGHT && ai->timer <= 0) { set_state(ai, AI_IDLE, rnd_range(ai, 1.0f, 3.0f)); }
+            if (ai->state == AI_FIGHT && ai->timer <= 0) {
+                set_state(ai, AI_IDLE, rnd_range(ai, 1.0f, 3.0f));
+            }
             break;
     }
 }

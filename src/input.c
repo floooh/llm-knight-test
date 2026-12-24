@@ -9,8 +9,10 @@ static struct {
 } state;
 
 void input_held_keys(knight_input_t* in, float cam_yaw) {
-    const float x = (float)(state.keys[SAPP_KEYCODE_D] || state.keys[SAPP_KEYCODE_RIGHT]) - (float)(state.keys[SAPP_KEYCODE_A] || state.keys[SAPP_KEYCODE_LEFT]);
-    const float y = (float)(state.keys[SAPP_KEYCODE_W] || state.keys[SAPP_KEYCODE_UP]) - (float)(state.keys[SAPP_KEYCODE_S] || state.keys[SAPP_KEYCODE_DOWN]);
+    const float x = (float)(state.keys[SAPP_KEYCODE_D] || state.keys[SAPP_KEYCODE_RIGHT])
+        - (float)(state.keys[SAPP_KEYCODE_A] || state.keys[SAPP_KEYCODE_LEFT]);
+    const float y = (float)(state.keys[SAPP_KEYCODE_W] || state.keys[SAPP_KEYCODE_UP])
+        - (float)(state.keys[SAPP_KEYCODE_S] || state.keys[SAPP_KEYCODE_DOWN]);
     const vec3_t right = vec3(cosf(cam_yaw), 0, -sinf(cam_yaw)), fwd = vec3(-sinf(cam_yaw), 0, -cosf(cam_yaw));
     const vec3_t move = vm_add(vm_mul(right, x), vm_mul(fwd, y));
     in->move = vm_normalize(move);
@@ -36,11 +38,21 @@ static void key_down(const sapp_event* ev, input_actions_t* act) {
         return;
     }
     switch (ev->key_code) {
-        case SAPP_KEYCODE_ESCAPE: act->quit = true; return;
-        case SAPP_KEYCODE_H: act->toggle_help = true; return;
-        case SAPP_KEYCODE_X: act->switch_helmet = true; return;
-        case SAPP_KEYCODE_M: act->toggle_crowd = true; return;
-        case SAPP_KEYCODE_TAB: act->toggle_demo = true; return;
+        case SAPP_KEYCODE_ESCAPE:
+            act->quit = true;
+            return;
+        case SAPP_KEYCODE_H:
+            act->toggle_help = true;
+            return;
+        case SAPP_KEYCODE_X:
+            act->switch_helmet = true;
+            return;
+        case SAPP_KEYCODE_M:
+            act->toggle_crowd = true;
+            return;
+        case SAPP_KEYCODE_TAB:
+            act->toggle_demo = true;
+            return;
         case SAPP_KEYCODE_SPACE: act->jump = true; break;
         case SAPP_KEYCODE_LEFT_SHIFT:
         case SAPP_KEYCODE_J: act->attack = true; break;
@@ -61,35 +73,64 @@ static void touch_event(const sapp_event* ev, input_actions_t* act) {
     // in an 'ended' event, the changed touches are the ones that have just been lifted
     #define IS_ACTIVE(t) (!(ended && (t).changed))
     for (int i = 0; i < ev->num_touches; i++) {
-        if (IS_ACTIVE(ev->touches[i])) { x += ev->touches[i].pos_x; y += ev->touches[i].pos_y; num++; }
+        if (IS_ACTIVE(ev->touches[i])) {
+            x += ev->touches[i].pos_x;
+            y += ev->touches[i].pos_y;
+            num++;
+        }
     }
-    if (num > 0) { x /= (float)num; y /= (float)num; }
+    if (num > 0) {
+        x /= (float)num;
+        y /= (float)num;
+    }
     for (int i = 0; i < ev->num_touches; i++) {
-        if (IS_ACTIVE(ev->touches[i])) { spread += hypotf(ev->touches[i].pos_x - x, ev->touches[i].pos_y - y); }
+        if (IS_ACTIVE(ev->touches[i])) {
+            spread += hypotf(ev->touches[i].pos_x - x, ev->touches[i].pos_y - y);
+        }
     }
     #undef IS_ACTIVE
     // only apply movement while the number of fingers stays the same, otherwise the center would jump
     if (ev->type == SAPP_EVENTTYPE_TOUCHES_MOVED && num == state.touch.num) {
         const float to_points = 1.0f / sapp_dpi_scale();
         orbit(act, (x - state.touch.x) * to_points, (y - state.touch.y) * to_points);
-        if (num > 1 && spread > 1.0f) { zoom(act, state.touch.spread / spread); }
+        if (num > 1 && spread > 1.0f) {
+            zoom(act, state.touch.spread / spread);
+        }
     }
     // in a tap the fingers hardly move, it ends when all fingers are lifted
     if (ev->type == SAPP_EVENTTYPE_TOUCHES_MOVED) {
         const float max_move = 10.0f * sapp_dpi_scale();
-        if (hypotf(x - state.tap.x, y - state.tap.y) > max_move || fabsf(spread - state.tap.spread) > max_move) { state.tap.active = false; }
+        if (hypotf(x - state.tap.x, y - state.tap.y) > max_move || fabsf(spread - state.tap.spread) > max_move) {
+            state.tap.active = false;
+        }
     } else {
-        if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && state.touch.num == 0) { state.tap.active = true; state.tap.num = 0; }
-        if (ev->type == SAPP_EVENTTYPE_TOUCHES_CANCELLED) { state.tap.active = false; }
-        if (num > state.tap.num) { state.tap.num = num; }
-        state.tap.x = x; state.tap.y = y; state.tap.spread = spread;
+        if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && state.touch.num == 0) {
+            state.tap.active = true;
+            state.tap.num = 0;
+        }
+        if (ev->type == SAPP_EVENTTYPE_TOUCHES_CANCELLED) {
+            state.tap.active = false;
+        }
+        if (num > state.tap.num) {
+            state.tap.num = num;
+        }
+        state.tap.x = x;
+        state.tap.y = y;
+        state.tap.spread = spread;
         if (num == 0 && state.tap.active) {
             state.tap.active = false;
-            if (state.tap.num == 1) { act->switch_helmet = true; }
-            if (state.tap.num == 2) { act->toggle_crowd = true; }
+            if (state.tap.num == 1) {
+                act->switch_helmet = true;
+            }
+            if (state.tap.num == 2) {
+                act->toggle_crowd = true;
+            }
         }
     }
-    state.touch.num = num; state.touch.x = x; state.touch.y = y; state.touch.spread = spread;
+    state.touch.num = num;
+    state.touch.x = x;
+    state.touch.y = y;
+    state.touch.spread = spread;
 }
 
 input_actions_t input_event(const sapp_event* ev) {

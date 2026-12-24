@@ -64,7 +64,10 @@ void mesh_tube(mesh_t* m, style_t st, const ring_t* rings, int num, int segs, co
 // superellipsoid, 'xf' positions the shape in the rest pose
 void mesh_blob(mesh_t* m, style_t st, mat44_t xf, vec3_t half, float pow_xz, float pow_y, int res, uint8_t bone);
 // horizontal ring around the Y axis
-void mesh_hoop(mesh_t* m, style_t st, vec3_t c, float rx, float rz, float half_w, float half_h, float power, uint8_t bone);
+void mesh_hoop(
+    mesh_t* m, style_t st, vec3_t c, float rx, float rz, float half_w, float half_h, float power,
+    uint8_t bone
+);
 
 void knight_mesh_build(mesh_t* m);              // without a helmet
 void knight_round_helmet_build(mesh_t* m);

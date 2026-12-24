@@ -49,7 +49,8 @@ void cape_init(bool simple) {
     if (cape.simple) {
         cape.simple_img = sg_make_image(&(sg_image_desc){
             .usage.write_transient = true,
-            .width = WIDTH, .height = HEIGHT,
+            .width = WIDTH,
+            .height = HEIGHT,
             .pixel_format = SG_PIXELFORMAT_RGBA32F,
             .label = "cape-positions",
         });
@@ -67,7 +68,8 @@ void cape_init(bool simple) {
     }
     cape.rest_tex = sg_make_view(&(sg_view_desc){
         .texture.image = sg_make_image(&(sg_image_desc){
-            .width = CAPE_COLS, .height = CAPE_ROWS,
+            .width = CAPE_COLS,
+            .height = CAPE_ROWS,
             .pixel_format = SG_PIXELFORMAT_RGBA32F,
             .data = SG_RANGE(rest),
             .label = "cape-rest",
@@ -77,13 +79,17 @@ void cape_init(bool simple) {
     for (int i = 0; i < COUNTOF(cape.pos); i++) {
         const sg_image img = sg_make_image(&(sg_image_desc){
             .usage.color_attachment = true,
-            .width = WIDTH, .height = HEIGHT,
+            .width = WIDTH,
+            .height = HEIGHT,
             .pixel_format = SG_PIXELFORMAT_RGBA32F,
             .sample_count = 1,
             .label = "cape-positions",
         });
         cape.pos[i].tex = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "cape-positions" });
-        cape.pos[i].attachment = sg_make_view(&(sg_view_desc){ .color_attachment.image = img, .label = "cape-attachment" });
+        cape.pos[i].attachment = sg_make_view(&(sg_view_desc){
+            .color_attachment.image = img,
+            .label = "cape-attachment",
+        });
     }
     cape.smp = sg_make_sampler(&(sg_sampler_desc){ .label = "cape-sampler" });
     cape.integrate = make_pipeline(cape_integrate_shader_desc(sg_query_backend()), "cape-integrate");
@@ -92,11 +98,19 @@ void cape_init(bool simple) {
     cape.num_still = MAX_KNIGHTS;
 }
 
-bool cape_is_simple(void) { return cape.simple; }
+bool cape_is_simple(void) {
+    return cape.simple;
+}
 
-void cape_reset(int first) { if (first < cape.num_reset) { cape.num_reset = first; } }
+void cape_reset(int first) {
+    if (first < cape.num_reset) {
+        cape.num_reset = first;
+    }
+}
 
-sg_view cape_texture(void) { return cape.pos[cape.cur].tex; }
+sg_view cape_texture(void) {
+    return cape.pos[cape.cur].tex;
+}
 
 // The cape swings against the direction of movement, always with the same shape.
 static void update_simple(const knight_t* knights, int num) {
@@ -113,7 +127,10 @@ static void update_simple(const knight_t* knights, int num) {
                 // velocity of this point, including the rotation
                 const vec3_t arm = vm_sub(vm_add(top, d), k->pos);
                 const vec3_t vel = vec3(k->vel.x + k->yaw_vel * arm.z, k->vel.y * 0.5f, k->vel.z - k->yaw_vel * arm.x);
-                const vec3_t swing = vm_mul(vel, -0.16f * t * (1.0f + 0.12f * sinf(k->time * 11.0f - 5.0f * t + (float)c * 0.4f)));
+                const vec3_t swing = vm_mul(
+                    vel,
+                    -0.16f * t * (1.0f + 0.12f * sinf(k->time * 11.0f - 5.0f * t + (float)c * 0.4f))
+                );
                 const vec3_t dir = vm_add(vm_add(d, swing), vec3(gust * t, 0, gust * t));
                 const vec3_t p = mad3(top, vm_normalize(dir), vm_length(d));
                 tile[r * WIDTH + c] = (texel_t){ p.x, fmaxf(p.y, 0.02f), p.z, 1 };
@@ -135,7 +152,8 @@ static void draw_pass(sg_pipeline pip, int dst, const sg_bindings* bind, int num
         .label = "cape-pass",
     });
     // only the used tiles
-    const int w = (num < CAPE_TILES_X ? num : CAPE_TILES_X) * CAPE_COLS, h = (num + CAPE_TILES_X - 1) / CAPE_TILES_X * CAPE_ROWS;
+    const int w = (num < CAPE_TILES_X ? num : CAPE_TILES_X) * CAPE_COLS;
+    const int h = (num + CAPE_TILES_X - 1) / CAPE_TILES_X * CAPE_ROWS;
     sg_apply_viewport(0, 0, w, h, sg_query_features().origin_top_left);
     sg_apply_pipeline(pip);
     sg_apply_bindings(bind);
@@ -145,8 +163,13 @@ static void draw_pass(sg_pipeline pip, int dst, const sg_bindings* bind, int num
 }
 
 void cape_update(const knight_t* knights, int num, sg_view pose_tex, float dt) {
-    if (cape.simple) { update_simple(knights, num); return; }
-    if (dt <= 0) { return; }
+    if (cape.simple) {
+        update_simple(knights, num);
+        return;
+    }
+    if (dt <= 0) {
+        return;
+    }
     dt = fminf(dt, MAX_DT);
     const integrate_params_t integrate_params = {
         .dt = dt,
@@ -178,7 +201,9 @@ void cape_update(const knight_t* knights, int num, sg_view pose_tex, float dt) {
             },
             .samplers[SMP_smp] = cape.smp,
         }, num, SG_RANGE(solve_params));
-        const int tmp = src; src = dst; dst = tmp;
+        const int tmp = src;
+        src = dst;
+        dst = tmp;
     }
     cape.cur = src;
     cape.prev = new_prev;
@@ -191,10 +216,14 @@ void cape_update(const knight_t* knights, int num, sg_view pose_tex, float dt) {
 // The cape vertices only have an index into the tile of the knight and a distance from the center of the cloth.
 void cape_mesh_build(mesh_t* m, int lod) {
     // the last row is the hem
-    static const uint8_t lod_rows[NUM_LODS][CAPE_ROWS] = { { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 }, { 0, 3, 6, 9, 12, 13 }, { 0, 6, 12, 13 } };
+    static const uint8_t lod_rows[NUM_LODS][CAPE_ROWS] = {
+        { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 }, { 0, 3, 6, 9, 12, 13 }, { 0, 6, 12, 13 },
+    };
     static const int num_rows[NUM_LODS] = { CAPE_ROWS, 6, 4 }, num_cols[NUM_LODS] = { CAPE_COLS, 8, 5 };
     const int rows = num_rows[lod], cols = num_cols[lod];
-    const uint32_t outer = mesh_pack_color(0xD8302F), lining = mesh_pack_color(0x8E1F35), hem = mesh_pack_color(0xF2B632);
+    const uint32_t outer = mesh_pack_color(0xD8302F);
+    const uint32_t lining = mesh_pack_color(0x8E1F35);
+    const uint32_t hem = mesh_pack_color(0xF2B632);
     mesh_reserve(m, (2 * rows + 1) * cols, 2 * 6 * (rows - 1) * (cols - 1));
     const int base = m->num_verts;
     for (int layer = 0; layer < 2; layer++) {
@@ -221,7 +250,9 @@ void cape_mesh_build(mesh_t* m, int lod) {
             for (int c = 0; c < cols - 1; c++) {
                 const int i0 = base + row * cols + c, i1 = i0 + 1, i2 = i1 + cols, i3 = i0 + cols;
                 const int quad[2][6] = { { i0, i3, i2, i0, i2, i1 }, { i0, i1, i2, i0, i2, i3 } };
-                for (int q = 0; q < 6; q++) { m->indices[m->num_indices++] = (uint16_t)quad[layer][q]; }
+                for (int q = 0; q < 6; q++) {
+                    m->indices[m->num_indices++] = (uint16_t)quad[layer][q];
+                }
             }
         }
     }

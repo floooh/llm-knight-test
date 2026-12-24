@@ -17,10 +17,18 @@
 #define SMOOTH (0.3f)
 #define HARD (0.85f)
 
-static style_t cloth(uint32_t c) { return (style_t){ c, MAT_CLOTH, 1.0f, SMOOTH }; }
-static style_t metal(uint32_t c) { return (style_t){ c, MAT_METAL, 1.0f, SMOOTH }; }
-static style_t unlit(uint32_t c) { return (style_t){ c, MAT_UNLIT, 0.0f, SMOOTH }; }
-static style_t trim(uint32_t c)  { return (style_t){ c, MAT_METAL, 0.6f, SMOOTH }; }
+static style_t cloth(uint32_t c) {
+    return (style_t){ c, MAT_CLOTH, 1.0f, SMOOTH };
+}
+static style_t metal(uint32_t c) {
+    return (style_t){ c, MAT_METAL, 1.0f, SMOOTH };
+}
+static style_t unlit(uint32_t c) {
+    return (style_t){ c, MAT_UNLIT, 0.0f, SMOOTH };
+}
+static style_t trim(uint32_t c) {
+    return (style_t){ c, MAT_METAL, 0.6f, SMOOTH };
+}
 
 // a body-of-revolution row: height, half extents, z offset
 typedef struct { float y, rx, rz, z; } lathe_t;
@@ -34,14 +42,19 @@ static void lathe(mesh_t* m, style_t st, float x, const lathe_t* pts, int num, f
         ko[i] = (knot_t){ (float)i, pts[i].z };
     }
     knot_t ky[16];
-    for (int i = 0; i < num; i++) { ky[i] = (knot_t){ (float)i, pts[i].y }; }
+    for (int i = 0; i < num; i++) {
+        ky[i] = (knot_t){ (float)i, pts[i].y };
+    }
     const int n = COUNTOF(rings);
     for (int i = 0; i < n; i++) {
         const float t = (float)i * (float)(num - 1) / (float)(n - 1);
         rings[i] = (ring_t){
             .c = vec3(x, curve(ky, num, t), curve(ko, num, t)),
-            .u = vec3(curve(kx, num, t), 0, 0), .v = vec3(0, 0, curve(kz, num, t)),
-            .power = power, .b0 = bone, .b1 = bone,
+            .u = vec3(curve(kx, num, t), 0, 0),
+            .v = vec3(0, 0, curve(kz, num, t)),
+            .power = power,
+            .b0 = bone,
+            .b1 = bone,
         };
     }
     mesh_tube(m, st, rings, n, 32, 0, false);
@@ -59,7 +72,8 @@ static const helm_t round_helm = { round_profile, COUNTOF(round_profile) };
 #define ROUND_TOP (1.68f)
 
 static const knot_t bucket_profile[] = {
-    { 1.00f, 0.305f }, { 1.05f, 0.326f }, { 1.15f, 0.347f }, { 1.255f, 0.352f }, { 1.39f, 0.345f }, { 1.57f, 0.316f },
+    { 1.00f, 0.305f }, { 1.05f, 0.326f }, { 1.15f, 0.347f }, { 1.255f, 0.352f }, { 1.39f, 0.345f },
+    { 1.57f, 0.316f },
 };
 static const helm_t bucket_helm = { bucket_profile, COUNTOF(bucket_profile) };
 
@@ -74,13 +88,19 @@ static vec3_t helm_point(const helm_t* h, float angle, float y, float offset) {
 }
 
 // flat patch which hugs the helmet surface, outline is a superellipse in (angle, height) space
-static void helm_patch(mesh_t* m, const helm_t* h, style_t st, float angle, float y, float ha, float hy, float power, float offset, float dome, uint8_t bone) {
+static void helm_patch(
+    mesh_t* m, const helm_t* h, style_t st, float angle, float y, float ha, float hy, float power,
+    float offset, float dome, uint8_t bone
+) {
     enum { ROWS = 7, SEGS = 40 };
     pvert_t v[ROWS * SEGS];
     for (int r = 0; r < ROWS; r++) {
         const float t = (float)r / (float)(ROWS - 1);
         for (int s = 0; s < SEGS; s++) {
-            const vec3_t e = superellipse(vec3(angle, y, 0), vec3(ha * t, 0, 0), vec3(0, hy * t, 0), power, 2.0f * VECMATH_PI * (float)s / SEGS);
+            const vec3_t e = superellipse(
+                vec3(angle, y, 0), vec3(ha * t, 0, 0), vec3(0, hy * t, 0), power,
+                2.0f * VECMATH_PI * (float)s / SEGS
+            );
             v[r * SEGS + s] = (pvert_t){ helm_point(h, e.x, e.y, offset + dome * (1.0f - t * t)), bone, bone, 0 };
         }
     }
@@ -92,14 +112,23 @@ static void helm_frame(mesh_t* m, const helm_t* h, style_t st, float y, float ha
     ring_t rings[N];
     vec3_t p[N];
     for (int i = 0; i < N; i++) {
-        const vec3_t e = superellipse(vec3(0, y, 0), vec3(ha, 0, 0), vec3(0, hy, 0), power, 2.0f * VECMATH_PI * (float)i / N);
+        const vec3_t e = superellipse(
+            vec3(0, y, 0), vec3(ha, 0, 0), vec3(0, hy, 0), power, 2.0f * VECMATH_PI * (float)i / N
+        );
         p[i] = helm_point(h, e.x, e.y, 0.006f);
     }
     for (int i = 0; i < N; i++) {
         const vec3_t tangent = vm_normalize(vm_sub(p[(i + 1) % N], p[(i + N - 1) % N]));
         const vec3_t out = vm_normalize(vec3(p[i].x, 0, p[i].z));
         const vec3_t side = vm_normalize(vm_cross(tangent, out));
-        rings[i] = (ring_t){ p[i], vm_mul(side, radius), vm_mul(vm_cross(side, tangent), radius), 2.0f, BONE_HEAD, BONE_HEAD, 0 };
+        rings[i] = (ring_t){
+            .c = p[i],
+            .u = vm_mul(side, radius),
+            .v = vm_mul(vm_cross(side, tangent), radius),
+            .power = 2.0f,
+            .b0 = BONE_HEAD,
+            .b1 = BONE_HEAD,
+        };
     }
     mesh_tube(m, st, rings, N, 10, 0, true);
 }
@@ -122,7 +151,15 @@ static ring_t plume_ring(float t, float half_x, float half_up) {
     // each vertex blends between the two bones whose segment centers it lies in between
     const float bs = vm_clamp(s - 0.5f, 0.0f, NUM_PLUME - 1.001f);
     const int b = (int)bs;
-    return (ring_t){ plume_point(s), vec3(half_x, 0, 0), vm_mul(up, half_up), 2, (uint8_t)(BONE_PLUME + b), (uint8_t)(BONE_PLUME + b + 1), bs - (float)b };
+    return (ring_t){
+        .c = plume_point(s),
+        .u = vec3(half_x, 0, 0),
+        .v = vm_mul(up, half_up),
+        .power = 2,
+        .b0 = (uint8_t)(BONE_PLUME + b),
+        .b1 = (uint8_t)(BONE_PLUME + b + 1),
+        .w = bs - (float)b,
+    };
 }
 
 // helmet with a visor and a plume
@@ -133,7 +170,14 @@ void knight_round_helmet_build(mesh_t* m) {
         const float t = (float)i / (float)(COUNTOF(rings) - 1);
         const float y = vm_lerp(1.0f, ROUND_TOP, sinf(t * VECMATH_PI * 0.5f));  // more rows near the top
         const float r = curve(h->knots, h->num, y);
-        rings[i] = (ring_t){ vec3(0, y, 0), vec3(r, 0, 0), vec3(0, 0, r), 2, BONE_HEAD, BONE_HEAD, 0 };
+        rings[i] = (ring_t){
+            .c = vec3(0, y, 0),
+            .u = vec3(r, 0, 0),
+            .v = vec3(0, 0, r),
+            .power = 2,
+            .b0 = BONE_HEAD,
+            .b1 = BONE_HEAD,
+        };
     }
     mesh_tube(m, metal(STEEL), rings, COUNTOF(rings), 48, 0, false);
     mesh_hoop(m, trim(GOLD), vec3(0, 1.025f, 0), 0.338f, 0.338f, 0.022f, 0.030f, 3, BONE_HEAD);
@@ -146,7 +190,10 @@ void knight_round_helmet_build(mesh_t* m) {
         const float sx = side ? -1.0f : 1.0f;
         helm_patch(m, h, unlit(EYE), sx * 0.315f, vy, 0.125f, 0.082f, 2.3f, 0.016f, 0.006f, (uint8_t)(BONE_EYE + side));
         for (int i = 0; i < 3; i++) {
-            helm_patch(m, h, unlit(DARK), sx * (0.17f + 0.13f * (float)i), 1.083f + 0.004f * (float)i, 0.034f, 0.015f, 2, 0.004f, 0, BONE_HEAD);
+            helm_patch(
+                m, h, unlit(DARK), sx * (0.17f + 0.13f * (float)i), 1.083f + 0.004f * (float)i,
+                0.034f, 0.015f, 2, 0.004f, 0, BONE_HEAD
+            );
         }
     }
 
@@ -166,7 +213,14 @@ void knight_round_helmet_build(mesh_t* m) {
         }
         const vec3_t dir = vec3(0, sinf(a), cosf(a));
         const float taper = 0.4f + 0.6f * sinf(VECMATH_PI * vm_clamp(t * 1.1f, 0.0f, 1.0f));
-        crest[i] = (ring_t){ mad3(vec3(0, 1.26f, 0), dir, r), vec3(0.038f * taper, 0, 0), vm_mul(dir, 0.022f), 2.5f, BONE_HEAD, BONE_HEAD, 0 };
+        crest[i] = (ring_t){
+            .c = mad3(vec3(0, 1.26f, 0), dir, r),
+            .u = vec3(0.038f * taper, 0, 0),
+            .v = vm_mul(dir, 0.022f),
+            .power = 2.5f,
+            .b0 = BONE_HEAD,
+            .b1 = BONE_HEAD,
+        };
     }
     mesh_tube(m, trim(GOLD), crest, N, 12, 0, false);
 
@@ -186,12 +240,21 @@ void knight_round_helmet_build(mesh_t* m) {
 
     // the shadows of small details would look like mesh errors
     m->num_shadow_indices = m->num_indices;
-    mesh_blob(m, trim(GOLD), trans44(helm_point(h, 1.35f, vy, -0.005f)), vec3(0.045f, 0.045f, 0.045f), 2, 2, 10, BONE_HEAD);
-    mesh_blob(m, trim(GOLD), trans44(helm_point(h, -1.35f, vy, -0.005f)), vec3(0.045f, 0.045f, 0.045f), 2, 2, 10, BONE_HEAD);
+    mesh_blob(
+        m, trim(GOLD), trans44(helm_point(h, 1.35f, vy, -0.005f)), vec3(0.045f, 0.045f, 0.045f), 2,
+        2, 10, BONE_HEAD
+    );
+    mesh_blob(
+        m, trim(GOLD), trans44(helm_point(h, -1.35f, vy, -0.005f)), vec3(0.045f, 0.045f, 0.045f), 2,
+        2, 10, BONE_HEAD
+    );
 }
 
 // a slightly raised metal strip which follows the helmet surface, wider at the ends
-static void helm_strip(mesh_t* m, const helm_t* h, style_t st, bool vertical, float from, float to, float half_w, float flare) {
+static void helm_strip(
+    mesh_t* m, const helm_t* h, style_t st, bool vertical, float from, float to, float half_w,
+    float flare
+) {
     enum { N = 24 };
     ring_t rings[N];
     for (int i = 0; i < N; i++) {
@@ -199,19 +262,32 @@ static void helm_strip(mesh_t* m, const helm_t* h, style_t st, bool vertical, fl
         const float angle = vertical ? 0.0f : s, y = vertical ? s : EYE_Y;
         const float w = half_w + flare * powf(fabsf(2.0f * t - 1.0f), 5.0f);
         const vec3_t out = vec3(sinf(angle), 0, cosf(angle));
-        rings[i] = (ring_t){ helm_point(h, angle, y, 0), vertical ? vec3(w, 0, 0) : vec3(0, w, 0), vm_mul(out, vertical ? 0.016f : 0.021f), 6, BONE_HEAD, BONE_HEAD, 0 };
+        rings[i] = (ring_t){
+            .c = helm_point(h, angle, y, 0),
+            .u = vertical ? vec3(w, 0, 0) : vec3(0, w, 0),
+            .v = vm_mul(out, vertical ? 0.016f : 0.021f),
+            .power = 6,
+            .b0 = BONE_HEAD,
+            .b1 = BONE_HEAD,
+        };
     }
     mesh_tube(m, st, rings, N, 20, 0, false);
 }
 
 static void helm_rivet(mesh_t* m, const helm_t* h, uint32_t color, float angle, float y, float offset) {
-    mesh_blob(m, trim(color), trans44(helm_point(h, angle, y, offset)), vec3(0.015f, 0.015f, 0.015f), 2, 2, 6, BONE_HEAD);
+    mesh_blob(
+        m, trim(color), trans44(helm_point(h, angle, y, offset)), vec3(0.015f, 0.015f, 0.015f), 2,
+        2, 6, BONE_HEAD
+    );
 }
 
 // a flat feather with a notched edge, leaning sideways by 'lean'
 static void build_feather(mesh_t* m, uint32_t color, uint32_t tip_color, float lean, float size) {
     enum { N = 48, Q = 20 };
-    static const knot_t width[] = { { 0, 0.012f }, { 0.10f, 0.030f }, { 0.25f, 0.080f }, { 0.55f, 0.105f }, { 0.80f, 0.085f }, { 0.93f, 0.045f }, { 1, 0.0f } };
+    static const knot_t width[] = {
+        { 0, 0.012f }, { 0.10f, 0.030f }, { 0.25f, 0.080f }, { 0.55f, 0.105f }, { 0.80f, 0.085f },
+        { 0.93f, 0.045f }, { 1, 0.0f },
+    };
     ring_t rings[N];
     uint32_t colors[N];
     for (int pass = 0; pass < 2; pass++) {
@@ -220,9 +296,13 @@ static void build_feather(mesh_t* m, uint32_t color, uint32_t tip_color, float l
         for (int i = 0; i < num; i++) {
             const float t = (float)i / (float)(num - 1), len = pass ? t * 0.88f : t;
             const float notch = t * 6.0f - floorf(t * 6.0f);
-            const float w = curve(width, COUNTOF(width), t) * (t > 0.2f && t < 0.95f ? 1.0f - 0.22f * notch * notch * notch : 1.0f) * size;
+            const float w = curve(width, COUNTOF(width), t)
+                * (t > 0.2f && t < 0.95f ? 1.0f - 0.22f * notch * notch * notch : 1.0f)
+                * size;
             const float q = 0.009f * (1.0f - 0.6f * t);
-            ring_t ring = pass ? plume_ring(len, 0.026f * size + 0.004f, q) : plume_ring(len, fminf(w, 0.026f * size), w);
+            ring_t ring = pass
+                ? plume_ring(len, 0.026f * size + 0.004f, q)
+                : plume_ring(len, fminf(w, 0.026f * size), w);
             if (pass == 0) {
                 // narrower on the inside of the bend, otherwise the mesh would fold over there
                 ring.c = vm_add(ring.c, vm_mul(ring.v, 0.35f));
@@ -244,12 +324,22 @@ void knight_bucket_helmet_build(mesh_t* m) {
     const helm_t* h = &bucket_helm;
     enum { SIDE = 16 };
     // the top plate has a beveled edge
-    static const struct { float r, y; } top[] = { { 0.314f, 1.584f }, { 0.306f, 1.598f }, { 0.289f, 1.607f }, { 0.268f, 1.610f }, { 0.140f, 1.618f }, { 0.0f, 1.620f } };
+    static const struct { float r, y; } top[] = {
+        { 0.314f, 1.584f }, { 0.306f, 1.598f }, { 0.289f, 1.607f }, { 0.268f, 1.610f },
+        { 0.140f, 1.618f }, { 0.0f, 1.620f },
+    };
     ring_t rings[SIDE + COUNTOF(top)];
     for (int i = 0; i < COUNTOF(rings); i++) {
         const float y = i < SIDE ? vm_lerp(1.0f, 1.57f, (float)i / (SIDE - 1)) : top[i - SIDE].y;
         const float r = i < SIDE ? curve(h->knots, h->num, y) : top[i - SIDE].r;
-        rings[i] = (ring_t){ vec3(0, y, 0), vec3(r, 0, 0), vec3(0, 0, r), 2, BONE_HEAD, BONE_HEAD, 0 };
+        rings[i] = (ring_t){
+            .c = vec3(0, y, 0),
+            .u = vec3(r, 0, 0),
+            .v = vec3(0, 0, r),
+            .power = 2,
+            .b0 = BONE_HEAD,
+            .b1 = BONE_HEAD,
+        };
     }
     mesh_tube(m, metal(STEEL), rings, COUNTOF(rings), 48, 0, false);
 
@@ -257,7 +347,10 @@ void knight_bucket_helmet_build(mesh_t* m) {
     build_feather(m, RED, 0xF2643C, 0.0f, 1.0f);
     build_feather(m, 0xF4EEE0, 0xD5DCEB, 0.30f, 0.85f);
     build_feather(m, 0xF4EEE0, 0xD5DCEB, -0.30f, 0.85f);
-    mesh_blob(m, trim(GOLD), mat44_translation(0, 1.632f, -0.03f), vec3(0.055f, 0.035f, 0.055f), 2, 2.5f, 10, BONE_HEAD);
+    mesh_blob(
+        m, trim(GOLD), mat44_translation(0, 1.632f, -0.03f), vec3(0.055f, 0.035f, 0.055f), 2, 2.5f,
+        10, BONE_HEAD
+    );
 
     // all the flat details don't cast shadows, these would look like mesh errors
     m->num_shadow_indices = m->num_indices;
@@ -281,7 +374,10 @@ void knight_bucket_helmet_build(mesh_t* m) {
         const float sx = side ? -1.0f : 1.0f;
         const float angle = asinf(EYE_X / 0.352f);
         helm_patch(m, h, unlit(DARK), sx * (angle + 0.050f), EYE_Y, 0.30f, 0.068f, 3.5f, 0.028f, 0, BONE_HEAD);
-        helm_patch(m, h, unlit(EYE), sx * angle, EYE_Y, 0.115f, 0.050f, 2.3f, 0.033f, 0.005f, (uint8_t)(BONE_EYE + side));
+        helm_patch(
+            m, h, unlit(EYE), sx * angle, EYE_Y, 0.115f, 0.050f, 2.3f, 0.033f, 0.005f,
+            (uint8_t)(BONE_EYE + side)
+        );
         helm_rivet(m, h, STEEL, sx * 1.03f, EYE_Y + 0.066f, 0.019f);
         helm_rivet(m, h, STEEL, sx * 1.03f, EYE_Y - 0.066f, 0.019f);
         // breathing holes
@@ -295,8 +391,9 @@ void knight_bucket_helmet_build(mesh_t* m) {
 
 //=== torso ===================================================================
 static const lathe_t torso[] = {
-    { 0.52f, 0.0f, 0.0f, 0 }, { 0.525f, 0.18f, 0.15f, 0 }, { 0.60f, 0.215f, 0.180f, 0.004f }, { 0.70f, 0.240f, 0.205f, 0.010f },
-    { 0.79f, 0.245f, 0.205f, 0.008f }, { 0.88f, 0.215f, 0.170f, 0 }, { 0.95f, 0.15f, 0.13f, 0 }, { 1.0f, 0.12f, 0.12f, 0 },
+    { 0.52f, 0.0f, 0.0f, 0 }, { 0.525f, 0.18f, 0.15f, 0 }, { 0.60f, 0.215f, 0.180f, 0.004f },
+    { 0.70f, 0.240f, 0.205f, 0.010f }, { 0.79f, 0.245f, 0.205f, 0.008f }, { 0.88f, 0.215f, 0.170f, 0 },
+    { 0.95f, 0.15f, 0.13f, 0 }, { 1.0f, 0.12f, 0.12f, 0 },
 };
 #define TORSO_POWER (2.3f)
 
@@ -309,7 +406,8 @@ static float torso_z(float x, float y) {
         ko[i] = (knot_t){ torso[i].y, torso[i].z };
     }
     const float u = fminf(fabsf(x) / curve(kx, COUNTOF(kx), y), 1.0f);
-    return curve(ko, COUNTOF(ko), y) + curve(kz, COUNTOF(kz), y) * powf(1.0f - powf(u, TORSO_POWER), 1.0f / TORSO_POWER);
+    return curve(ko, COUNTOF(ko), y)
+        + curve(kz, COUNTOF(kz), y) * powf(1.0f - powf(u, TORSO_POWER), 1.0f / TORSO_POWER);
 }
 
 // a flat block on the chest, bent along the torso
@@ -356,7 +454,11 @@ static void build_torso(mesh_t* m) {
     const style_t gold = trim(GOLD);
     mesh_hoop(m, cloth(LEATHER), vec3(0, 0.555f, 0), 0.207f, 0.175f, 0.020f, 0.036f, 5, BONE_HIPS);
     mesh_blob(m, gold, mat44_translation(0, 0.555f, 0.192f), vec3(0.052f, 0.046f, 0.018f), 5, 5, 8, BONE_HIPS);
-    mesh_blob(m, cloth(LEATHER), vm_mul(euler44(vec3(0, 0.95f, 0)), mat44_translation(0.185f, 0.50f, 0.115f)), vec3(0.052f, 0.052f, 0.034f), 4, 3.5f, 10, BONE_HIPS);
+    mesh_blob(
+        m, cloth(LEATHER),
+        vm_mul(euler44(vec3(0, 0.95f, 0)), mat44_translation(0.185f, 0.50f, 0.115f)),
+        vec3(0.052f, 0.052f, 0.034f), 4, 3.5f, 10, BONE_HIPS
+    );
 
     // tabard skirt follows the thighs
     enum { ROWS = 10, SEGS = 40 };
@@ -370,10 +472,14 @@ static void build_torso(mesh_t* m) {
         for (int s = 0; s < SEGS; s++) {
             const float a = 2.0f * VECMATH_PI * (float)s / SEGS;
             const float ruffle = 1.0f + 0.045f * d * cosf(a * 8.0f);
-            const float rx = vm_lerp(0.195f, 0.275f, d) * ruffle - shrink, rz = vm_lerp(0.165f, 0.235f, d) * ruffle - shrink;
+            const float rx = vm_lerp(0.195f, 0.275f, d) * ruffle - shrink;
+            const float rz = vm_lerp(0.165f, 0.235f, d) * ruffle - shrink;
             const float x = cosf(a) * rx, z = sinf(a) * rz;
             v[r * SEGS + s] = (pvert_t){
-                vec3(x, vm_lerp(0.555f, 0.335f, d), z), BONE_HIPS, x > 0 ? BONE_LEG : BONE_LEG_R, 0.65f * d * vm_smoothstep(0.0f, 0.12f, fabsf(x)),
+                .p = vec3(x, vm_lerp(0.555f, 0.335f, d), z),
+                .b0 = BONE_HIPS,
+                .b1 = x > 0 ? BONE_LEG : BONE_LEG_R,
+                .w = 0.65f * d * vm_smoothstep(0.0f, 0.12f, fabsf(x)),
             };
         }
     }
@@ -382,13 +488,17 @@ static void build_torso(mesh_t* m) {
 
 //=== limbs ===================================================================
 static ring_t limb_ring(vec3_t p, float r, uint8_t b0, uint8_t b1, float w) {
-    return (ring_t){ p, vec3(r, 0, 0), vec3(0, 0, r), 2, b0, b1, w };
+    return (ring_t){ .c = p, .u = vec3(r, 0, 0), .v = vec3(0, 0, r), .power = 2, .b0 = b0, .b1 = b1, .w = w };
 }
 
 static void build_limbs(mesh_t* m, int side) {
     const float sx = side ? -1.0f : 1.0f;
-    const uint8_t arm = (uint8_t)(BONE_ARM + side), fore = (uint8_t)(BONE_FOREARM + side), hand = (uint8_t)(BONE_HAND + side);
-    const uint8_t leg = (uint8_t)(BONE_LEG + side), shin = (uint8_t)(BONE_SHIN + side), foot = (uint8_t)(BONE_FOOT + side);
+    const uint8_t arm = (uint8_t)(BONE_ARM + side);
+    const uint8_t fore = (uint8_t)(BONE_FOREARM + side);
+    const uint8_t hand = (uint8_t)(BONE_HAND + side);
+    const uint8_t leg = (uint8_t)(BONE_LEG + side);
+    const uint8_t shin = (uint8_t)(BONE_SHIN + side);
+    const uint8_t foot = (uint8_t)(BONE_FOOT + side);
 
     // chainmail sleeve and trousers with smooth skinning across the joint
     enum { N = 16 };
@@ -396,19 +506,28 @@ static void build_limbs(mesh_t* m, int side) {
     for (int i = 0; i < N; i++) {
         const float t = (float)i / (N - 1);
         const float y = vm_lerp(joint_arm.y + 0.02f, joint_wrist.y, t);
-        rings[i] = limb_ring(vec3(sx * joint_arm.x, y, 0), vm_lerp(0.075f, 0.058f, t), arm, fore, vm_smoothstep(joint_elbow.y + 0.06f, joint_elbow.y - 0.06f, y));
+        rings[i] = limb_ring(
+            vec3(sx * joint_arm.x, y, 0), vm_lerp(0.075f, 0.058f, t), arm, fore,
+            vm_smoothstep(joint_elbow.y + 0.06f, joint_elbow.y - 0.06f, y)
+        );
     }
     mesh_tube(m, cloth(MAIL), rings, N, 18, 0, false);
     for (int i = 0; i < N; i++) {
         const float t = (float)i / (N - 1);
         const float y = vm_lerp(joint_leg.y + 0.02f, joint_ankle.y, t);
-        rings[i] = limb_ring(vec3(sx * joint_leg.x, y, 0), vm_lerp(0.095f, 0.07f, t), leg, shin, vm_smoothstep(joint_knee.y + 0.06f, joint_knee.y - 0.06f, y));
+        rings[i] = limb_ring(
+            vec3(sx * joint_leg.x, y, 0), vm_lerp(0.095f, 0.07f, t), leg, shin,
+            vm_smoothstep(joint_knee.y + 0.06f, joint_knee.y - 0.06f, y)
+        );
     }
     mesh_tube(m, cloth(MAIL), rings, N, 18, 0, false);
 
     // pauldrons, and a round shoulder below
     const uint8_t pauldron = (uint8_t)(BONE_PAULDRON + side);
-    mesh_blob(m, cloth(MAIL), mat44_translation(sx * joint_arm.x, joint_arm.y, 0), vec3(0.080f, 0.080f, 0.080f), 2, 2, 12, arm);
+    mesh_blob(
+        m, cloth(MAIL), mat44_translation(sx * joint_arm.x, joint_arm.y, 0),
+        vec3(0.080f, 0.080f, 0.080f), 2, 2, 12, arm
+    );
     for (int layer = 0; layer < 2; layer++) {
         const float s = layer ? 1.0f : 0.90f, y = layer ? 0.885f : 0.835f;
         ring_t dome[12];
@@ -418,7 +537,14 @@ static void build_limbs(mesh_t* m, int side) {
             const float r = i == 11 ? 0 : cosf(a);
             const vec3_t axis = vm_normalize(vec3(sx * 0.42f, 1, 0));
             const vec3_t u = vm_normalize(vm_cross(axis, vec3(0, 0, 1)));
-            dome[i] = (ring_t){ mad3(vec3(sx * 0.285f, y, 0), axis, 0.115f * s * sinf(a + (i == 11 ? 0.25f : 0))), vm_mul(u, 0.132f * s * r), vec3(0, 0, 0.145f * s * r), 2.2f, pauldron, pauldron, 0 };
+            dome[i] = (ring_t){
+                .c = mad3(vec3(sx * 0.285f, y, 0), axis, 0.115f * s * sinf(a + (i == 11 ? 0.25f : 0))),
+                .u = vm_mul(u, 0.132f * s * r),
+                .v = vec3(0, 0, 0.145f * s * r),
+                .power = 2.2f,
+                .b0 = pauldron,
+                .b1 = pauldron,
+            };
             colors[i] = i < 2 ? GOLD : STEEL;
         }
         mesh_tube(m, metal(STEEL), dome, 12, 28, colors, false);
@@ -426,30 +552,55 @@ static void build_limbs(mesh_t* m, int side) {
 
     // gauntlet: flared cuff on the forearm, fist and thumb on the hand
     const lathe_t cuff[] = {
-        { 0.485f, 0.0f, 0.0f, 0 }, { 0.487f, 0.066f, 0.066f, 0 }, { 0.55f, 0.074f, 0.074f, 0 }, { 0.62f, 0.092f, 0.092f, 0 }, { 0.635f, 0.092f, 0.092f, 0 }, { 0.63f, 0.05f, 0.05f, 0 },
+        { 0.485f, 0.0f, 0.0f, 0 }, { 0.487f, 0.066f, 0.066f, 0 }, { 0.55f, 0.074f, 0.074f, 0 },
+        { 0.62f, 0.092f, 0.092f, 0 }, { 0.635f, 0.092f, 0.092f, 0 }, { 0.63f, 0.05f, 0.05f, 0 },
     };
     lathe(m, metal(STEEL), sx * joint_wrist.x, cuff, COUNTOF(cuff), 2, fore);
     mesh_hoop(m, trim(GOLD), vec3(sx * joint_wrist.x, 0.625f, 0), 0.093f, 0.093f, 0.010f, 0.014f, 2, fore);
     mesh_blob(m, metal(STEEL_D), mat44_translation(0, 0, 0.005f), vec3(0.066f, 0.066f, 0.074f), 3, 3, 14, hand);
-    mesh_blob(m, metal(STEEL_D), mat44_translation(-sx * 0.05f, 0.028f, 0.045f), vec3(0.028f, 0.026f, 0.042f), 2, 2, 10, hand);
+    mesh_blob(
+        m, metal(STEEL_D), mat44_translation(-sx * 0.05f, 0.028f, 0.045f),
+        vec3(0.028f, 0.026f, 0.042f), 2, 2, 10, hand
+    );
 
     // greave, knee cop, boot and sole
     const lathe_t greave[] = {
-        { 0.09f, 0.0f, 0.0f, 0 }, { 0.092f, 0.086f, 0.088f, 0 }, { 0.16f, 0.084f, 0.088f, 0 }, { 0.24f, 0.098f, 0.102f, 0.004f }, { 0.262f, 0.098f, 0.102f, 0.004f }, { 0.258f, 0.05f, 0.05f, 0 },
+        { 0.09f, 0.0f, 0.0f, 0 }, { 0.092f, 0.086f, 0.088f, 0 }, { 0.16f, 0.084f, 0.088f, 0 },
+        { 0.24f, 0.098f, 0.102f, 0.004f }, { 0.262f, 0.098f, 0.102f, 0.004f },
+        { 0.258f, 0.05f, 0.05f, 0 },
     };
     lathe(m, metal(STEEL), sx * joint_ankle.x, greave, COUNTOF(greave), 2, shin);
-    mesh_blob(m, trim(GOLD), mat44_translation(sx * joint_knee.x, joint_knee.y - 0.005f, 0.075f), vec3(0.054f, 0.054f, 0.040f), 2, 2, 12, shin);
+    mesh_blob(
+        m, trim(GOLD), mat44_translation(sx * joint_knee.x, joint_knee.y - 0.005f, 0.075f),
+        vec3(0.054f, 0.054f, 0.040f), 2, 2, 12, shin
+    );
     enum { B = 14 };
     ring_t boot[B];
-    static const knot_t boot_h[] = { { 0, 0.0f }, { 0.04f, 0.045f }, { 0.12f, 0.068f }, { 0.4f, 0.075f }, { 0.65f, 0.060f }, { 0.88f, 0.046f }, { 0.97f, 0.025f }, { 1, 0.0f } };
-    static const knot_t boot_w[] = { { 0, 0.0f }, { 0.04f, 0.050f }, { 0.12f, 0.076f }, { 0.4f, 0.086f }, { 0.7f, 0.098f }, { 0.88f, 0.080f }, { 0.97f, 0.044f }, { 1, 0.0f } };
+    static const knot_t boot_h[] = {
+        { 0, 0.0f }, { 0.04f, 0.045f }, { 0.12f, 0.068f }, { 0.4f, 0.075f }, { 0.65f, 0.060f },
+        { 0.88f, 0.046f }, { 0.97f, 0.025f }, { 1, 0.0f },
+    };
+    static const knot_t boot_w[] = {
+        { 0, 0.0f }, { 0.04f, 0.050f }, { 0.12f, 0.076f }, { 0.4f, 0.086f }, { 0.7f, 0.098f },
+        { 0.88f, 0.080f }, { 0.97f, 0.044f }, { 1, 0.0f },
+    };
     for (int i = 0; i < B; i++) {
         const float t = 0.5f - 0.5f * cosf(VECMATH_PI * (float)i / (B - 1));
         const float h = curve(boot_h, COUNTOF(boot_h), t);
-        boot[i] = (ring_t){ vec3(sx * joint_ankle.x, 0.022f + h, vm_lerp(-0.105f, 0.205f, t)), vec3(curve(boot_w, COUNTOF(boot_w), t), 0, 0), vec3(0, h, 0), 2.6f, foot, foot, 0 };
+        boot[i] = (ring_t){
+            .c = vec3(sx * joint_ankle.x, 0.022f + h, vm_lerp(-0.105f, 0.205f, t)),
+            .u = vec3(curve(boot_w, COUNTOF(boot_w), t), 0, 0),
+            .v = vec3(0, h, 0),
+            .power = 2.6f,
+            .b0 = foot,
+            .b1 = foot,
+        };
     }
     mesh_tube(m, metal(STEEL_D), boot, B, 20, 0, false);
-    mesh_blob(m, cloth(LEATHER), mat44_translation(sx * joint_ankle.x, 0.017f, 0.05f), vec3(0.095f, 0.017f, 0.158f), 2.8f, 5, 14, foot);
+    mesh_blob(
+        m, cloth(LEATHER), mat44_translation(sx * joint_ankle.x, 0.017f, 0.05f),
+        vec3(0.095f, 0.017f, 0.158f), 2.8f, 5, 14, foot
+    );
 }
 
 //=== weapons =================================================================
@@ -457,12 +608,16 @@ static void build_sword(mesh_t* m) {
     // blade along +Y, edges along Z
     const uint8_t b = BONE_HAND_R;
     #define SWORD_RING(y, x, z, p) { { 0, y, 0 }, { x, 0, 0 }, { 0, 0, z }, p, b, b, 0 }
-    const ring_t grip[] = { SWORD_RING(-0.12f, 0.024f, 0.028f, 2), SWORD_RING(-0.02f, 0.028f, 0.032f, 2), SWORD_RING(0.09f, 0.024f, 0.028f, 2) };
+    const ring_t grip[] = {
+        SWORD_RING(-0.12f, 0.024f, 0.028f, 2), SWORD_RING(-0.02f, 0.028f, 0.032f, 2),
+        SWORD_RING(0.09f, 0.024f, 0.028f, 2),
+    };
     mesh_tube(m, cloth(LEATHER), grip, COUNTOF(grip), 12, 0, false);
     // superellipse power 1 is a diamond
     const ring_t blade[] = {
-        SWORD_RING(0.09f, 0.022f, 0.058f, 1), SWORD_RING(0.12f, 0.022f, 0.058f, 1), SWORD_RING(0.50f, 0.020f, 0.066f, 1),
-        SWORD_RING(0.72f, 0.018f, 0.070f, 1), SWORD_RING(0.90f, 0.0f, 0.0f, 1),
+        SWORD_RING(0.09f, 0.022f, 0.058f, 1), SWORD_RING(0.12f, 0.022f, 0.058f, 1),
+        SWORD_RING(0.50f, 0.020f, 0.066f, 1), SWORD_RING(0.72f, 0.018f, 0.070f, 1),
+        SWORD_RING(0.90f, 0.0f, 0.0f, 1),
     };
     #undef SWORD_RING
     style_t st = metal(BLADE);
@@ -483,7 +638,8 @@ static float shield_z(float x, float y) {
 static void build_shield(mesh_t* m) {
     // heater shape facing +Z, defined by its half width over the height
     static const knot_t half_width[] = {
-        { -0.36f, 0.0f }, { -0.33f, 0.055f }, { -0.25f, 0.135f }, { -0.12f, 0.208f }, { 0.02f, 0.240f }, { 0.20f, 0.245f }, { 0.27f, 0.240f },
+        { -0.36f, 0.0f }, { -0.33f, 0.055f }, { -0.25f, 0.135f }, { -0.12f, 0.208f },
+        { 0.02f, 0.240f }, { 0.20f, 0.245f }, { 0.27f, 0.240f },
     };
     enum { SIDE = 20, TOP = 12, SEGS = 2 * SIDE + TOP, ROWS = 11 };
     vec3_t outline[SEGS];
@@ -502,8 +658,10 @@ static void build_shield(mesh_t* m) {
     }
     // scale, z offset and color of the concentric loops, front to back
     static const struct { float s, z; uint32_t c; } loops[ROWS] = {
-        { 0.0f, 0, BLUE }, { 0.3f, 0, BLUE }, { 0.6f, 0, BLUE }, { 0.86f, 0, STEEL }, { 0.87f, 0.018f, STEEL }, { 0.93f, 0.024f, STEEL },
-        { 0.985f, 0.018f, STEEL }, { 1.0f, 0, STEEL }, { 0.985f, -0.022f, LEATHER }, { 0.6f, -0.022f, LEATHER }, { 0.0f, -0.022f, LEATHER },
+        { 0.0f, 0, BLUE }, { 0.3f, 0, BLUE }, { 0.6f, 0, BLUE }, { 0.86f, 0, STEEL },
+        { 0.87f, 0.018f, STEEL }, { 0.93f, 0.024f, STEEL }, { 0.985f, 0.018f, STEEL },
+        { 1.0f, 0, STEEL }, { 0.985f, -0.022f, LEATHER }, { 0.6f, -0.022f, LEATHER },
+        { 0.0f, -0.022f, LEATHER },
     };
     pvert_t v[ROWS * SEGS];
     uint32_t colors[ROWS];
@@ -527,12 +685,20 @@ static void build_shield(mesh_t* m) {
             const float x = axis ? vm_lerp(-0.195f, 0.195f, t) : 0.0f, y = axis ? 0.06f : vm_lerp(-0.285f, 0.235f, t);
             const float w = 0.034f + 0.022f * powf(fabsf(2.0f * t - 1.0f), 3.0f);   // flared ends
             bar[i] = (ring_t){
-                vec3(x, y, shield_z(x, y)), axis ? vec3(0, w, 0) : vec3(w, 0, 0), vec3(0, 0, 0.012f), 5, BONE_SHIELD, BONE_SHIELD, 0,
+                .c = vec3(x, y, shield_z(x, y)),
+                .u = axis ? vec3(0, w, 0) : vec3(w, 0, 0),
+                .v = vec3(0, 0, 0.012f),
+                .power = 5,
+                .b0 = BONE_SHIELD,
+                .b1 = BONE_SHIELD,
             };
         }
         mesh_tube(m, trim(GOLD), bar, N, 16, 0, false);
     }
-    mesh_blob(m, trim(GOLD), mat44_translation(0, 0.06f, shield_z(0, 0.06f) + 0.005f), vec3(0.066f, 0.066f, 0.036f), 2, 2, 14, BONE_SHIELD);
+    mesh_blob(
+        m, trim(GOLD), mat44_translation(0, 0.06f, shield_z(0, 0.06f) + 0.005f),
+        vec3(0.066f, 0.066f, 0.036f), 2, 2, 14, BONE_SHIELD
+    );
 }
 
 void knight_mesh_build(mesh_t* m) {

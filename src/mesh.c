@@ -8,10 +8,16 @@
 #define MAX_PART_TRIS (MAX_PART_VERTS * 2)
 
 float curve(const knot_t* k, int num, float x) {
-    if (x <= k[0].x) { return k[0].y; }
-    if (x >= k[num-1].x) { return k[num-1].y; }
+    if (x <= k[0].x) {
+        return k[0].y;
+    }
+    if (x >= k[num-1].x) {
+        return k[num-1].y;
+    }
     int i = 0;
-    while (x > k[i+1].x) { i++; }
+    while (x > k[i+1].x) {
+        i++;
+    }
     #define SLOPE(j) ((k[(j)+1].y - k[j].y) / (k[(j)+1].x - k[j].x))
     const float d = SLOPE(i);
     const float dp = i > 0 ? SLOPE(i-1) : d;
@@ -24,7 +30,9 @@ float curve(const knot_t* k, int num, float x) {
     return (2*t3-3*t2+1)*k[i].y + (t3-2*t2+t)*h*m0 + (-2*t3+3*t2)*k[i+1].y + (t3-t2)*h*m1;
 }
 
-static float spow(float v, float e) { return copysignf(powf(fabsf(v), e), v); }
+static float spow(float v, float e) {
+    return copysignf(powf(fabsf(v), e), v);
+}
 
 vec3_t superellipse(vec3_t c, vec3_t u, vec3_t v, float power, float angle) {
     const float e = 2.0f / power;
@@ -32,7 +40,9 @@ vec3_t superellipse(vec3_t c, vec3_t u, vec3_t v, float power, float angle) {
 }
 
 // NOTE: lroundf() is slow in WASM
-int8_t mesh_pack_snorm(float v) { return (int8_t)(vm_clamp(v, -1.0f, 1.0f) * 127.0f + copysignf(0.5f, v)); }
+int8_t mesh_pack_snorm(float v) {
+    return (int8_t)(vm_clamp(v, -1.0f, 1.0f) * 127.0f + copysignf(0.5f, v));
+}
 
 uint32_t mesh_pack_color(uint32_t rgb) {
     return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
@@ -51,11 +61,18 @@ void mesh_reserve(mesh_t* m, int num_verts, int num_indices) {
 }
 
 static int mesh_lod;
-void mesh_set_lod(int lod) { mesh_lod = lod; }
+void mesh_set_lod(int lod) {
+    mesh_lod = lod;
+}
 
-static bool same_pos(vec3_t a, vec3_t b) { return vm_length(vm_sub(a, b)) < 1e-5f; }
+static bool same_pos(vec3_t a, vec3_t b) {
+    return vm_length(vm_sub(a, b)) < 1e-5f;
+}
 
-static void build_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, const uint32_t* row_colors, bool closed) {
+static void build_grid(
+    mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, const uint32_t* row_colors,
+    bool closed
+) {
     static pvert_t verts[MAX_PART_VERTS];
     static int weld[MAX_PART_VERTS];
     static int head[MAX_PART_VERTS];
@@ -71,8 +88,12 @@ static void build_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int se
     for (int r = 0; r < rows; r++) {
         const int base = r * segs;
         bool pole = true;
-        for (int s = 1; s < segs; s++) { pole = pole && same_pos(v[base].p, v[base + s].p); }
-        for (int s = 0; s < segs; s++) { weld[base + s] = pole ? base : base + s; }
+        for (int s = 1; s < segs; s++) {
+            pole = pole && same_pos(v[base].p, v[base + s].p);
+        }
+        for (int s = 0; s < segs; s++) {
+            weld[base + s] = pole ? base : base + s;
+        }
     }
     int num_tris = 0;
     #define TRI(a, b, c, col) { \
@@ -97,12 +118,19 @@ static void build_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int se
             verts[center] = verts[base];
             weld[center] = (weld[base + 1] == base) ? base : center;
             vec3_t sum = { 0, 0, 0 };
-            for (int s = 0; s < segs; s++) { sum = vm_add(sum, v[base + s].p); }
-            if (weld[center] == center) { verts[center].p = vm_mul(sum, 1.0f / (float)segs); }
+            for (int s = 0; s < segs; s++) {
+                sum = vm_add(sum, v[base + s].p);
+            }
+            if (weld[center] == center) {
+                verts[center].p = vm_mul(sum, 1.0f / (float)segs);
+            }
             for (int s = 0; s < segs; s++) {
                 const int s1 = (s + 1) % segs;
-                if (cap) { TRI(base + s, base + s1, center, col); }
-                else     { TRI(base + s1, base + s, center, col); }
+                if (cap) {
+                    TRI(base + s, base + s1, center, col);
+                } else {
+                    TRI(base + s1, base + s, center, col);
+                }
             }
         }
     }
@@ -116,19 +144,30 @@ static void build_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int se
         const vec3_t normal = vm_cross(vm_sub(b, o), vm_sub(c, o));
         volume += vm_dot(vm_sub(a, o), normal);
     }
-    for (int i = 0; i < num_verts; i++) { head[i] = -1; }
+    for (int i = 0; i < num_verts; i++) {
+        head[i] = -1;
+    }
     for (int i = 0; i < num_tris; i++) {
-        if (volume < 0) { const int t = tris[i].i[1]; tris[i].i[1] = tris[i].i[2]; tris[i].i[2] = t; }
+        if (volume < 0) {
+            const int t = tris[i].i[1];
+            tris[i].i[1] = tris[i].i[2];
+            tris[i].i[2] = t;
+        }
         const vec3_t a = verts[tris[i].i[0]].p, b = verts[tris[i].i[1]].p, c = verts[tris[i].i[2]].p;
         tris[i].n = vm_cross(vm_sub(b, a), vm_sub(c, a));
-        for (int j = 0; j < 3; j++) { next[i*3 + j] = head[tris[i].i[j]]; head[tris[i].i[j]] = i*3 + j; }
+        for (int j = 0; j < 3; j++) {
+            next[i*3 + j] = head[tris[i].i[j]];
+            head[tris[i].i[j]] = i*3 + j;
+        }
     }
 
     // Triangles only share a vertex when everything is identical, the normal and color may differ.
     // All output vertices created from the same grid vertex are in a linked list.
     mesh_reserve(m, num_tris * 3, num_tris * 3);
     const int base = m->num_verts;
-    for (int i = 0; i < num_verts; i++) { first_out[i] = -1; }
+    for (int i = 0; i < num_verts; i++) {
+        first_out[i] = -1;
+    }
     for (int i = 0; i < num_tris; i++) {
         const vec3_t fn = vm_normalize(tris[i].n);
         for (int j = 0; j < 3; j++) {
@@ -137,19 +176,27 @@ static void build_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int se
             for (int e = head[tris[i].i[j]]; e >= 0; e = next[e]) {
                 const vec3_t tn = tris[e / 3].n;
                 on = vm_add(on, tn);
-                if (vm_dot(vm_normalize(tn), fn) >= st.crease) { n = vm_add(n, tn); }
+                if (vm_dot(vm_normalize(tn), fn) >= st.crease) {
+                    n = vm_add(n, tn);
+                }
             }
-            n = vm_normalize(n); on = vm_normalize(on);
+            n = vm_normalize(n);
+            on = vm_normalize(on);
             const vertex_t vtx = {
                 .pos = { pv->p.x, pv->p.y, pv->p.z },
                 .normal = { mesh_pack_snorm(n.x), mesh_pack_snorm(n.y), mesh_pack_snorm(n.z), 0 },
-                .outline = { mesh_pack_snorm(on.x), mesh_pack_snorm(on.y), mesh_pack_snorm(on.z), mesh_pack_snorm(st.outline) },
+                .outline = {
+                    mesh_pack_snorm(on.x), mesh_pack_snorm(on.y), mesh_pack_snorm(on.z),
+                    mesh_pack_snorm(st.outline),
+                },
                 .color = mesh_pack_color(tris[i].color),
                 .skin = { pv->b0, pv->b1, (uint8_t)lroundf(vm_clamp(pv->w, 0.0f, 1.0f) * 255.0f), (uint8_t)st.mat },
             };
             int* first = &first_out[tris[i].i[j]];
             int index = *first;
-            while (index >= 0 && memcmp(&m->verts[base + index], &vtx, sizeof(vtx)) != 0) { index = next_out[index]; }
+            while (index >= 0 && memcmp(&m->verts[base + index], &vtx, sizeof(vtx)) != 0) {
+                index = next_out[index];
+            }
             if (index < 0) {
                 index = m->num_verts++ - base;
                 m->verts[base + index] = vtx;
@@ -174,20 +221,28 @@ void mesh_grid(mesh_t* m, style_t st, const pvert_t* v, int rows, int segs, cons
         lo = vec3(fminf(lo.x, p.x), fminf(lo.y, p.y), fminf(lo.z, p.z));
         hi = vec3(fmaxf(hi.x, p.x), fmaxf(hi.y, p.y), fmaxf(hi.z, p.z));
     }
-    if (vm_length(vm_sub(hi, lo)) < (mesh_lod == 1 ? 0.06f : 0.10f)) { return; }
+    if (vm_length(vm_sub(hi, lo)) < (mesh_lod == 1 ? 0.06f : 0.10f)) {
+        return;
+    }
     // only use some of the rows and segments, the first and last row always remain
     static pvert_t lod_verts[MAX_PART_VERTS];
     static uint32_t lod_colors[MAX_PART_VERTS];
-    const int div = mesh_lod == 1 ? 2 : 4, min_rows = (closed ? 8 : 5) - (mesh_lod - 1), min_segs = mesh_lod == 1 ? 6 : 5;
+    const int div = mesh_lod == 1 ? 2 : 4;
+    const int min_rows = (closed ? 8 : 5) - (mesh_lod - 1);
+    const int min_segs = mesh_lod == 1 ? 6 : 5;
     const int num_rows = rows <= min_rows ? rows : (rows / div > min_rows ? rows / div : min_rows);
     const int num_segs = segs <= min_segs ? segs : (segs / div > min_segs ? segs / div : min_segs);
     for (int r = 0; r < num_rows; r++) {
         const int row = closed ? r * rows / num_rows : (r * (rows - 1) + (num_rows - 1) / 2) / (num_rows - 1);
         lod_colors[r] = row_colors ? row_colors[row] : st.color;
-        for (int s = 0; s < num_segs; s++) { lod_verts[r * num_segs + s] = v[row * segs + s * segs / num_segs]; }
+        for (int s = 0; s < num_segs; s++) {
+            lod_verts[r * num_segs + s] = v[row * segs + s * segs / num_segs];
+        }
     }
     // fewer hard edges, because these need more vertices
-    if (mesh_lod > 1) { st.crease = fminf(st.crease, 0.3f); }
+    if (mesh_lod > 1) {
+        st.crease = fminf(st.crease, 0.3f);
+    }
     build_grid(m, st, lod_verts, num_rows, num_segs, lod_colors, closed);
 }
 
@@ -198,7 +253,12 @@ void mesh_tube(mesh_t* m, style_t st, const ring_t* rings, int num, int segs, co
         const ring_t* ring = &rings[r];
         for (int s = 0; s < segs; s++) {
             const float a = 2.0f * VECMATH_PI * (float)s / (float)segs;
-            v[r*segs + s] = (pvert_t){ superellipse(ring->c, ring->u, ring->v, ring->power, a), ring->b0, ring->b1, ring->w };
+            v[r*segs + s] = (pvert_t){
+                .p = superellipse(ring->c, ring->u, ring->v, ring->power, a),
+                .b0 = ring->b0,
+                .b1 = ring->b1,
+                .w = ring->w,
+            };
         }
     }
     mesh_grid(m, st, v, num, segs, row_colors, closed);
@@ -214,20 +274,29 @@ void mesh_blob(mesh_t* m, style_t st, mat44_t xf, vec3_t half, float pow_xz, flo
             .c = vec3_transform_coord(vec3(0, half.y * spow(sinf(a), 2.0f / pow_y), 0), xf),
             .u = vec3_transform_normal(vec3(half.x * r, 0, 0), xf),
             .v = vec3_transform_normal(vec3(0, 0, half.z * r), xf),
-            .power = pow_xz, .b0 = bone, .b1 = bone,
+            .power = pow_xz,
+            .b0 = bone,
+            .b1 = bone,
         };
     }
     mesh_tube(m, st, rings, res + 1, res * 2, 0, false);
 }
 
-void mesh_hoop(mesh_t* m, style_t st, vec3_t c, float rx, float rz, float half_w, float half_h, float power, uint8_t bone) {
+void mesh_hoop(
+    mesh_t* m, style_t st, vec3_t c, float rx, float rz, float half_w, float half_h, float power,
+    uint8_t bone
+) {
     ring_t rings[40];
     for (int i = 0; i < COUNTOF(rings); i++) {
         const float a = 2.0f * VECMATH_PI * (float)i / (float)COUNTOF(rings);
         const vec3_t n = vm_normalize(vec3(cosf(a) / rx, 0, sinf(a) / rz));
         rings[i] = (ring_t){
-            .c = vm_add(c, vec3(rx * cosf(a), 0, rz * sinf(a))), .u = vm_mul(n, half_w), .v = vec3(0, half_h, 0),
-            .power = power, .b0 = bone, .b1 = bone,
+            .c = vm_add(c, vec3(rx * cosf(a), 0, rz * sinf(a))),
+            .u = vm_mul(n, half_w),
+            .v = vec3(0, half_h, 0),
+            .power = power,
+            .b0 = bone,
+            .b1 = bone,
         };
     }
     mesh_tube(m, st, rings, COUNTOF(rings), 10, 0, true);
