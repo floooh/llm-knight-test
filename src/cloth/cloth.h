@@ -1,0 +1,54 @@
+// LLM maintained
+#pragma once
+// Cloth simulation on the GPU, for many pieces of cloth with the same size and rest shape.
+#include "sokol_gfx.h"
+#include "base/common.h"
+
+#define CLOTH_TILES_X (32)          // pieces per row in the position texture
+#define CLOTH_MAX_CAPSULES (8)
+
+// the cloth collides with these, it's a sphere when both ends are the same
+typedef struct {
+    vec3_t a, b;
+    float radius;
+} cloth_capsule_t;
+
+// what a single piece of cloth needs to know about the world
+typedef struct {
+    mat44_t xf;                     // from rest shape to world space, the first row is attached to it
+    vec3_t accel;                   // additional acceleration
+    float time;                     // for the wind
+    cloth_capsule_t capsules[CLOTH_MAX_CAPSULES];
+    struct { vec3_t pos, vel; float yaw_vel; } motion;      // of the owner, only for the simple version
+} cloth_piece_t;
+
+typedef struct {
+    int cols, rows;
+    int max_pieces;
+    int num_capsules;               // per piece
+    const vec3_t* rest;             // rows * cols points
+    // Doesn't simulate the cloth, this is also the fallback when the GPU can't render to float textures.
+    bool simple;
+} cloth_desc_t;
+
+typedef struct {
+    cloth_desc_t desc;
+    int width, height;              // of the position textures
+    // current and previous positions, and one for ping-ponging
+    struct { sg_view tex, attachment; } pos[3];
+    int cur, prev;
+    int first_reset;                // pieces starting here need a reset...
+    int first_still;                // ...and these had a reset in the last update
+    float prev_dt;
+    sg_view rest_tex, data_tex;
+    sg_image upload_img;            // data of all pieces, or their positions in the simple version
+    vec4_t* upload;
+} cloth_t;
+
+void cloth_init(cloth_t* cloth, const cloth_desc_t* desc);
+// The piece 'first' and all following pieces start in the rest shape with the next update.
+void cloth_reset(cloth_t* cloth, int first);
+// Call once per frame outside of render passes.
+void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt);
+// Texture with the current positions, see cloth_vertex.glsl.
+sg_view cloth_texture(const cloth_t* cloth);

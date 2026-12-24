@@ -93,11 +93,14 @@ See the comment at the top of `src/app/main.c` for all args.
 - `src/render/`: generic renderer
   - `render.c`, `render.glsl`: render passes, shadow map, static meshes and sky
   - `common.glsl`, `toon.glsl`: shared shader code, also for the knights and the ground
+- `src/cloth/`: cloth simulation on the GPU
+  - `cloth.c`, `cloth.glsl`: the simulation, for many pieces of cloth at once
+  - `cloth_mesh.c`, `cloth_vertex.glsl`: drawing the cloth
 - `src/knight/`
   - `knight.c`: animation, IK and plume physics
   - `knight_mesh.c`: knight and helmet meshes
   - `knight_render.c`, `knight.glsl`: instanced rendering, crowd shadows and sword trail
-  - `cape.c`, `cape.glsl`: capes, the cloth is simulated on the GPU
+  - `cape.c`: shape of the cape, and how it collides with the body
 - `src/scenery/`
   - `scene_mesh.c`: trees, rocks and grass
   - `scene_render.c`, `ground.glsl`: draws the scenery and the ground

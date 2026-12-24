@@ -34,6 +34,7 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   | drawing | `gfx` | what is visible, and in which order it's drawn |
   | game | `game` | crowd, AI, demo mode |
   | content | `knight`, `scenery` | simulation, meshes and drawing of one kind of thing |
+  | systems | `cloth` | generic simulation and animation |
   | renderer | `render` | render passes, pipelines and shared shader code |
   | building blocks | `procgen` | |
   | base | `base` | |
@@ -57,9 +58,10 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
 - Each shader has a list of its included files in `fibs.ts`, keep it in sync with the `@include`
   lines. Otherwise the shader isn't recompiled when an included file changes.
 - `common.glsl` uses the uniform block slots 0 and 1, and slot 0 for textures and samplers. All
-  shaders which include it must use other slots.
+  shaders which include it must use other slots. `cloth_vertex.glsl` uses texture slot 2 and
+  sampler slot 1.
 - The web version uses WebGL2: no compute shaders, no storage buffers. If a feature needs an
-  optional GPU capability, check for it and add a fallback (example: `cape_init()`).
+  optional GPU capability, check for it and add a fallback (example: `cloth_init()`).
 - No sokol validation errors or warnings in the log.
 
 ## C style

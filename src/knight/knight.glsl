@@ -1,43 +1,26 @@
 // LLM maintained
 @include ../render/common.glsl
 @include ../render/toon.glsl
+@include ../cloth/cloth_vertex.glsl
 
 // Skinning for the knights. The pose texture has a row for each knight with 3 texels per bone (a transposed
-// 4x3 matrix), the cape texture a tile with one position per cloth point, both are in world space.
+// 4x3 matrix, to world space).
 // NOTE: only has the vertex attributes which are needed by all shaders, GL drops unused
 // attributes, and sokol-gfx then warns that they are missing
 @block vs_knight
 @image_sample_type pose_tex unfilterable_float
 layout(binding=1) uniform texture2D pose_tex;
-@image_sample_type cape_tex unfilterable_float
-layout(binding=2) uniform texture2D cape_tex;
-@sampler_type data_smp nonfiltering
-layout(binding=1) uniform sampler data_smp;
 in vec3 pos;
 in uvec4 skin;
 in vec4 inst;       // x: index of the knight, yzw: tint color
 
-// keep in sync with cape.h
-const ivec2 CAPE_SIZE = ivec2(16, 14);
-const int CAPE_TILES_X = 32;
-
-vec3 cape_pos(ivec2 origin, ivec2 cr) {
-    return texelFetch(sampler2D(cape_tex, data_smp), origin + clamp(cr, ivec2(0), CAPE_SIZE - 1), 0).xyz;
-}
+const ivec2 CAPE_SIZE = ivec2(16, 14);  // keep in sync with cape.h
 
 // returns the world space position, and transforms the normal
 vec3 animate(inout vec3 n) {
     int knight = int(inst.x);
-    if (skin.x == 255u) {
-        // cape vertex, pos.x: distance from the center of the cloth, pos.y: side
-        ivec2 origin = ivec2(knight % CAPE_TILES_X, knight / CAPE_TILES_X) * CAPE_SIZE;
-        ivec2 cr = ivec2(int(skin.y) % CAPE_SIZE.x, int(skin.y) / CAPE_SIZE.x);
-        vec3 down = cape_pos(origin, cr + ivec2(0, 1)) - cape_pos(origin, cr - ivec2(0, 1));
-        vec3 side = cape_pos(origin, cr + ivec2(1, 0)) - cape_pos(origin, cr - ivec2(1, 0));
-        n = normalize(cross(down, side));
-        vec3 p = cape_pos(origin, cr) + n * pos.x;
-        n *= pos.y;
-        return p;
+    if (int(skin.x) == CLOTH_BONE) {
+        return cloth_vertex(knight, CAPE_SIZE, int(skin.y), pos, n);
     }
     vec4 rows[3];
     float w = float(skin.z) / 255.0;
@@ -55,6 +38,7 @@ vec3 animate(inout vec3 n) {
 @vs vs_knight_shadow
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_cloth
 @include_block vs_knight
 void main() {
     vec3 n = vec3(0.0);
@@ -66,6 +50,7 @@ void main() {
 @vs vs_knight_toon
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_cloth
 @include_block vs_knight
 @include_block vs_shadowpos
 in vec4 normal;
@@ -92,6 +77,7 @@ void main() {
 @glsl_options fixup_clipspace
 @include_block vs_common
 @include_block vs_outline_color
+@include_block vs_cloth
 @include_block vs_knight
 in vec4 onormal;
 in vec4 color0;
@@ -111,6 +97,7 @@ void main() {
 @vs vs_ground_shadow
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_cloth
 @include_block vs_knight
 out float shade;
 void main() {

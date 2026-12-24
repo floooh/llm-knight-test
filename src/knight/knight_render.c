@@ -4,11 +4,8 @@
 #include "knight/cape.h"
 #include "knight.glsl.h"
 
-// The current pose of a knight, one row in the pose texture (RGBA32F pixels):
-//  - 3 texels per bone (transposed 4x3 matrix)
-//  - points for the cape collision: hips, chest, head, left and right hip, knee and ankle
-//  - direction behind the back, w: time
-#define POSE_WIDTH (NUM_BONES * 3 + 10)
+// one row per knight in the pose texture: 3 texels per bone (transposed 4x3 matrix)
+#define POSE_WIDTH (NUM_BONES * 3)
 #define TRAIL_SUBDIV (6)
 #define TRAIL_MAX_VERTS (((TRAIL_SAMPLES - 1) * TRAIL_SUBDIV + 1) * 2)
 
@@ -161,31 +158,19 @@ void knight_render_init(void) {
 
 //=== update ==================================================================
 static void upload_poses(const knight_t* knights, int num) {
-    static texel_t poses[MAX_KNIGHTS * POSE_WIDTH];
-    texel_t* t = poses;
+    static vec4_t poses[MAX_KNIGHTS * POSE_WIDTH];
+    vec4_t* t = poses;
     for (int i = 0; i < num; i++) {
         const knight_t* k = &knights[i];
         for (int b = 0; b < NUM_BONES; b++) {
             const mat44_t* m = &k->skin[b];
-            *t++ = (texel_t){ m->x.x, m->y.x, m->z.x, m->w.x };
-            *t++ = (texel_t){ m->x.y, m->y.y, m->z.y, m->w.y };
-            *t++ = (texel_t){ m->x.z, m->y.z, m->z.z, m->w.z };
+            *t++ = vec4(m->x.x, m->y.x, m->z.x, m->w.x);
+            *t++ = vec4(m->x.y, m->y.y, m->z.y, m->w.y);
+            *t++ = vec4(m->x.z, m->y.z, m->z.z, m->w.z);
         }
-        #define POINT(p) { const vec3_t v = p; *t++ = (texel_t){ v.x, v.y, v.z, 1 }; }
-        POINT(vec3_transform_coord(vec3(0, -0.08f, 0), k->frames[BONE_HIPS]));
-        POINT(vec3_transform_coord(vec3(0, 0.20f, 0), k->frames[BONE_CHEST]));
-        POINT(vec3_transform_coord(vec3(0, 0.29f, 0), k->frames[BONE_HEAD]));
-        for (int s = 0; s < 2; s++) {
-            POINT(vec4_xyz(k->frames[BONE_LEG + s].w));
-            POINT(vec4_xyz(k->frames[BONE_SHIN + s].w));
-            POINT(vec4_xyz(k->frames[BONE_FOOT + s].w));
-        }
-        #undef POINT
-        const vec3_t back = vm_normalize(vm_mul(vec4_xyz(k->frames[BONE_HIPS].z), -1.0f));
-        *t++ = (texel_t){ back.x, back.y, back.z, k->time };
     }
     sg_write_image_transient(&(sg_write_image_desc){
-        .src.data = { poses, (size_t)(num * POSE_WIDTH) * sizeof(texel_t) },
+        .src.data = { poses, (size_t)(num * POSE_WIDTH) * sizeof(vec4_t) },
         .dst.image = state.pose_img,
         .size = { .width = POSE_WIDTH, .height = num, .num_slices = 1 },
     });
@@ -229,7 +214,7 @@ void knight_render_update(const knight_frame_t* frame) {
         .src.data = { frame->instances, (size_t)frame->num_instances * sizeof(knight_instance_t) },
         .dst.buffer = state.instances,
     });
-    cape_update(frame->knights, frame->num_knights, state.pose_tex, frame->cape_dt);
+    cape_update(frame->knights, frame->num_knights, frame->cape_dt);
     update_trail(&frame->knights[0]);
 }
 
@@ -238,7 +223,7 @@ static void draw_mesh(render_stage_t stage, const render_mesh_t* mesh, int first
     render_mesh(stage, mesh, &(sg_bindings){
         .vertex_buffers[1] = state.instances,
         .vertex_buffer_offsets[1] = first * (int)sizeof(knight_instance_t),
-        .views = { [VIEW_pose_tex] = state.pose_tex, [VIEW_cape_tex] = cape_texture() },
+        .views = { [VIEW_pose_tex] = state.pose_tex, [VIEW_cloth_tex] = cape_texture() },
         .samplers[SMP_data_smp] = state.data_smp,
     }, num);
 }

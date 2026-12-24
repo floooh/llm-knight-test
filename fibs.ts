@@ -43,6 +43,12 @@ export function build(b: Builder) {
       "render/render.glsl",
       "render/common.glsl",
       "render/toon.glsl",
+      "cloth/cloth.c",
+      "cloth/cloth.h",
+      "cloth/cloth.glsl",
+      "cloth/cloth_mesh.c",
+      "cloth/cloth_mesh.h",
+      "cloth/cloth_vertex.glsl",
       "knight/knight.c",
       "knight/knight.h",
       "knight/knight_mesh.c",
@@ -52,7 +58,6 @@ export function build(b: Builder) {
       "knight/knight.glsl",
       "knight/cape.c",
       "knight/cape.h",
-      "knight/cape.glsl",
       "scenery/scene_mesh.c",
       "scenery/scene_mesh.h",
       "scenery/scene_render.c",
@@ -78,8 +83,8 @@ export function build(b: Builder) {
     const common = "render/common.glsl", toon = "render/toon.glsl";
     const shaders = [
       { src: "render/render.glsl", includes: [common, toon] },
-      { src: "knight/knight.glsl", includes: [common, toon] },
-      { src: "knight/cape.glsl", includes: [] },
+      { src: "cloth/cloth.glsl", includes: [] },
+      { src: "knight/knight.glsl", includes: [common, toon, "cloth/cloth_vertex.glsl"] },
       { src: "scenery/ground.glsl", includes: [common] },
     ];
     for (const { src, includes } of shaders) {

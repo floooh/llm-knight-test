@@ -23,6 +23,16 @@ static inline float dampf(float rate, float dt) {
     return 1.0f - expf(-rate * dt);
 }
 
+// for loops with 'num' steps: from 0 to 1, including both ends
+static inline float step01(int i, int num) {
+    return (float)i / (float)(num - 1);
+}
+
+// for loops with 'num' steps: once around the circle, without repeating the start
+static inline float step_angle(int i, int num) {
+    return 2.0f * VECMATH_PI * (float)i / (float)num;
+}
+
 static inline mat44_t frame44(vec3_t x, vec3_t y, vec3_t z, vec3_t p) {
     return (mat44_t){
         .x = { x.x, x.y, x.z, 0.0f },

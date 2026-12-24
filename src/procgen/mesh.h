@@ -48,16 +48,6 @@ typedef struct {
 
 typedef struct { float x, y; } knot_t;
 
-// for loops with 'num' steps: from 0 to 1, including both ends
-static inline float step01(int i, int num) {
-    return (float)i / (float)(num - 1);
-}
-
-// for loops with 'num' steps: once around the circle, without repeating the start
-static inline float step_angle(int i, int num) {
-    return 2.0f * VECMATH_PI * (float)i / (float)num;
-}
-
 float curve(const knot_t* knots, int num, float x);     // monotone cubic interpolation
 float spow(float v, float e);                           // power function which keeps the sign
 vec3_t superellipse(vec3_t c, vec3_t u, vec3_t v, float power, float angle);
