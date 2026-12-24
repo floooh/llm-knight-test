@@ -12,7 +12,7 @@ LLM maintained
 
 ## Art theme
 
-Cartoony medieval era: knights and samurai, helmets, capes, banners, swords and shields.
+Cartoony medieval era: knights, samurai and zombies, helmets, capes, banners, swords and shields.
 
 - Chunky proportions, big heads, simple readable shapes. Not realistic.
 - Toon shading, dark outlines, bright and saturated colors.
@@ -38,7 +38,7 @@ Cartoony medieval era: knights and samurai, helmets, capes, banners, swords and 
   | app | `app` | main loop, input, camera |
   | drawing | `gfx` | what is visible, and in which order it's drawn |
   | game | `game` | list of all characters, crowd, AI, demo mode |
-  | content | `knight`, `samurai`, `scenery` | everything special about one kind of thing |
+  | content | `knight`, `samurai`, `zombie`, `scenery` | everything special about one kind of thing |
   | characters | `character` | simulation, animation and drawing of all characters |
   | cloth | `cloth` | cloth simulation |
   | renderer | `render` | render passes, pipelines and shared shader code |

@@ -100,6 +100,15 @@ typedef struct {
     float weight_top, weight_bottom;
 } band_t;
 
+// straight and closed at both ends
+typedef struct {
+    style_t style;
+    vec3_t from, to;
+    float radius;
+    float radius_to;    // default: same as radius
+    uint8_t bone;
+} rod_t;
+
 void shape_blob(mesh_t* m, const blob_t* desc);
 void shape_hoop(mesh_t* m, const hoop_t* desc);
 void shape_lathe(mesh_t* m, const lathe_t* desc);
@@ -107,6 +116,7 @@ void shape_patch(mesh_t* m, const patch_t* desc);
 void shape_patch_frame(mesh_t* m, const patch_frame_t* desc);
 void shape_strip(mesh_t* m, const strip_t* desc);
 void shape_band(mesh_t* m, const band_t* desc);
+void shape_rod(mesh_t* m, const rod_t* desc);
 
 float profile_radius(const profile_t* p, float y);
 vec3_t profile_point(const profile_t* p, float angle, float y, float offset);

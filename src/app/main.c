@@ -247,7 +247,12 @@ static void tick_freeze_frame(void) {
 
 static void init(void) {
     const args_t* args = &state.args;
-    sg_setup(&(sg_desc){ .environment = sglue_environment(), .logger.func = slog_func });
+    sg_setup(&(sg_desc){
+        // each character type needs about 60 buffers, for all equipment and LODs
+        .buffer_pool_size = 512,
+        .environment = sglue_environment(),
+        .logger.func = slog_func,
+    });
     dbgui_setup();
     cast_init();
     gfx_init(args->simple_cloth);

@@ -141,27 +141,26 @@ void samurai_weapon_build(mesh_t* m, weapon_t weapon) {
 }
 
 //=== back ====================================================================
-static void build_rod(mesh_t* m, style_t style, uint8_t bone, vec3_t from, vec3_t to, float radius) {
-    const vec3_t dir = vm_normalize(vm_sub(to, from));
-    const vec3_t side = fabsf(dir.y) > 0.9f ? vec3(1, 0, 0) : vec3(0, 1, 0);
-    const vec3_t u = vm_normalize(vm_cross(dir, side)), v = vm_cross(dir, u);
-    ring_t rings[4];
-    for (int i = 0; i < 4; i++) {
-        // closed at both ends
-        const float r = i == 0 || i == 3 ? 0.0f : radius;
-        rings[i] = (ring_t){ .c = i < 2 ? from : to, .u = vm_mul(u, r), .v = vm_mul(v, r), .b0 = bone };
-    }
-    mesh_tube(m, style, rings, 4, 10, 0, false);
-}
-
 // the cloth is attached to the crossbar, see samurai.c
 static void build_banner_pole(mesh_t* m, const samurai_params_t* p) {
     const uint8_t bone = BONE_PROP;
     const float width = BANNER_X * p->sizes.cloth_width;
     const vec3_t bottom = vec3(0, -0.06f, 0), top = vec3(0, BANNER_TOP + 0.02f, BANNER_Z);
     const vec3_t dir = vm_normalize(vm_sub(top, bottom));
-    build_rod(m, style_cloth(WOOD), bone, bottom, mad3(top, dir, 0.05f), 0.016f);
-    build_rod(m, style_cloth(WOOD), bone, top, vm_add(top, vec3(width + 0.02f, 0, 0)), 0.013f);
+    shape_rod(m, &(rod_t){
+        .style = style_cloth(WOOD),
+        .from = bottom,
+        .to = mad3(top, dir, 0.05f),
+        .radius = 0.016f,
+        .bone = bone,
+    });
+    shape_rod(m, &(rod_t){
+        .style = style_cloth(WOOD),
+        .from = top,
+        .to = vm_add(top, vec3(width + 0.02f, 0, 0)),
+        .radius = 0.013f,
+        .bone = bone,
+    });
     shape_blob(m, &(blob_t){
         .style = style_trim(p->gold),
         .pos = mad3(top, dir, 0.08f),
@@ -196,16 +195,40 @@ static void build_quiver(mesh_t* m, const samurai_params_t* p) {
     // diagonal, with the arrows behind the right shoulder
     const vec3_t bottom = vec3(0.10f, 0.62f, -0.235f), top = vec3(-0.15f, 0.98f, -0.275f);
     const vec3_t dir = vm_normalize(vm_sub(top, bottom));
-    build_rod(m, style_cloth(p->lacquer), BONE_CHEST, bottom, top, 0.066f);
-    build_rod(m, style_cloth(TINT), BONE_CHEST, vm_lerp(bottom, top, 0.80f), vm_lerp(bottom, top, 1.02f), 0.072f);
-    build_rod(m, style_trim(p->gold), BONE_CHEST, vm_lerp(bottom, top, -0.02f), vm_lerp(bottom, top, 0.06f), 0.070f);
+    shape_rod(m, &(rod_t){
+        .style = style_cloth(p->lacquer),
+        .from = bottom,
+        .to = top,
+        .radius = 0.066f,
+        .bone = BONE_CHEST,
+    });
+    shape_rod(m, &(rod_t){
+        .style = style_cloth(TINT),
+        .from = vm_lerp(bottom, top, 0.80f),
+        .to = vm_lerp(bottom, top, 1.02f),
+        .radius = 0.072f,
+        .bone = BONE_CHEST,
+    });
+    shape_rod(m, &(rod_t){
+        .style = style_trim(p->gold),
+        .from = vm_lerp(bottom, top, -0.02f),
+        .to = vm_lerp(bottom, top, 0.06f),
+        .radius = 0.070f,
+        .bone = BONE_CHEST,
+    });
     static const struct { float x, z, length; } arrows[] = {
         { 0.0f, 0.0f, 0.24f }, { 0.040f, 0.012f, 0.20f }, { -0.038f, 0.010f, 0.21f }, { 0.004f, -0.040f, 0.27f },
     };
     for (int i = 0; i < COUNTOF(arrows); i++) {
         const vec3_t from = vm_add(top, vec3(arrows[i].x, 0, arrows[i].z));
         const vec3_t to = mad3(from, dir, arrows[i].length);
-        build_rod(m, style_cloth(p->straw), BONE_CHEST, from, to, 0.008f);
+        shape_rod(m, &(rod_t){
+            .style = style_cloth(p->straw),
+            .from = from,
+            .to = to,
+            .radius = 0.008f,
+            .bone = BONE_CHEST,
+        });
         const vec3_t fletching = mad3(from, dir, arrows[i].length - 0.045f);
         shape_blob(m, &(blob_t){
             .style = style_cloth(p->sash),

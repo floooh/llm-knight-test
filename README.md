@@ -12,8 +12,8 @@ Web version: https://floooh.github.io/llm-knight-test/
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
 There are no asset files, the meshes and animations are created in code.
 
-WASM size: 311 KB (122 KB gzipped), plus 25 KB of Javascript (10 KB gzipped). The version with the debug
-UI is larger: 1090 KB (452 KB gzipped).
+WASM size: 350 KB (138 KB gzipped), plus 25 KB of Javascript (10 KB gzipped). The version with the debug
+UI is larger: 1129 KB (469 KB gzipped).
 
 ## Build and run
 
@@ -72,10 +72,10 @@ sometimes start a fight.
 | L | block |
 | C | cheer |
 | V | dance |
-| N, three-finger tap | next character (knight, samurai) |
+| N, three-finger tap | next character (knight, samurai, zombie) |
 | X, tap | switch helmet |
 | G | switch weapon |
-| B | switch shield, or what the samurai has on the back |
+| B | switch shield, or what the samurai and the zombie have on the back |
 | M, two-finger tap | crowd |
 | H | toggle help |
 | mouse drag, touch drag | rotate camera |
@@ -91,10 +91,11 @@ knight action=smash freeze=1.3 yaw=45 dist=4
 
 ...or as URL args: https://floooh.github.io/llm-knight-test/?action=smash&freeze=1.3&yaw=45&dist=4
 
-Start with the samurai, and with other equipment:
+Start with another character, and with other equipment:
 
 ```
 knight character=samurai helmet=fox weapon=kanabo back=quiver
+knight character=zombie helmet=bucket weapon=shovel back=grave
 ```
 
 Start with a crowd (up to 512):
@@ -114,7 +115,7 @@ See the comment at the top of `src/app/args.h` for all args.
   - `sokol.c`: implementation of the sokol headers
 - `src/procgen/`: building blocks for procedural meshes
   - `mesh.c`: mesh builder
-  - `shapes.c`: blobs, rings, lathes, bent plates, and patches on curved surfaces
+  - `shapes.c`: blobs, rings, rods, lathes, bent plates, and patches on curved surfaces
   - `logo.h`: pixels of the sokol logo
 - `src/dbgui/`: debug UI, only in the target `knight-ui`
   - `dbgui.c`: glue code between the sokol headers and Dear ImGui
@@ -144,6 +145,11 @@ See the comment at the top of `src/app/args.h` for all args.
   - `samurai_moves.c`: poses and animations
   - `samurai_mesh.c`: mesh of the body
   - `headgear.c`, `armoury.c`: meshes of the equipment
+- `src/zombie/`
+  - `zombie.c`: describes the zombie: proportions, colors, movement and the torn cape
+  - `zombie_moves.c`: poses and animations
+  - `zombie_mesh.c`: mesh of the body and its rags
+  - `heads.c`, `gear.c`: meshes of the equipment
 - `src/scenery/`
   - `scene_mesh.c`: trees, rocks and grass
   - `scene_render.c`, `ground.glsl`: draws the scenery and the ground

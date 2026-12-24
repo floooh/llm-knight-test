@@ -191,3 +191,21 @@ void shape_band(mesh_t* m, const band_t* desc) {
     }
     mesh_grid(m, desc->style, &v[0][0], num + 2, 4, 0, false);
 }
+
+void shape_rod(mesh_t* m, const rod_t* desc) {
+    const vec3_t dir = vm_normalize(vm_sub(desc->to, desc->from));
+    const vec3_t side = fabsf(dir.y) > 0.9f ? vec3(1, 0, 0) : vec3(0, 1, 0);
+    const vec3_t u = vm_normalize(vm_cross(dir, side)), v = vm_cross(dir, u);
+    const float radius_to = DEFAULT(desc->radius_to, desc->radius);
+    const float radius[4] = { 0, desc->radius, radius_to, 0 };
+    ring_t rings[4];
+    for (int i = 0; i < 4; i++) {
+        rings[i] = (ring_t){
+            .c = i < 2 ? desc->from : desc->to,
+            .u = vm_mul(u, radius[i]),
+            .v = vm_mul(v, radius[i]),
+            .b0 = desc->bone,
+        };
+    }
+    mesh_tube(m, desc->style, rings, 4, 10, 0, false);
+}

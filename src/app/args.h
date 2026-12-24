@@ -6,9 +6,10 @@
 //  action=[slash|smash|spin|cheer|dance|block|jump|walk|run|hit|fall]  trigger an action...
 //  freeze=[seconds]    ...and freeze the simulation at that time
 //  yaw=, pitch=, dist= camera position in degrees and meters
-//  character=[knight|samurai]  and its equipment:
+//  character=[knight|samurai|zombie]  and its equipment:
 //    knight:   helmet=[bucket|round|hound], weapon=[sword|star], shield=[heater|round]
 //    samurai:  helmet=[kabuto|hat|fox], weapon=[katana|kanabo], back=[banner|quiver]
+//    zombie:   helmet=[sack|bucket|bandage], weapon=[bone|cleaver|shovel], back=[cape|grave|arrows]
 //  crowd=[number]      start with many characters (up to 512)
 //  designer=1          start with the character designer (only useful in knight-ui)
 //  cape=simple         no cloth simulation, for testing the fallback
