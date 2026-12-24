@@ -36,6 +36,9 @@ static void solve_weapon(mat44_t* f, const pose_t* p) {
 // all directly animated bones
 static void solve_frames(character_t* c) {
     pose_t pose = shape_adapt_pose(c->type->shape, c->type->rest, &c->pose);
+    if (c->type->clearance) {
+        clearance_apply(c->type->clearance, c->type->shape, c->type->rest, &pose);
+    }
     pose.eye_open *= c->blink_timer < 0.14f ? fabsf(c->blink_timer / 0.07f - 1.0f) : 1.0f;
     mat44_t f[NUM_BONES];
     skeleton_solve(f, &c->type->shape->joints, &pose);

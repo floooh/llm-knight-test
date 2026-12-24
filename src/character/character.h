@@ -8,6 +8,7 @@
 #include "procgen/mesh.h"
 #include "character/gait.h"
 #include "character/pose.h"
+#include "character/clearance.h"
 #include "character/shape.h"
 #include "character/skeleton.h"
 
@@ -80,6 +81,7 @@ typedef struct {
 typedef struct {
     int cols, rows;
     float wind;                         // see cloth.h
+    bool attach_side;
     int slot, item;                     // only visible with this item (slot -1: always)
     int bone;
     void (*rest)(vec3_t* points);       // writes rows * cols points
@@ -114,6 +116,7 @@ typedef struct {
     pose_t (*idle_pose)(float time);
     pose_t (*gait_pose)(const gait_t* gait);
     pose_t (*action_pose)(const character_t* c);    // not for ACTION_NONE
+    const clearance_t* clearance;       // optional
     // Sets the frames of the left hand and the prop, everything else is already solved.
     void (*solve_props)(mat44_t* frames, const pose_t* pose);
 

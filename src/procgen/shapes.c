@@ -158,3 +158,36 @@ void shape_strip(mesh_t* m, const strip_t* desc) {
     }
     mesh_tube(m, desc->style, rings, NUM_STRIP_RINGS, 20, 0, false);
 }
+
+void shape_band(mesh_t* m, const band_t* desc) {
+    enum { MAX_ROWS = 64 };
+    const int num = desc->res ? desc->res : 16;
+    assert(num + 2 <= MAX_ROWS);
+    const float scale_z = desc->scale_z != 0 ? desc->scale_z : 1.0f;
+    const float thickness = desc->thickness != 0 ? desc->thickness : 0.008f;
+    // from the center of the plate to its surface
+    const float dr = desc->bottom.radius - desc->top.radius, dy = desc->top.y - desc->bottom.y;
+    const float len = sqrtf(dr * dr + dy * dy);
+    const float nr = thickness * dy / len, ny = thickness * dr / len;
+    pvert_t v[MAX_ROWS][4];
+    for (int i = 0; i < num + 2; i++) {
+        // the first and last row close the ends
+        const bool is_end = i == 0 || i == num + 1;
+        const float t = vm_clamp((float)(i - 1) / (float)(num - 1), 0.0f, 1.0f);
+        const float a = vm_lerp(desc->from, desc->to, t);
+        for (int j = 0; j < 4; j++) {
+            // outside bottom, outside top, inside top, inside bottom
+            const bool top = j == 1 || j == 2;
+            const float side = is_end ? 0.0f : (j < 2 ? 1.0f : -1.0f);
+            const float r = (top ? desc->top.radius : desc->bottom.radius) + side * nr;
+            const float y = (top ? desc->top.y : desc->bottom.y) + side * ny;
+            v[i][j] = (pvert_t){
+                .p = vm_add(desc->pos, vec3(sinf(a) * r, y, cosf(a) * r * scale_z)),
+                .b0 = desc->bone,
+                .b1 = desc->bone2,
+                .w = top ? desc->weight_top : desc->weight_bottom,
+            };
+        }
+    }
+    mesh_grid(m, desc->style, &v[0][0], num + 2, 4, 0, false);
+}

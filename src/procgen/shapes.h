@@ -85,12 +85,28 @@ typedef struct {
     uint8_t bone;
 } strip_t;
 
+// A thin plate which is bent around the Y axis, for example a part of layered armour. The angles are
+// the same as for a profile.
+typedef struct {
+    style_t style;
+    vec3_t pos;
+    float from, to;     // angles
+    struct { float radius, y; } top, bottom;
+    float scale_z;      // for elliptic plates (default: 1)
+    float thickness;    // default: 0.008
+    int res;            // number of rows (default: 16)
+    uint8_t bone;
+    uint8_t bone2;      // optional second bone with a weight at the top and bottom
+    float weight_top, weight_bottom;
+} band_t;
+
 void shape_blob(mesh_t* m, const blob_t* desc);
 void shape_hoop(mesh_t* m, const hoop_t* desc);
 void shape_lathe(mesh_t* m, const lathe_t* desc);
 void shape_patch(mesh_t* m, const patch_t* desc);
 void shape_patch_frame(mesh_t* m, const patch_frame_t* desc);
 void shape_strip(mesh_t* m, const strip_t* desc);
+void shape_band(mesh_t* m, const band_t* desc);
 
 float profile_radius(const profile_t* p, float y);
 vec3_t profile_point(const profile_t* p, float angle, float y, float offset);

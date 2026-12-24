@@ -35,6 +35,8 @@ layout(binding=0) uniform sampler smp;
 vec4 piece_data(int x, int piece) { return texelFetch(sampler2D(data_tex, smp), ivec2(x, piece), 0); }
 vec3 rest_pos(ivec2 cr) { return texelFetch(sampler2D(rest_tex, smp), cr, 0).xyz; }
 vec3 cloth_pos(ivec2 texel) { return texelFetch(sampler2D(cloth_tex, smp), texel, 0).xyz; }
+// the first row doesn't move freely, and optionally the first column
+bool is_attached(ivec2 cr, float attach_side) { return cr.y == 0 || (cr.x == 0 && attach_side > 0.5); }
 @end
 
 @fs fs_integrate
@@ -45,6 +47,7 @@ layout(binding=0) uniform integrate_params {
     float dt;
     float inv_prev_dt;
     float wind;
+    float attach_side;
 };
 @image_sample_type prev_tex unfilterable_float
 layout(binding=1) uniform texture2D prev_tex;
@@ -58,7 +61,7 @@ void main() {
     ivec2 tile = texel / size;
     ivec2 cr = texel - tile * size;     // column and row in the cloth
     int piece = tile.y * TILES_X + tile.x;
-    if (cr.y == 0 || in_range(piece, reset)) {
+    if (is_attached(cr, attach_side) || in_range(piece, reset)) {
         vec4 v = vec4(rest_pos(cr), 1.0);
         frag_pos = vec4(dot(piece_data(0, piece), v), dot(piece_data(1, piece), v), dot(piece_data(2, piece), v), 1.0);
         return;
@@ -81,6 +84,7 @@ void main() {
 @include_block fs_common
 layout(binding=0) uniform solve_params {
     float collide;          // 1: also push the points out of the capsules
+    float attach_side;
 };
 out vec4 frag_pos;
 
@@ -100,7 +104,7 @@ void main() {
     ivec2 cr = texel - origin;
     int piece = tile.y * TILES_X + tile.x;
     vec3 p = cloth_pos(texel);
-    if (cr.y == 0) {
+    if (is_attached(cr, attach_side)) {
         frag_pos = vec4(p, 1.0);
         return;
     }
@@ -121,8 +125,8 @@ void main() {
         if (n.x < 0 || n.y < 0 || n.x >= size.x || n.y >= size.y) { continue; }
         vec3 to = cloth_pos(origin + n) - p;
         float dist = max(length(to), 0.00001);
-        // the points in the first row don't move, their neighbours need to go the entire way
-        float share = n.y == 0 ? 1.0 : 0.5;
+        // attached points don't move, their neighbours need to go the entire way
+        float share = is_attached(n, attach_side) ? 1.0 : 0.5;
         sum += to * (weight * share * (dist - distance(rest_pos(n), rest)) / dist);
         weights += weight;
     }

@@ -189,7 +189,7 @@ static void update_simple(cloth_t* cloth, const cloth_piece_t* pieces, int num) 
             const vec3_t top = vec3_transform_coord(rest[c], piece->xf);
             for (int r = 0; r < rows; r++) {
                 const vec3_t d = vm_sub(vec3_transform_coord(rest[r * cols + c], piece->xf), top);
-                const float t = step01(r, rows);
+                const float t = step01(r, rows) * (cloth->desc.attach_side ? step01(c, cols) : 1.0f);
                 // velocity of this point, including the rotation
                 const vec3_t arm = vm_sub(vm_add(top, d), piece->motion.pos);
                 const vec3_t point_vel = vec3(vel.x + yaw_vel * arm.z, vel.y, vel.z - yaw_vel * arm.x);
@@ -259,6 +259,7 @@ void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt
         .reset = { (float)cloth->reset.first, (float)cloth->reset.end },
         .still = { (float)cloth->still.first, (float)cloth->still.end },
         .wind = cloth->desc.wind,
+        .attach_side = cloth->desc.attach_side ? 1.0f : 0.0f,
     };
     int src = cloth->cur, dst = 3 - cloth->cur - cloth->prev;
     draw_pass(cloth, state.integrate, dst, &(sg_bindings){
@@ -275,7 +276,10 @@ void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt
     src = dst;
     dst = cloth->prev;
     for (int i = 0; i < NUM_PASSES; i++) {
-        const solve_params_t solve_params = { .collide = (i & 1) ? 1.0f : 0.0f };
+        const solve_params_t solve_params = {
+            .collide = (i & 1) ? 1.0f : 0.0f,
+            .attach_side = cloth->desc.attach_side ? 1.0f : 0.0f,
+        };
         draw_pass(cloth, state.solve, dst, &(sg_bindings){
             .views = {
                 [VIEW_cloth_tex] = cloth->pos[src].tex,

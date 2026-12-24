@@ -28,6 +28,7 @@ typedef struct {
     int num_capsules;               // per piece
     const vec3_t* rest;             // rows * cols points
     float wind;                     // strength of the gusts (default: 1)
+    bool attach_side;               // the first column is attached too, like a flag on a pole
     // Doesn't simulate the cloth, this is also the fallback when the GPU can't render to float textures.
     bool simple;
     const char* label;              // prefix for the labels of the textures (default: "cloth")

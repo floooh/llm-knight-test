@@ -12,11 +12,14 @@ LLM maintained
 
 ## Art theme
 
-Cartoony medieval era: knights, helmets, capes, swords and shields.
+Cartoony medieval era: knights and samurai, helmets, capes, banners, swords and shields.
 
 - Chunky proportions, big heads, simple readable shapes. Not realistic.
 - Toon shading, dark outlines, bright and saturated colors.
 - Exaggerated animation: anticipation, squash and stretch, overshoot, secondary motion.
+- No faces: they are always hidden behind a helmet, a mask or a piece of cloth. Only the eyes are
+  visible, in the style of the knight: bright and simple shapes in the dark. The dark part is a narrow
+  opening in the helmet, mask or cloth, never the whole head: this would look like skin.
 - New characters, props and scenery must fit this theme.
 
 ## Code structure
@@ -35,7 +38,7 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   | app | `app` | main loop, input, camera |
   | drawing | `gfx` | what is visible, and in which order it's drawn |
   | game | `game` | list of all characters, crowd, AI, demo mode |
-  | content | `knight`, `scenery` | everything special about one kind of thing |
+  | content | `knight`, `samurai`, `scenery` | everything special about one kind of thing |
   | characters | `character` | simulation, animation and drawing of all characters |
   | cloth | `cloth` | cloth simulation |
   | renderer | `render` | render passes, pipelines and shared shader code |

@@ -28,6 +28,7 @@ void character_cloth_init(const character_type_t* const* types, int num, bool si
             .num_capsules = NUM_CAPSULES,
             .rest = rest,
             .wind = desc->wind,
+            .attach_side = desc->attach_side,
             .simple = simple,
             .label = types[i]->name.arg,
         });

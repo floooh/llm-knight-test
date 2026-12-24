@@ -66,6 +66,24 @@ and all variants together would be too slow for this.
 
 ## A character type is data, not a separate implementation
 
-Other characters need the same state machine, blending, IK, instancing and cloth as the knight. What
+The samurai needs the same state machine, blending, IK, instancing and cloth as the knight. What
 differs is in the `character_type_t`: mostly numbers and tables, and a few callbacks for the meshes and
 for what the equipment does.
+
+## The samurai moves differently because of its numbers
+
+The knight is clumsy on purpose. The samurai should not be, so it accelerates and turns faster, bobs
+and sways less when it runs, and its attacks have a short anticipation and a long, still end pose.
+
+## The banner of the samurai is attached along the pole
+
+Like on a real sashimono. With only the top edge attached, it flipped over after fast cuts. The pole
+has its own bone, which follows the chest only partly. Otherwise each cut would whip it around.
+
+## The hands and weapon of the samurai are kept out of the body
+
+The arms are short and the helmet is big, so blending between two good poses still moved the sword
+through the head. Some clipping is fine as long as it isn't obvious, so `clearance.c` only uses a
+cylinder and a sphere. Poses must still be made for these proportions: there is no room for raising
+both hands above the helmet, and the sword is held with one hand. With two hands, the left arm always
+went through the chest.

@@ -12,8 +12,8 @@ Web version: https://floooh.github.io/llm-knight-test/
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
 There are no asset files, the meshes and animations are created in code.
 
-WASM size: 255 KB (100 KB gzipped), plus 25 KB of Javascript (10 KB gzipped). The version with the debug
-UI is larger: 1036 KB (431 KB gzipped).
+WASM size: 311 KB (122 KB gzipped), plus 25 KB of Javascript (10 KB gzipped). The version with the debug
+UI is larger: 1090 KB (452 KB gzipped).
 
 ## Build and run
 
@@ -71,10 +71,10 @@ sometimes start a fight.
 | L | block |
 | C | cheer |
 | V | dance |
-| N, three-finger tap | next character |
+| N, three-finger tap | next character (knight, samurai) |
 | X, tap | switch helmet |
 | G | switch weapon |
-| B | switch shield |
+| B | switch shield, or what the samurai has on the back |
 | M, two-finger tap | crowd |
 | H | toggle help |
 | mouse drag, touch drag | rotate camera |
@@ -89,6 +89,12 @@ knight action=smash freeze=1.3 yaw=45 dist=4
 ```
 
 ...or as URL args: https://floooh.github.io/llm-knight-test/?action=smash&freeze=1.3&yaw=45&dist=4
+
+Start with the samurai, and with other equipment:
+
+```
+knight character=samurai helmet=fox weapon=kanabo back=quiver
+```
 
 Start with a crowd (up to 512):
 
@@ -107,7 +113,7 @@ See the comment at the top of `src/app/args.h` for all args.
   - `sokol.c`: implementation of the sokol headers
 - `src/procgen/`: building blocks for procedural meshes
   - `mesh.c`: mesh builder
-  - `shapes.c`: blobs, rings, lathes, and patches on curved surfaces
+  - `shapes.c`: blobs, rings, lathes, bent plates, and patches on curved surfaces
   - `logo.h`: pixels of the sokol logo
 - `src/dbgui/`: debug UI, only in the target `knight-ui`
   - `dbgui.c`: glue code between the sokol headers and Dear ImGui
@@ -120,6 +126,7 @@ See the comment at the top of `src/app/args.h` for all args.
 - `src/character/`: everything which is the same for all characters
   - `character.c`: actions, movement and tail physics, and the description of a character type
   - `shape.c`: proportions, and how they change the skeleton
+  - `clearance.c`: keeps the hands and the weapon out of the body
   - `parts.c`: helpers for building the meshes
   - `character_render.c`, `character.glsl`: instanced rendering and weapon trail
   - `character_cloth.c`: capes and flags, and how they collide with the body
@@ -131,6 +138,11 @@ See the comment at the top of `src/app/args.h` for all args.
   - `knight_moves.c`: poses and animations
   - `knight_mesh.c`: mesh of the body
   - `helmets.c`, `weapons.c`, `shields.c`: meshes of the equipment
+- `src/samurai/`
+  - `samurai.c`: describes the samurai: proportions, colors, movement and the banner on the back
+  - `samurai_moves.c`: poses and animations
+  - `samurai_mesh.c`: mesh of the body
+  - `headgear.c`, `armoury.c`: meshes of the equipment
 - `src/scenery/`
   - `scene_mesh.c`: trees, rocks and grass
   - `scene_render.c`, `ground.glsl`: draws the scenery and the ground
