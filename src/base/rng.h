@@ -1,7 +1,7 @@
 // DISCLAIMER: this file is LLM generated
 #pragma once
 // A small random number generator (xorshift32), the same seed always gives the same numbers.
-#include "common.h"
+#include "base/common.h"
 
 typedef struct { uint32_t state; } rng_t;
 

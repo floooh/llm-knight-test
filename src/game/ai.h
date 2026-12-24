@@ -1,7 +1,7 @@
 // DISCLAIMER: this file is LLM generated
 #pragma once
 // A simple state machine which controls a knight in the same way as the player (via knight_input_t)
-#include "knight.h"
+#include "knight/knight.h"
 
 typedef enum { AI_IDLE, AI_WANDER, AI_PERFORM, AI_FIGHT } ai_state_t;
 

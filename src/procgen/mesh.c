@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>
-#include "mesh.h"
+#include "procgen/mesh.h"
 
 #define MAX_PART_VERTS (4096)
 #define MAX_PART_TRIS (MAX_PART_VERTS * 2)

@@ -21,39 +21,42 @@ export function build(b: Builder) {
     const shdcOutDir = t.buildDir();
     t.setDir("src");
     t.addSources([
-      "main.c",
-      "camera.c",
-      "camera.h",
-      "input.c",
-      "input.h",
-      "gfx.c",
-      "gfx.h",
-      "knight.c",
-      "knight.h",
-      "knight_mesh.c",
-      "ai.c",
-      "ai.h",
-      "crowd.c",
-      "crowd.h",
-      "demo.c",
-      "demo.h",
-      "scene_mesh.c",
-      "mesh.c",
-      "mesh.h",
-      "common.h",
-      "rng.h",
-      "sokol.c",
-      "vecmath.h",
-      "knight.glsl",
-      "cape.glsl",
-      "cape.c",
-      "cape.h",
+      "base/common.h",
+      "base/rng.h",
+      "base/sokol.c",
+      "base/vecmath.h",
+      "procgen/mesh.c",
+      "procgen/mesh.h",
+      "knight/knight.c",
+      "knight/knight.h",
+      "knight/knight_mesh.c",
+      "knight/knight_mesh.h",
+      "knight/cape.c",
+      "knight/cape.h",
+      "knight/cape.glsl",
+      "scenery/scene_mesh.c",
+      "scenery/scene_mesh.h",
+      "game/crowd.c",
+      "game/crowd.h",
+      "game/ai.c",
+      "game/ai.h",
+      "game/demo.c",
+      "game/demo.h",
+      "gfx/gfx.c",
+      "gfx/gfx.h",
+      "gfx/camera.c",
+      "gfx/camera.h",
+      "gfx/knight.glsl",
+      "app/main.c",
+      "app/input.c",
+      "app/input.h",
     ]);
     t.addDependencies(["sokol"]);
-    for (const src of ["knight.glsl", "cape.glsl"]) {
+    for (const src of ["gfx/knight.glsl", "knight/cape.glsl"]) {
       t.addJob({ job: "sokolshdc", args: { src, outDir: shdcOutDir } });
     }
-    t.addIncludeDirectories([shdcOutDir]);
+    // includes are relative to src/
+    t.addIncludeDirectories([".", shdcOutDir]);
     if (b.isEmscripten()) {
       t.addLinkOptions([
         `--shell-file=${b.projectDir()}/web/shell.html`,

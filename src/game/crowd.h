@@ -2,7 +2,8 @@
 #pragma once
 // All knights: the first one is controlled by the player, the others by a simple AI. Each knight
 // is fully simulated on the CPU (except the cape) and gets its commands from a knight_input_t.
-#include "knight.h"
+#include "procgen/mesh.h"
+#include "knight/knight.h"
 
 #define NUM_HELMETS (2)
 #define CROWD_RADIUS (46.0f)    // the knights stay inside
@@ -12,7 +13,6 @@
 //  - points for the cape collision: hips, chest, head, left and right hip, knee and ankle
 //  - direction behind the back, w: time
 #define POSE_WIDTH (NUM_BONES * 3 + 10)
-typedef struct { float x, y, z, w; } texel_t;
 
 // per-instance vertex data
 typedef struct {

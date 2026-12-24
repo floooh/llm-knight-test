@@ -1,8 +1,8 @@
 // DISCLAIMER: this file is LLM generated
 #pragma once
 // Renders the knights and the scenery.
-#include "camera.h"
-#include "crowd.h"
+#include "gfx/camera.h"
+#include "game/crowd.h"
 
 typedef enum { HELMET_BUCKET, HELMET_ROUND } helmet_t;
 

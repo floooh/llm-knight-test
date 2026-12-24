@@ -1,6 +1,6 @@
 // DISCLAIMER: this file is LLM generated
 #include "sokol_app.h"
-#include "camera.h"
+#include "gfx/camera.h"
 
 #define FOV (36.0f)
 #define MIN_DIST (1.8f)

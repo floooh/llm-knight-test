@@ -5,8 +5,10 @@
 #include "sokol_log.h"
 #include "sokol_glue.h"
 #include "sokol_debugtext.h"
-#include "gfx.h"
-#include "cape.h"
+#include "gfx/gfx.h"
+#include "knight/cape.h"
+#include "knight/knight_mesh.h"
+#include "scenery/scene_mesh.h"
 #include "knight.glsl.h"
 
 #define SHADOWMAP_SIZE (2048)

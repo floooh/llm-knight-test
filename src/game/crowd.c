@@ -1,7 +1,7 @@
 // DISCLAIMER: this file is LLM generated
 #include <string.h>
-#include "crowd.h"
-#include "ai.h"
+#include "game/crowd.h"
+#include "game/ai.h"
 
 #define SPACING (4.1f)
 #define FREE_RADIUS (3.9f)          // the middle belongs to the player

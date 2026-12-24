@@ -1,6 +1,7 @@
 // DISCLAIMER: this file is LLM generated
 // static scenery around the arena, everything is attached to the identity bone
-#include "knight.h"
+#include "scenery/scene_mesh.h"
+#include "knight/knight.h"
 
 static void tuft(mesh_t* m, vec3_t p, rng_t* rng) {
     const int blades = 4 + (int)(rng_float(rng) * 3.0f);

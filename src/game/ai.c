@@ -1,5 +1,5 @@
 // DISCLAIMER: this file is LLM generated
-#include "ai.h"
+#include "game/ai.h"
 
 #define WANDER_RADIUS (12.0f)
 #define AVOID_DISTANCE (2.2f)

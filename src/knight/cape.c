@@ -1,7 +1,7 @@
 // DISCLAIMER: this file is LLM generated
 #include <stdlib.h>
 #include <assert.h>
-#include "cape.h"
+#include "knight/cape.h"
 #include "cape.glsl.h"
 
 #define WIDTH (CAPE_TILES_X * CAPE_COLS)

@@ -1,6 +1,6 @@
 // DISCLAIMER: this file is LLM generated
 #pragma once
-#include "knight.h"
+#include "knight/knight.h"
 
 // plays all the animations in an endless loop, start with a zero-initialized demo_t
 typedef struct { int step; float time; } demo_t;

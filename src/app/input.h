@@ -2,7 +2,7 @@
 #pragma once
 // Translates keyboard, mouse and touch events into actions, doesn't know what the actions do.
 #include "sokol_app.h"
-#include "knight.h"
+#include "knight/knight.h"
 
 // what a single event has triggered
 typedef struct {

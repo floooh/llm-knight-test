@@ -1,5 +1,5 @@
 // DISCLAIMER: this file is LLM generated
-#include "demo.h"
+#include "game/demo.h"
 
 typedef enum {
     DEMO_IDLE,

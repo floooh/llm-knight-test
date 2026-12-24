@@ -2,7 +2,8 @@
 #pragma once
 // Capes for all knights, the cloth is simulated on the GPU (see cape.glsl).
 #include "sokol_gfx.h"
-#include "crowd.h"
+#include "procgen/mesh.h"
+#include "knight/knight.h"
 
 #define CAPE_COLS (16)
 #define CAPE_ROWS (14)

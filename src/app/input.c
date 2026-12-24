@@ -1,6 +1,6 @@
 // DISCLAIMER: this file is LLM generated
 #include <string.h>
-#include "input.h"
+#include "app/input.h"
 
 static struct {
     bool keys[SAPP_MAX_KEYCODES];

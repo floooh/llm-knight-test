@@ -1,8 +1,7 @@
 // DISCLAIMER: this file is LLM generated
 #pragma once
-#include "common.h"
-#include "mesh.h"
-#include "rng.h"
+#include "base/common.h"
+#include "base/rng.h"
 
 #define MAX_KNIGHTS (512)
 #define NUM_PUFFS (14)
@@ -115,6 +114,9 @@ typedef struct {
     bool sim_valid;
     rng_t rng;
 } knight_t;
+
+// one pixel in the RGBA32F textures for the poses and capes
+typedef struct { float x, y, z, w; } texel_t;
 
 // 'seed' makes the small random details different for each knight
 void knight_init(knight_t* k, vec3_t pos, float yaw, uint32_t seed);

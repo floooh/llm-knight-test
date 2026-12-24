@@ -1,6 +1,6 @@
 // DISCLAIMER: this file is LLM generated
 #pragma once
-#include "common.h"
+#include "base/common.h"
 
 // Procedural mesh builder: everything is a closed 'grid' surface (stacked loops of
 // vertices), normals are derived from the geometry with a crease angle.
@@ -68,9 +68,3 @@ void mesh_hoop(
     mesh_t* m, style_t st, vec3_t c, float rx, float rz, float half_w, float half_h, float power,
     uint8_t bone
 );
-
-void knight_mesh_build(mesh_t* m);              // without a helmet
-void knight_round_helmet_build(mesh_t* m);
-void knight_bucket_helmet_build(mesh_t* m);
-void grass_mesh_build(mesh_t* m);
-void scene_mesh_build(mesh_t* m);              // rocks and trees

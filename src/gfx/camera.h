@@ -1,7 +1,7 @@
 // DISCLAIMER: this file is LLM generated
 #pragma once
 // An orbit camera which follows a character.
-#include "common.h"
+#include "base/common.h"
 
 #define CAMERA_HEIGHT (0.92f)       // the camera looks at this height above the feet of the character
 

@@ -1,6 +1,7 @@
 // DISCLAIMER: this file is LLM generated
 // builds the skinned knight and helmet meshes in the rest pose (facing +Z)
-#include "knight.h"
+#include "knight/knight_mesh.h"
+#include "knight/knight.h"
 
 #define STEEL   (0xB9C4D6)
 #define STEEL_D (0x7F8BA3)

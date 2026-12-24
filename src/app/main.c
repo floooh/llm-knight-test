@@ -16,13 +16,13 @@
 #include "sokol_log.h"
 #include "sokol_args.h"
 #include "sokol_debugtext.h"
-#include "knight.h"
-#include "demo.h"
-#include "crowd.h"
-#include "cape.h"
-#include "camera.h"
-#include "input.h"
-#include "gfx.h"
+#include "knight/knight.h"
+#include "game/demo.h"
+#include "game/crowd.h"
+#include "knight/cape.h"
+#include "gfx/camera.h"
+#include "app/input.h"
+#include "gfx/gfx.h"
 
 #define TICK (1.0f / 120.0f)
 #define ARENA_RADIUS (5.8f)

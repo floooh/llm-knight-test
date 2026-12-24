@@ -25,6 +25,10 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   blending, IK, clips) vs 'knight' (its proportions, moves and armour). There will be more
   variations of characters, helmets, weapons and scenery later.
 - Dependencies only go from special to generic: generic modules don't know about knights.
+- The source is grouped by topic in one level of directories under `src/`. A directory only
+  includes from the ones before it: `base`, `procgen`, `knight`, `scenery`, `game`, `gfx`, `app`.
+  A new character type gets its own directory next to `knight`.
+- Includes are relative to `src/`: `#include "procgen/mesh.h"`.
 - Move code into a generic module when a second user exists or is planned, not just in case.
 
 ## Sokol headers
@@ -33,8 +37,8 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
   args, debug text. Ask before you add any other dependency.
 - The headers are imported into `.fibs/imports/sokol/`. Never edit files in `.fibs/`.
 - The sokol APIs change. Read the documentation in the imported headers, don't rely on memory.
-- `src/sokol.c` is the only file with `SOKOL_IMPL`. New sokol headers are also added there.
-- Shaders are GLSL with sokol-shdc annotations (`src/*.glsl`), compiled in the build. Use the
+- `src/base/sokol.c` is the only file with `SOKOL_IMPL`. New sokol headers are also added there.
+- Shaders are GLSL with sokol-shdc annotations (`src/*/*.glsl`), compiled in the build. Use the
   generated constants (`ATTR_*`, `UB_*`, `VIEW_*`, `SMP_*`), not numbers.
 - The web version uses WebGL2: no compute shaders, no storage buffers. If a feature needs an
   optional GPU capability, check for it and add a fallback (example: `cape_init()`).
@@ -73,10 +77,10 @@ how the samples do it.
   `case X: do_something(); break;`.
 - Struct literals which don't fit on a line have one field per line. Data tables can be packed.
 - All sokol-gfx objects have a `.label`.
-- Math types and functions come from `src/vecmath.h` (vendored, don't edit), included via
-  `src/common.h`. Use the generic `vm_*()` functions, nested no deeper than two levels. Only add
-  helpers to `common.h` which are missing in vecmath. Row-vector convention: `vm_mul(a, b)` means
-  'first a, then b'.
+- Math types and functions come from `src/base/vecmath.h` (vendored, don't edit), included via
+  `src/base/common.h`. Use the generic `vm_*()` functions, nested no deeper than two levels. Only
+  add helpers to `common.h` which are missing in vecmath. Row-vector convention: `vm_mul(a, b)`
+  means 'first a, then b'.
 - Comments are short, in simple English, and explain why, not what.
 
 Don't mix style cleanups with functional changes.
@@ -97,7 +101,7 @@ Don't mix style cleanups with functional changes.
   switch back to the previous config (`./fibs config --get` before the switch).
 - To look at an animation, freeze it at a specific time:
   `./fibs run knight action=smash freeze=1.3 yaw=45 dist=4`. All args are listed at the top of
-  `src/main.c`.
+  `src/app/main.c`.
 
 ## Files
 

@@ -2,7 +2,8 @@
 #include <assert.h>
 #include <string.h>
 #include <stddef.h>
-#include "knight.h"
+#include "procgen/mesh.h"
+#include "knight/knight.h"
 
 #define WALK_SPEED (1.0f)
 #define RUN_SPEED (2.9f)
