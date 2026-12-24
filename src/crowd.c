@@ -22,18 +22,11 @@ static struct {
     ai_t ais[MAX_KNIGHTS];
 } crowd;
 
-static float rnd(uint32_t* s) {
-    *s ^= *s << 13;
-    *s ^= *s >> 17;
-    *s ^= *s << 5;
-    return (float)(*s & 0xFFFF) / 65536.0f;
-}
-
 void crowd_init(int num) {
     // the first one is the regular color, see knight_mesh.c
     static const uint32_t tints[] = { 0x2B62C9, 0xC93A2B, 0x2E9A4B, 0x7A3FC0, 0xE08A1E, 0x1E9FA8, 0x3A3F55 };
     crowd.num = num < MAX_KNIGHTS ? num : MAX_KNIGHTS;
-    uint32_t s = 0x2F6E2B1;
+    rng_t rng = rng_init(0x2F6E2B1);
     // rings around the center, with the same distance between knights everywhere
     int ring = 0, ring_pos = 0;
     float ring_offset = 0;
@@ -47,13 +40,13 @@ void crowd_init(int num) {
             const int max_num = (int)(2.0f * VECMATH_PI * r / SPACING);
             const float a = 2.0f * VECMATH_PI * ((float)ring_pos + ring_offset) / (float)max_num;
             pos = vec3(sinf(a) * r, 0, cosf(a) * r);
-            yaw = 2.0f * VECMATH_PI * rnd(&s);
-            m->helmet = rnd(&s) < 0.5f ? 0 : 1;
-            tint = tints[(int)(rnd(&s) * COUNTOF(tints))];
+            yaw = 2.0f * VECMATH_PI * rng_float(&rng);
+            m->helmet = rng_float(&rng) < 0.5f ? 0 : 1;
+            tint = tints[(int)(rng_float(&rng) * COUNTOF(tints))];
             if (++ring_pos == max_num) {
                 ring++;
                 ring_pos = 0;
-                ring_offset = rnd(&s);
+                ring_offset = rng_float(&rng);
             }
         }
         for (int c = 0; c < 3; c++) {

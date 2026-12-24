@@ -41,6 +41,7 @@ export function build(b: Builder) {
       "mesh.c",
       "mesh.h",
       "common.h",
+      "rng.h",
       "sokol.c",
       "vecmath.h",
       "knight.glsl",

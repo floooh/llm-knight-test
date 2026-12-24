@@ -2,6 +2,7 @@
 #pragma once
 #include "common.h"
 #include "mesh.h"
+#include "rng.h"
 
 #define MAX_KNIGHTS (512)
 #define NUM_PUFFS (14)
@@ -112,7 +113,7 @@ typedef struct {
     struct { vec3_t base, tip; float alpha; } trail[TRAIL_SAMPLES];
     vec3_t prev_tip;
     bool sim_valid;
-    uint32_t rng;
+    rng_t rng;
 } knight_t;
 
 // 'seed' makes the small random details different for each knight

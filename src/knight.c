@@ -13,12 +13,6 @@
 
 static const vec3_t v_zero = { 0, 0, 0 };
 
-static float rnd(knight_t* k) {
-    k->rng ^= k->rng << 13;
-    k->rng ^= k->rng >> 17;
-    k->rng ^= k->rng << 5;
-    return (float)(k->rng & 0xFFFF) / 65535.0f;
-}
 static float wrap_angle(float a) {
     return remainderf(a, 2.0f * VECMATH_PI);
 }
@@ -836,15 +830,15 @@ static void solve_plume_bones(knight_t* k) {
 
 static void emit_puffs(knight_t* k, vec3_t p, int num, float speed, float size) {
     for (int i = 0; i < num; i++) {
-        const float a = 2.0f * VECMATH_PI * ((float)i + rnd(k)) / (float)num;
+        const float a = 2.0f * VECMATH_PI * ((float)i + rng_float(&k->rng)) / (float)num;
         const int n = k->next_puff;
         k->next_puff = (n + 1) % NUM_PUFFS;
-        const float s = speed * (0.7f + 0.6f * rnd(k));
+        const float s = speed * (0.7f + 0.6f * rng_float(&k->rng));
         k->puffs[n].p = vm_add(p, vec3(cosf(a) * 0.05f, 0.04f, sinf(a) * 0.05f));
-        k->puffs[n].v = vec3(cosf(a) * s, 0.35f + 0.4f * rnd(k), sinf(a) * s);
+        k->puffs[n].v = vec3(cosf(a) * s, 0.35f + 0.4f * rng_float(&k->rng), sinf(a) * s);
         k->puffs[n].age = 0;
-        k->puffs[n].life = 0.40f + 0.25f * rnd(k);
-        k->puffs[n].size = size * (0.7f + 0.6f * rnd(k));
+        k->puffs[n].life = 0.40f + 0.25f * rng_float(&k->rng);
+        k->puffs[n].size = size * (0.7f + 0.6f * rng_float(&k->rng));
     }
 }
 
@@ -879,7 +873,7 @@ void knight_init(knight_t* k, vec3_t pos, float yaw, uint32_t seed) {
     *k = (knight_t){
         .pos = pos,
         .yaw = yaw,
-        .rng = 0x87654321 ^ (seed * 0x9E3779B1),
+        .rng = rng_init(0x87654321 ^ (seed * 0x9E3779B1)),
         .blink_timer = 2.0f,
         .time = (float)(seed % 97),
         .max_radius = 5.8f,
@@ -1106,7 +1100,7 @@ void knight_update(knight_t* k, const knight_input_t* in, float dt) {
     k->time += dt;
     k->blink_timer -= dt;
     if (k->blink_timer < 0) {
-        k->blink_timer = rnd(k) < 0.2f ? 0.25f : 1.5f + 3.0f * rnd(k);
+        k->blink_timer = rng_float(&k->rng) < 0.2f ? 0.25f : 1.5f + 3.0f * rng_float(&k->rng);
     }
     k->shake *= 1.0f - dampf(7.0f, dt);
 

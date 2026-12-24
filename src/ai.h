@@ -15,7 +15,7 @@ typedef struct {
     bool block, saw_attack, run;
     float avoid_timer, avoid;   // steers around other knights
     vec3_t home, goal;
-    uint32_t rng;
+    rng_t rng;
 } ai_t;
 
 void ai_init(ai_t* ai, vec3_t home, uint32_t seed);
