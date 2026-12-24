@@ -3,6 +3,7 @@
 //  Cartoony animated characters, everything is procedural: mesh, animation,
 //  shading. The command line args are described in args.h.
 //------------------------------------------------------------------------------
+#include <string.h>
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_log.h"
@@ -169,6 +170,27 @@ static void set_character(int character) {
     character_render_reset_cloth(0, 1);
 }
 
+// A demo round shows one character, first alone and then in the crowd. When all characters
+// had their turn, they start again with other equipment.
+static void next_demo_round(void) {
+    const int next = (state.character + 1) % NUM_CAST;
+    if (next == 0) {
+        rng_t rng = rng_init((uint32_t)sapp_frame_count());
+        for (int i = 0; i < NUM_CAST; i++) {
+            look_t* look = &state.looks[i];
+            const look_t old = *look;
+            // there are few combinations, so the same one is sometimes picked again
+            do {
+                character_randomize_items(cast_types[i], look, &rng);
+            } while (memcmp(look, &old, sizeof(old)) == 0);
+        }
+    }
+    set_character(next);
+    set_mode(MODE_ARENA);
+    // the last input was for the previous character
+    state.input = (character_input_t){ 0 };
+}
+
 static void draw(void) {
     dbgui_begin_frame();
     bool designer = state.mode == MODE_DESIGNER;
@@ -205,7 +227,11 @@ static void tick(float dt) {
         // switch between a single character and the crowd at the end of the demo loop
         const bool loop_end = state.script.step == 0 && state.script.time == 0;
         if (loop_end && state.view_time > DEMO_MIN_VIEW_TIME) {
-            set_mode(is_crowd() ? MODE_ARENA : MODE_CROWD);
+            if (is_crowd()) {
+                next_demo_round();
+            } else {
+                set_mode(MODE_CROWD);
+            }
         }
     } else {
         input_held_keys(&state.input, state.cam.yaw);

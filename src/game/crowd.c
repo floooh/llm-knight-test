@@ -38,9 +38,7 @@ void crowd_init(int num) {
             pos = vec3(sinf(a) * r, 0, cosf(a) * r);
             yaw = 2.0f * VECMATH_PI * rng_float(&rng);
             type = cast_types[(int)(rng_float(&rng) * NUM_CAST)];
-            for (int slot = 0; slot < MAX_SLOTS; slot++) {
-                look->items[slot] = (int)(rng_float(&rng) * (float)type->slots[slot].num_items);
-            }
+            character_randomize_items(type, look, &rng);
             look->color = colors[(int)(rng_float(&rng) * COUNTOF(colors))];
             if (++ring_pos == max_num) {
                 ring++;

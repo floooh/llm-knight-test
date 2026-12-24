@@ -60,7 +60,8 @@ To update the webpage, manually run the `Deploy Webpage` workflow on GitHub.
 
 ## Controls
 
-Starts in demo mode, which switches between a single character and a crowd from time to time.
+Starts in demo mode, which shows each character (knight, samurai, zombie) first alone and then in a
+crowd. After all of them had their turn, it starts again with other, random equipment.
 Press any of the movement or action keys to take over, and Tab to go back to demo mode.
 The other characters are controlled by a simple AI. They wander around, play random animations and
 sometimes start a fight.

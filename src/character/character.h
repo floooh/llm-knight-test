@@ -131,6 +131,8 @@ typedef struct {
 void character_type_init(const character_type_t* type);
 // The characters change with their next update, the meshes with character_render_update_shape().
 void character_update_shape(const character_type_t* type);
+// picks a random item for each slot, the color stays the same
+void character_randomize_items(const character_type_t* type, look_t* look, rng_t* rng);
 
 //=== characters ==============================================================
 typedef struct {

@@ -80,9 +80,7 @@ static void update_shuffle(const character_type_t* type, look_t* look) {
     }
     state.shuffle.time_left = SHUFFLE_TIME;
     rng_t* rng = &state.shuffle.rng;
-    for (int i = 0; i < MAX_SLOTS; i++) {
-        look->items[i] = (int)(rng_float(rng) * (float)type->slots[i].num_items);
-    }
+    character_randomize_items(type, look, rng);
     params_randomize(type->params_desc, type->params, rng);
     update_shape(type);
 }

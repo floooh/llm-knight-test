@@ -14,6 +14,12 @@ void character_update_shape(const character_type_t* type) {
     *type->shape = shape_compute(type->sizes, type->rest);
 }
 
+void character_randomize_items(const character_type_t* type, look_t* look, rng_t* rng) {
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        look->items[i] = (int)(rng_float(rng) * (float)type->slots[i].num_items);
+    }
+}
+
 //=== skeleton ================================================================
 static void solve_shoulder_armour(mat44_t* f) {
     const vec3_t chest_y = vec4_xyz(f[BONE_CHEST].y), chest_z = vec4_xyz(f[BONE_CHEST].z);
