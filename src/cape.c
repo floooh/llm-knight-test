@@ -145,7 +145,7 @@ static void update_simple(const knight_t* knights, int num) {
     });
 }
 
-static void draw_pass(sg_pipeline pip, int dst, const sg_bindings* bind, int num, sg_range params) {
+static void draw_pass(sg_pipeline pip, int dst, const sg_bindings* bind, int num, int ub_slot, sg_range params) {
     sg_begin_pass(&(sg_pass){
         .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
         .attachments.colors[0] = cape.pos[dst].attachment,
@@ -157,7 +157,7 @@ static void draw_pass(sg_pipeline pip, int dst, const sg_bindings* bind, int num
     sg_apply_viewport(0, 0, w, h, sg_query_features().origin_top_left);
     sg_apply_pipeline(pip);
     sg_apply_bindings(bind);
-    sg_apply_uniforms(0, &params);
+    sg_apply_uniforms(ub_slot, &params);
     sg_draw(0, 3, 1);
     sg_end_pass();
 }
@@ -186,7 +186,7 @@ void cape_update(const knight_t* knights, int num, sg_view pose_tex, float dt) {
             [VIEW_rest_tex] = cape.rest_tex,
         },
         .samplers[SMP_smp] = cape.smp,
-    }, num, SG_RANGE(integrate_params));
+    }, num, UB_integrate_params, SG_RANGE(integrate_params));
     // the current positions become the previous ones, and the old previous ones aren't needed anymore
     const int new_prev = cape.cur;
     src = dst;
@@ -200,7 +200,7 @@ void cape_update(const knight_t* knights, int num, sg_view pose_tex, float dt) {
                 [VIEW_rest_tex] = cape.rest_tex,
             },
             .samplers[SMP_smp] = cape.smp,
-        }, num, SG_RANGE(solve_params));
+        }, num, UB_solve_params, SG_RANGE(solve_params));
         const int tmp = src;
         src = dst;
         dst = tmp;
