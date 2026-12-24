@@ -100,7 +100,7 @@ See the comment at the top of `src/app/args.h` for all args.
 - `src/knight/`
   - `knight.c`: animation, IK and plume physics
   - `knight_mesh.c`: knight and helmet meshes
-  - `knight_render.c`, `knight.glsl`: instanced rendering, crowd shadows and sword trail
+  - `knight_render.c`, `knight.glsl`: instanced rendering and sword trail
   - `cape.c`: shape of the cape, and how it collides with the body
 - `src/scenery/`
   - `scene_mesh.c`: trees, rocks and grass

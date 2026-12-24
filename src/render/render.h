@@ -15,7 +15,8 @@ typedef struct {
 
 typedef struct {
     render_view_t view;
-    vec3_t shadow_focus;            // center of the shadow map
+    vec3_t shadow_center;           // area which is covered by the shadow map
+    float shadow_radius;
     float fog_offset;               // moves the fog away from the camera
 } render_frame_t;
 
@@ -24,7 +25,6 @@ typedef enum {
     STAGE_SHADOW,                   // into the shadow map
     STAGE_TOON,
     STAGE_OUTLINE,                  // back faces, moved outwards
-    STAGE_GROUND_SHADOW,            // flat shadow on the ground, for meshes outside of the shadow map
     NUM_STAGES,
 } render_stage_t;
 
@@ -68,7 +68,7 @@ void render_begin_shadow_pass(void);
 void render_begin_display_pass(void);
 bool render_is_visible(const render_view_t* view, vec3_t center, float radius);
 
-// Meshes which don't move, their vertices are in world space (not for STAGE_GROUND_SHADOW).
+// Meshes which don't move, their vertices are in world space.
 void render_static_meshes(render_stage_t stage, const render_mesh_t* meshes, int num);
 void render_sky(void);
 

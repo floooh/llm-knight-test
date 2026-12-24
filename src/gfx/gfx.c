@@ -10,6 +10,8 @@
 #include "scenery/scene_render.h"
 #include "game/crowd.h"
 
+#define SHADOW_RADIUS (21.0f)       // from the center of the arena up to the trees
+
 void gfx_init(bool simple_cloth) {
     render_init();
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_kc854(), .logger.func = slog_func });
@@ -36,15 +38,15 @@ void gfx_draw(const gfx_frame_t* frame) {
     scene_render_update(is_crowd, frame->dt);
     render_begin_frame(&(render_frame_t){
         .view = frame->view,
-        // the shadow map follows the player
-        .shadow_focus = vec3(player_pos.x, 0.8f, player_pos.z),
+        // the crowd is larger than the shadow map: it follows the player, and there are no shadows in the distance
+        .shadow_center = is_crowd ? vec3(player_pos.x, 0.8f, player_pos.z) : vec3(0, 0.8f, 0),
+        .shadow_radius = SHADOW_RADIUS,
         // see through the fog when the camera is far away from the center of the crowd
         .fog_offset = is_crowd ? fmaxf(frame->view.dist - 5.0f, 0.0f) : 0.0f,
     });
 
-    // only the player is in the shadow map, the others have a flat shadow on the ground
     render_begin_shadow_pass();
-    knight_render_draw(STAGE_SHADOW, visible.batches, 1);
+    knight_render_draw(STAGE_SHADOW, visible.batches, visible.num_batches);
     scene_render_draw(STAGE_SHADOW, is_crowd);
     sg_end_pass();
 
@@ -54,7 +56,6 @@ void gfx_draw(const gfx_frame_t* frame) {
     knight_render_draw(STAGE_OUTLINE, visible.batches, visible.num_batches);
     scene_render_draw(STAGE_OUTLINE, is_crowd);
     scene_render_ground();
-    knight_render_draw(STAGE_GROUND_SHADOW, &visible.batches[1], visible.num_batches - 1);
     render_sky();
     knight_render_trail();
     sdtx_draw();

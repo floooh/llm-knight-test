@@ -20,7 +20,6 @@ static struct {
     sg_view pose_tex;
     sg_sampler data_smp;
     struct { sg_pipeline pip; sg_buffer buf; int num_verts; } trail;
-    bool warmed_up;
 } state;
 
 //=== setup ===================================================================
@@ -32,11 +31,12 @@ static mesh_t build_helmet(helmet_t helmet) {
 
 static render_mesh_t make_combined_mesh(helmet_t helmet, int lod) {
     mesh_t mesh = { 0 };
+    // the cape must be in front of the details of the helmet, which don't cast shadows
+    cape_mesh_build(&mesh, lod);
     mesh_set_lod(lod);
     knight_mesh_build(&mesh);
     knight_helmet_build(&mesh, helmet);
     mesh_set_lod(0);
-    cape_mesh_build(&mesh, lod);
     return render_make_mesh(mesh, "knight-lod-vertices", "knight-lod-indices");
 }
 
@@ -100,18 +100,6 @@ static void init_pipelines(void) {
             },
         },
         .label = "knight-outline-pipeline",
-    });
-    state.pips[STAGE_GROUND_SHADOW] = render_make_pipeline(STAGE_GROUND_SHADOW, &(sg_pipeline_desc){
-        .shader = sg_make_shader(ground_shadow_shader_desc(backend)),
-        .layout = {
-            .buffers[1] = inst_layout,
-            .attrs = {
-                [ATTR_ground_shadow_pos] = render_attr_pos,
-                [ATTR_ground_shadow_skin] = render_attr_skin,
-                [ATTR_ground_shadow_inst] = attr_inst,
-            },
-        },
-        .label = "knight-ground-shadow-pipeline",
     });
     state.trail.pip = sg_make_pipeline(&(sg_pipeline_desc){
         .shader = sg_make_shader(trail_shader_desc(backend)),
@@ -229,16 +217,11 @@ static void draw_mesh(render_stage_t stage, const render_mesh_t* mesh, int first
 }
 
 void knight_render_draw(render_stage_t stage, const knight_batch_t* batches, int num) {
-    // browsers compile shaders when they are used for the first time, do this before the crowd is needed
-    const bool warm_up = stage == STAGE_GROUND_SHADOW && !state.warmed_up;
-    if (num == 0 && !warm_up) {
-        return;
-    }
     sg_apply_pipeline(state.pips[stage]);
     for (int i = 0; i < num; i++) {
         const knight_batch_t* b = &batches[i];
-        // the shadows on the ground don't need the full detail
-        const int lod = (stage == STAGE_GROUND_SHADOW && b->lod == 0) ? 1 : b->lod;
+        // the resolution of the shadow map is too low for the full detail
+        const int lod = (stage == STAGE_SHADOW && b->lod == 0) ? 1 : b->lod;
         if (lod == 0) {
             draw_mesh(stage, &state.body, b->first, b->num);
             draw_mesh(stage, &state.helmets[b->helmet], b->first, b->num);
@@ -246,10 +229,6 @@ void knight_render_draw(render_stage_t stage, const knight_batch_t* batches, int
         } else {
             draw_mesh(stage, &state.combined[b->helmet][lod - 1], b->first, b->num);
         }
-    }
-    if (warm_up) {
-        state.warmed_up = true;
-        draw_mesh(stage, &state.cape, 0, 1);
     }
 }
 

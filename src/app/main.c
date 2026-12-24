@@ -262,7 +262,6 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         .width = 1024,
         .height = 768,
         .sample_count = 4,
-        .depth_format = SAPP_PIXELFORMAT_DEPTH_STENCIL,     // stencil is used for the shadows of the crowd
         .high_dpi = true,
         .window_title = "Sokol Knight",
         .icon.sokol_default = true,

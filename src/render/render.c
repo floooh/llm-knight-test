@@ -120,10 +120,8 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
     res.layout.buffers[0].stride = sizeof(vertex_t);
     res.index_type = SG_INDEXTYPE_UINT16;
     res.face_winding = SG_FACEWINDING_CCW;
-    res.depth.write_enabled = stage != STAGE_GROUND_SHADOW;
+    res.depth.write_enabled = true;
     res.depth.compare = SG_COMPAREFUNC_LESS_EQUAL;
-    // each pixel is only darkened once
-    const sg_stencil_face_state once = { .compare = SG_COMPAREFUNC_EQUAL, .pass_op = SG_STENCILOP_INCR_CLAMP };
     switch (stage) {
         case STAGE_SHADOW:
             res.cull_mode = SG_CULLMODE_FRONT;
@@ -137,22 +135,6 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
         case STAGE_OUTLINE:
             res.cull_mode = SG_CULLMODE_FRONT;
             break;
-        case STAGE_GROUND_SHADOW:
-            res.stencil = (sg_stencil_state){
-                .enabled = true,
-                .front = once,
-                .back = once,
-                .read_mask = 0xFF,
-                .write_mask = 0xFF,
-            };
-            res.colors[0].blend = (sg_blend_state){
-                .enabled = true,
-                .src_factor_rgb = SG_BLENDFACTOR_DST_COLOR,
-                .dst_factor_rgb = SG_BLENDFACTOR_ZERO,
-                .src_factor_alpha = SG_BLENDFACTOR_ZERO,
-                .dst_factor_alpha = SG_BLENDFACTOR_ONE,
-            };
-            break;
         default:
             assert(false);
             break;
@@ -161,18 +143,24 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
 }
 
 //=== frame ===================================================================
+static mat44_t light_view_proj(vec3_t light_dir, vec3_t center, float radius) {
+    const mat44_t view = mat44_look_at_rh(mad3(center, light_dir, 20.0f), center, vec3(0, 1, 0));
+    mat44_t res = vm_mul(view, mat44_ortho_off_center_rh(-radius, radius, -radius, radius, 1.0f, 40.0f));
+    // only move in steps of whole pixels, otherwise the edges of the shadows would flicker
+    const float half_size = 0.5f * SHADOWMAP_SIZE;
+    res.w.x = roundf(res.w.x * half_size) / half_size;
+    res.w.y = roundf(res.w.y * half_size) / half_size;
+    return res;
+}
+
 void render_begin_frame(const render_frame_t* frame) {
     const render_view_t* view = &frame->view;
-    const vec3_t focus = frame->shadow_focus;
     const vec3_t light_dir = vm_normalize(vec3(-0.55f, 0.95f, 0.60f));
-    const mat44_t light_view = mat44_look_at_rh(mad3(focus, light_dir, 20.0f), focus, vec3(0, 1, 0));
-    const mat44_t light_proj = mat44_ortho_off_center_rh(-3.6f, 3.6f, -3.6f, 3.6f, 1.0f, 40.0f);
     const vec4_t fog_range = { 25.0f + frame->fog_offset, 110.0f + frame->fog_offset, 0, 0 };
     state.vs_params = (vs_params_t){
         .view_proj = view->view_proj,
-        .light_view_proj = vm_mul(light_view, light_proj),
+        .light_view_proj = light_view_proj(light_dir, frame->shadow_center, frame->shadow_radius),
         .outline = { 0.0026f, fog_range.x, fog_range.y, 0 },
-        .light = v4(light_dir, 0),
     };
     state.fs_params = (fs_params_t){
         .light_dir = v4(light_dir, 0),
@@ -238,7 +226,6 @@ void render_mesh(render_stage_t stage, const render_mesh_t* mesh, const sg_bindi
 }
 
 void render_static_meshes(render_stage_t stage, const render_mesh_t* meshes, int num) {
-    assert(stage != STAGE_GROUND_SHADOW);
     sg_apply_pipeline(state.meshes[stage]);
     for (int i = 0; i < num; i++) {
         render_mesh(stage, &meshes[i], &(sg_bindings){ 0 }, 1);

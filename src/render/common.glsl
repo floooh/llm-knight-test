@@ -9,7 +9,6 @@ layout(binding=0) uniform vs_params {
     mat4 view_proj;
     mat4 light_view_proj;
     vec4 outline;       // x: outline width relative to view distance, yz: fog range
-    vec4 light;         // xyz: direction to light
 };
 @end
 

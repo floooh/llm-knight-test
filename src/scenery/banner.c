@@ -1,5 +1,4 @@
 // LLM maintained
-#include <assert.h>
 #include "procgen/shapes.h"
 #include "procgen/logo.h"
 #include "cloth/cloth.h"
@@ -260,7 +259,6 @@ void banner_update(float dt) {
 }
 
 void banner_draw(render_stage_t stage) {
-    assert(stage != STAGE_GROUND_SHADOW);
     render_static_meshes(stage, &state.poles, 1);
     sg_apply_pipeline(state.pips[stage]);
     render_mesh(stage, &state.mesh, &(sg_bindings){

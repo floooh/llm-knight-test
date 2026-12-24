@@ -64,33 +64,6 @@ vec3 animate(inout vec3 n) {
 @end
 @program knight_outline vs_knight_outline fs_outline
 
-//=== crowd shadows, projected onto the ground and multiplied with its color ==
-@vs vs_ground_shadow
-@glsl_options fixup_clipspace
-@include_block vs_common
-@include_block vs_cloth
-@include_block vs_knight
-out float shade;
-void main() {
-    vec3 n = vec3(0.0);
-    vec3 p = animate(n);
-    p.xz -= light.xz * (max(p.y, 0.0) / light.y);
-    gl_Position = view_proj * vec4(p.x, 0.0, p.z, 1.0);
-    shade = 1.0 - smoothstep(outline.y, outline.z, gl_Position.w);
-    gl_Position.z -= 0.00003 * gl_Position.w;   // in front of the ground
-}
-@end
-@fs fs_ground_shadow
-in float shade;
-out vec4 frag_color;
-void main() {
-    // the ratio between shadow and light in fs_ground, disappears in the fog
-    vec3 c = mix(vec3(1.0), vec3(0.339, 0.377, 0.646), shade);
-    frag_color = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
-}
-@end
-@program ground_shadow vs_ground_shadow fs_ground_shadow
-
 //=== sword trail =============================================================
 @vs vs_trail
 @glsl_options fixup_clipspace
