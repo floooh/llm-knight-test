@@ -19,6 +19,14 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
 - Exaggerated animation: anticipation, squash and stretch, overshoot, secondary motion.
 - New characters, props and scenery must fit this theme.
 
+## Code structure
+
+- Keep generic building blocks separate from their special usage, for example 'character' (pose
+  blending, IK, clips) vs 'knight' (its proportions, moves and armour). There will be more
+  variations of characters, helmets, weapons and scenery later.
+- Dependencies only go from special to generic: generic modules don't know about knights.
+- Move code into a generic module when a second user exists or is planned, not just in case.
+
 ## Sokol headers
 
 - Use the sokol headers for everything platform specific: window, input, rendering, logging,
