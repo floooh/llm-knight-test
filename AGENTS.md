@@ -44,6 +44,8 @@ Cartoony medieval era: knights, helmets, capes, swords and shields.
 - Directories in the content layer don't know about each other. A new character type gets its own
   directory there.
 - Includes are relative to `src/`: `#include "procgen/mesh.h"`.
+- Code from other projects goes into the toplevel directory `ext/`, never edit it. Its headers are
+  included without a path: `#include "vecmath.h"`.
 - Move code into a generic module when a second user exists or is planned, not just in case.
 
 ## Sokol headers
@@ -97,7 +99,7 @@ how the samples do it.
   `case X: do_something(); break;`.
 - Struct literals which don't fit on a line have one field per line. Data tables can be packed.
 - All sokol-gfx objects have a `.label`.
-- Math types and functions come from `src/base/vecmath.h` (vendored, don't edit), included via
+- Math types and functions come from `ext/vecmath.h` (vendored, don't edit), included via
   `src/base/common.h`. Use the generic `vm_*()` functions, nested no deeper than two levels. Only
   add helpers to `common.h` which are missing in vecmath. Row-vector convention: `vm_mul(a, b)`
   means 'first a, then b'.

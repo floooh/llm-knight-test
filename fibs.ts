@@ -26,6 +26,11 @@ function buildShaderJob(p: Project, c: Config, t: Target, args: unknown) {
 }
 
 export function build(b: Builder) {
+  // headers from other projects
+  b.addTarget("ext", "interface", (t) => {
+    t.setDir("ext");
+    t.addIncludeDirectories(["."]);
+  });
   b.addTarget("knight", "windowed-exe", (t) => {
     const shdcOutDir = t.buildDir();
     t.setDir("src");
@@ -33,7 +38,6 @@ export function build(b: Builder) {
       "base/common.h",
       "base/rng.h",
       "base/sokol.c",
-      "base/vecmath.h",
       "procgen/mesh.c",
       "procgen/mesh.h",
       "procgen/shapes.c",
@@ -93,7 +97,7 @@ export function build(b: Builder) {
       "app/input.c",
       "app/input.h",
     ]);
-    t.addDependencies(["sokol"]);
+    t.addDependencies(["ext", "sokol"]);
     const common = "render/common.glsl", toon = "render/toon.glsl", clothVertex = "cloth/cloth_vertex.glsl";
     const shaders = [
       { src: "render/render.glsl", includes: [common, toon] },

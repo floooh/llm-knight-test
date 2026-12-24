@@ -9,7 +9,7 @@
 #include <stdint.h>
 #include <math.h>
 #define VECMATH_GENERICS
-#include "base/vecmath.h"
+#include "vecmath.h"
 
 #define COUNTOF(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
