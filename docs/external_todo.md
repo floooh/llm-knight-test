@@ -51,12 +51,10 @@ fix has arrived in the imports.
 - **To reproduce:** `./fibs run knight` with commit `626ba73` and the config `linux-vk-ninja-debug`. The
   cloth simulation sampled its position textures before the first pass had written them.
 - **Workaround here:** none needed, the bug in `cloth.c` is fixed.
-- **Fix, only a suggestion:** in `sokol_gfx.h`
-  - a flag in the `validate` struct of `_sg_image_common_t`, set when the image gets its first content:
-    initial data, `sg_write_image_*()`, a copy into the image, the end of a render pass with the image as
-    color, resolve or depth-stencil attachment, or a compute pass which has it bound as storage image.
-    Injected native textures always count as written.
-  - `_sg_validate_apply_bindings()` checks the flag for all texture views, with a new item like
-    `VALIDATE_ABND_TEXVIEW_IMAGE_NOT_WRITTEN`. `write_transient` images can be skipped, they already have
-    their own check in the draw and dispatch functions.
-- **Status:** not implemented or tested.
+- **Fix:** https://github.com/floooh/sokol/pull/1692 (for issue
+  https://github.com/floooh/sokol/issues/1691), not merged yet. Binding a texture view of such an image is
+  now the validation error `VALIDATE_ABND_TEXVIEW_IMAGE_NO_CONTENT`. This also happens for attachments which
+  were rendered with `SG_STOREACTION_DONTCARE`, the default for depth-stencil attachments.
+- **Status:** tested with the PR branch on macOS with Metal: commit `626ba73` stops with the new error in the
+  first frame, commit `45f74de` runs without errors. Not tested with other backends. Remove this entry when
+  the PR is merged and the sokol import is updated.
