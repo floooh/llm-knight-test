@@ -268,7 +268,10 @@ void banner_draw(render_stage_t stage) {
     sg_apply_pipeline(state.pips[stage]);
     render_mesh(stage, &state.mesh, 0, &(sg_bindings){
         .vertex_buffers[1] = state.instances,
-        .views[VIEW_cloth_tex] = cloth_texture(&state.cloth),
+        .views[VIEW_cloth_points] = cloth_points(&state.cloth),
+        // not needed when the points are in a storage buffer
+        #if defined(SMP_data_smp)
         .samplers[SMP_data_smp] = state.data_smp,
+        #endif
     }, NUM_BANNERS);
 }

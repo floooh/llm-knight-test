@@ -29,10 +29,3 @@ Found in a code review by reading the code, not reproduced in the running game. 
   without checking the pitch. The arena and the designer have the same default distance, so the pitch
   hardly changes.
 - **Fix:** also check the pitch.
-
-### Capes and banners are wrong after a switch while the cloth simulation is stopped
-
-- **Problem:** with `freeze=`, or with the cloth simulation switched off in the renderer window,
-  `cloth_update()` in `src/cloth/cloth.c` returns before it handles a pending reset. After switching to
-  another character or to the crowd, the new pieces of cloth never get their rest pose.
-- **Fix:** when a reset is pending, run the update anyway with a small time step.

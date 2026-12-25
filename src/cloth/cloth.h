@@ -1,6 +1,7 @@
 // LLM maintained
 #pragma once
-// Cloth simulation on the GPU, for many pieces of cloth with the same size and rest shape.
+// Cloth simulation on the GPU, for many pieces of cloth with the same size and rest shape. There are two
+// versions: cloth_compute.c in the targets with USE_COMPUTE, otherwise cloth_fragment.c.
 #include "sokol_gfx.h"
 #include "base/common.h"
 
@@ -30,25 +31,32 @@ typedef struct {
     float wind;                     // strength of the gusts (default: 1)
     bool attach_side;               // the first column is attached too, like a flag on a pole
     // Doesn't simulate the cloth, this is also the fallback when the GPU can't render to float textures.
+    // Ignored by the compute shader version.
     bool simple;
-    const char* label;              // prefix for the labels of the textures (default: "cloth")
+    const char* label;              // prefix for the labels of the sokol-gfx objects (default: "cloth")
 } cloth_desc_t;
 
 typedef struct { int first, end; } cloth_range_t;
 
 typedef struct {
     cloth_desc_t desc;
+    cloth_range_t reset;            // these pieces need a reset
+    float prev_dt;
+    vec4_t* upload;                 // data of all pieces, or their positions in the simple version
+#if defined(USE_COMPUTE)
+    sg_buffer rest_buf, upload_buf;
+    sg_view rest, pieces;
+    sg_view points, prev;           // only on the GPU
+#else
     int width, height;              // of the position textures
     // current and previous positions, and one for ping-ponging
     struct { sg_view tex, attachment; } pos[3];
     int cur, prev;
-    cloth_range_t reset;            // these pieces need a reset
-    float prev_dt;
     sg_image rest_img;
     sg_view rest_tex, data_tex;
-    sg_image upload_img;            // data of all pieces, or their positions in the simple version
-    vec4_t* upload;
+    sg_image upload_img;
     vec3_t* rest;                   // only in the simple version
+#endif
 } cloth_t;
 
 void cloth_init(cloth_t* cloth, const cloth_desc_t* desc);
@@ -58,5 +66,5 @@ void cloth_set_rest(cloth_t* cloth, const vec3_t* rest);
 void cloth_reset(cloth_t* cloth, int first, int num);
 // Call once per frame outside of render passes.
 void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt);
-// Texture with the current positions, see cloth_vertex.glsl.
-sg_view cloth_texture(const cloth_t* cloth);
+// Texture or storage buffer with the current points, see cloth_vertex.glsl.
+sg_view cloth_points(const cloth_t* cloth);

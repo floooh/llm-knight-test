@@ -32,6 +32,12 @@
 #define IS_WEB (false)
 #endif
 
+#if defined(USE_COMPUTE)
+#define WINDOW_TITLE "Sokol Knight (compute shaders)"
+#else
+#define WINDOW_TITLE "Sokol Knight"
+#endif
+
 typedef enum {
     MODE_ARENA,             // a single character
     MODE_CROWD,
@@ -399,7 +405,8 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         .height = 768,
         .sample_count = 4,
         .high_dpi = true,
-        .window_title = "Sokol Knight",
+        .window_title = WINDOW_TITLE,
+        .html5.update_document_title = true,
         .icon.sokol_default = true,
         .logger.func = slog_func,
     };

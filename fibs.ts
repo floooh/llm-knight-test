@@ -65,10 +65,10 @@ function addBackendConfigs(c: Configurer) {
 }
 
 // The sokolshdc job doesn't know about @include, this also recompiles a shader when an included file has changed.
-type ShaderArgs = { src: string; outDir: string; includes: string[] };
+type ShaderArgs = { src: string; outDir: string; includes: string[]; defines?: string[] };
 function buildShaderJob(p: Project, c: Config, t: Target, args: unknown) {
-  const { src, outDir, includes } = args as ShaderArgs;
-  const job = p.jobs().find((j) => j.name === "sokolshdc")!.build(p, c, t, { src, outDir });
+  const { src, outDir, includes, defines } = args as ShaderArgs;
+  const job = p.jobs().find((j) => j.name === "sokolshdc")!.build(p, c, t, { src, outDir, defines });
   return { ...job, inputs: [...job.inputs, ...includes.map((path) => `${t.dir}/${path}`)] };
 }
 
@@ -120,7 +120,8 @@ function addKnight(b: Builder, name: string, { dbgui, compute }: KnightOptions) 
       "render/toon.glsl",
       "cloth/cloth.c",
       "cloth/cloth.h",
-      "cloth/cloth.glsl",
+      "cloth/cloth_impl.h",
+      "cloth/cloth_physics.glsl",
       "cloth/cloth_mesh.c",
       "cloth/cloth_mesh.h",
       "cloth/cloth_vertex.glsl",
@@ -210,16 +211,19 @@ function addKnight(b: Builder, name: string, { dbgui, compute }: KnightOptions) 
     if (compute) {
       t.addCompileDefinitions({ USE_COMPUTE: "1" });
     }
+    const clothSim = compute ? "cloth/cloth_compute" : "cloth/cloth_fragment";
+    t.addSources([`${clothSim}.c`, `${clothSim}.glsl`]);
     const common = "render/common.glsl", toon = "render/toon.glsl", clothVertex = "cloth/cloth_vertex.glsl";
     const shaders = [
       { src: "render/render.glsl", includes: [common, toon] },
-      { src: "cloth/cloth.glsl", includes: [] },
+      { src: `${clothSim}.glsl`, includes: ["cloth/cloth_physics.glsl"] },
       { src: "character/character.glsl", includes: [common, toon, clothVertex] },
       { src: "scenery/ground.glsl", includes: [common] },
       { src: "scenery/banner.glsl", includes: [common, toon, clothVertex] },
     ];
+    const defines = compute ? ["USE_COMPUTE"] : undefined;
     for (const { src, includes } of shaders) {
-      t.addJob({ job: "shader", args: { src, includes, outDir: shdcOutDir } });
+      t.addJob({ job: "shader", args: { src, includes, outDir: shdcOutDir, defines } });
     }
     // includes are relative to src/
     t.addIncludeDirectories([".", shdcOutDir]);

@@ -17,4 +17,4 @@ void character_cloth_update(const character_t* characters, int num, float dt);
 // Each type has its own pieces of cloth, this is the one of a character.
 int character_cloth_piece(int character);
 // texture with the current positions
-sg_view character_cloth_texture(int type);
+sg_view character_cloth_points(int type);

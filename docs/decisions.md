@@ -20,6 +20,11 @@ the view instead of using the camera from `app`, and why the renderer doesn't kn
 The web version uses WebGL2, which has no compute shaders. When the GPU can't render to float
 textures, the cloth is only animated on the CPU.
 
+The targets with `USE_COMPUTE` have a second version with a compute shader. With one workgroup per piece of
+cloth, all solver passes fit into one dispatch, instead of 11 render passes per cloth. This mostly saves CPU
+time: with 512 characters on an M1 Mac, the main thread has about half as much to do per frame, while the GPU
+time is almost the same. Both versions share the physics code, so that they look the same.
+
 Capes and banners have separate textures. They have different sizes and numbers of capsules, and the
 banners aren't simulated in the crowd. Sharing the textures would hardly save any memory.
 

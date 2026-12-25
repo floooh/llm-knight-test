@@ -12,7 +12,7 @@
 //    zombie:   helmet=[sack|bucket|bandage], weapon=[bone|cleaver|shovel], back=[cape|grave|arrows]
 //  crowd=[number]      start with many characters (up to 512)
 //  designer=1          start with the character designer (only useful in knight-ui)
-//  cape=simple         no cloth simulation, for testing the fallback
+//  cape=simple         no cloth simulation, for testing the fallback (ignored by knight-compute)
 //  nohelp=1            start with the help text hidden
 //------------------------------------------------------------------------------
 #include <stdbool.h>

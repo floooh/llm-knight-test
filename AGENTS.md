@@ -67,11 +67,11 @@ Cartoony medieval era: knights, samurai and zombies, helmets, capes, banners, sw
 - Each shader has a list of its included files in `fibs.ts`, keep it in sync with the `@include`
   lines. Otherwise the shader isn't recompiled when an included file changes.
 - `common.glsl` uses the uniform block slots 0 and 1, and slot 0 for textures and samplers. All
-  shaders which include it must use other slots. `cloth_vertex.glsl` uses texture slot 2 and
+  shaders which include it must use other slots. `cloth_vertex.glsl` uses view slot 2 and
   sampler slot 1.
 - The web version uses WebGL2: no compute shaders, no storage buffers (except in the targets with
-  `USE_COMPUTE`, see below). If a feature needs an
-  optional GPU capability, check for it and add a fallback (example: `cloth_init()`).
+  `USE_COMPUTE`, see below). If a feature needs an optional GPU capability, check for it and add a
+  fallback (example: `cloth_init()` in `cloth_fragment.c`).
 - No sokol validation errors or warnings in the log.
 
 ## C style
@@ -133,7 +133,9 @@ Don't mix style cleanups with functional changes.
 - Values which are interesting to play with go into a params struct with a `params_desc_t` (see
   `base/params.h`, `knight.c`). `dbgui_params()` shows all of them in a window.
 - `knight-compute` and `knight-compute-ui` are the same programs, built with `USE_COMPUTE`. Only these can
-  use compute shaders. They don't exist in configs without compute shaders (WebGL2, GL on macOS).
+  use compute shaders. They don't exist in configs without compute shaders (WebGL2, GL on macOS). The cloth
+  has one source file per version, only `cloth.h` and `cloth_vertex.glsl` check the define (and `main.c` for
+  the window title). Changes to the physics go into `cloth_physics.glsl`, which is used by both.
 - The build must be free of warnings, in all targets.
 - After changes to shaders or rendering, also build the web version (`emsc-ninja-release`), then
   switch back to the previous config (`./fibs config --get` before the switch).

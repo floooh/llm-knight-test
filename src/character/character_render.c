@@ -354,7 +354,7 @@ static void draw_type(render_stage_t stage, int t) {
             render_mesh(stage, &p->mesh, mesh_lod, &(sg_bindings){
                 .vertex_buffers[1] = state.instances,
                 .vertex_buffer_offsets[1] = first * (int)sizeof(instance_t),
-                .views = { [VIEW_pose_tex] = state.pose_tex, [VIEW_cloth_tex] = character_cloth_texture(t) },
+                .views = { [VIEW_pose_tex] = state.pose_tex, [VIEW_cloth_points] = character_cloth_points(t) },
                 .samplers[SMP_data_smp] = state.data_smp,
             }, num);
         }

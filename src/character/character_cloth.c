@@ -57,8 +57,8 @@ int character_cloth_piece(int character) {
     return state.pieces[character];
 }
 
-sg_view character_cloth_texture(int type) {
-    return cloth_texture(&state.types[type].cloth);
+sg_view character_cloth_points(int type) {
+    return cloth_points(&state.types[type].cloth);
 }
 
 //=== update ==================================================================
