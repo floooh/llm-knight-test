@@ -162,7 +162,6 @@ static void init_pipelines(void) {
             .buffers[1] = inst_layout,
             .attrs = {
                 [ATTR_banner_shadow_pos] = render_attr_pos,
-                [ATTR_banner_shadow_skin] = render_attr_skin,
                 [ATTR_banner_shadow_inst] = attr_inst,
             },
         },

@@ -64,7 +64,7 @@ void main() {
 
 //=== vertex shaders for animated meshes ======================================
 // These need a block with:
-//  - in vec3 pos, in uvec4 skin (w: material), in vec4 inst (yzw: tint color)
+//  - in vec3 pos, in uvec4 skin (w: material, not needed for shadows), in vec4 inst (yzw: tint color)
 //  - vec3 animate(inout vec3 n), which returns the world space position and transforms the normal
 @block vs_animated_shadow
 void main() {
