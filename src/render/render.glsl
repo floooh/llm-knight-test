@@ -32,7 +32,7 @@ void main() {
     world_pos = pos;
     world_normal = normal.xyz;
     light_pos = shadow_pos(wp);
-    color = pow(color0.xyz, vec3(2.2));
+    color = to_linear(color0.xyz);
     material = float(skin.w);
     gl_Position = view_proj * wp;
 }

@@ -47,7 +47,7 @@ void main() {
 //=== inverted hull outlines ==================================================
 @block vs_outline_color
 vec3 shade_outline(vec3 srgb, float dist) {
-    vec3 c = pow(srgb, vec3(2.2)) * outline_color.xyz;
+    vec3 c = to_linear(srgb) * outline_color.xyz;
     // same fog as in fs_common, without it the outlines would be very dominant in the distance
     vec4 range = outline_fog_range;
     return mix(c, outline_fog_color.xyz, range.z * smoothstep(range.x, range.y, dist));
@@ -57,7 +57,8 @@ vec3 shade_outline(vec3 srgb, float dist) {
 in vec3 color;
 out vec4 frag_color;
 void main() {
-    frag_color = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);
+    // abs() for the same reason as in to_linear()
+    frag_color = vec4(pow(abs(color), vec3(1.0 / 2.2)), 1.0);
 }
 @end
 
@@ -86,7 +87,7 @@ void main() {
     world_normal = n;
     vec4 wp = vec4(world_pos, 1.0);
     light_pos = shadow_pos(wp);
-    color = normal.w > 0.0 ? inst.yzw * normal.w : pow(color0.xyz, vec3(2.2));
+    color = normal.w > 0.0 ? inst.yzw * normal.w : to_linear(color0.xyz);
     material = float(skin.w);
     gl_Position = view_proj * wp;
 }

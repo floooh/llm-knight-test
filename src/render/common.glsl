@@ -13,6 +13,11 @@ layout(binding=0) uniform vs_params {
     vec4 outline_fog_range;
     vec4 outline_fog_color;
 };
+
+// abs(), because the HLSL compiler warns about pow() with values which could be negative
+vec3 to_linear(vec3 srgb) {
+    return pow(abs(srgb), vec3(2.2));
+}
 @end
 
 @block vs_shadowpos
