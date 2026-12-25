@@ -12,7 +12,7 @@
 #define DATA_WIDTH(num_capsules) (4 + 2 * (num_capsules))
 
 static struct {
-    sg_pipeline integrate, solve;
+    sg_pipeline reset, integrate, solve;
     sg_sampler smp;
 } state;    // shared by all cloths
 
@@ -32,6 +32,7 @@ static void init_shared(void) {
         return;
     }
     state.smp = sg_make_sampler(&(sg_sampler_desc){ .label = "cloth-sampler" });
+    state.reset = make_pipeline(cloth_reset_shader_desc(sg_query_backend()), "cloth-reset");
     state.integrate = make_pipeline(cloth_integrate_shader_desc(sg_query_backend()), "cloth-integrate");
     state.solve = make_pipeline(cloth_solve_shader_desc(sg_query_backend()), "cloth-solve");
 }
@@ -224,22 +225,55 @@ static void upload_pieces(const cloth_t* cloth, const cloth_piece_t* pieces, int
     upload(cloth, DATA_WIDTH(cloth->desc.num_capsules), num);
 }
 
-static void draw_pass(
-    const cloth_t* cloth, sg_pipeline pip, int dst, const sg_bindings* bind, int num, int ub_slot, sg_range params
-) {
+typedef struct {
+    sg_pipeline pip;
+    int dst;                    // index of the position texture
+    sg_load_action load_action;
+    int num;                    // number of pieces
+    sg_bindings bind;
+    int ub_slot;
+    sg_range params;
+} pass_t;
+
+static void draw_pass(const cloth_t* cloth, const pass_t* pass) {
+    const int num = pass->num;
     sg_begin_pass(&(sg_pass){
-        .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
-        .attachments.colors[0] = cloth->pos[dst].attachment,
+        .action.colors[0].load_action = pass->load_action,
+        .attachments.colors[0] = cloth->pos[pass->dst].attachment,
         .label = "cloth-pass",
     });
     // only the used tiles
     const int w = (num < CLOTH_TILES_X ? num : CLOTH_TILES_X) * cloth->desc.cols;
     sg_apply_viewport(0, 0, w, used_height(cloth, num), sg_query_features().origin_top_left);
-    sg_apply_pipeline(pip);
-    sg_apply_bindings(bind);
-    sg_apply_uniforms(ub_slot, &params);
+    sg_apply_pipeline(pass->pip);
+    sg_apply_bindings(&pass->bind);
+    sg_apply_uniforms(pass->ub_slot, &pass->params);
     sg_draw(0, 3, 1);
     sg_end_pass();
+}
+
+// The current and previous positions are the same afterwards, so the pieces have no velocity.
+static void reset_pieces(cloth_t* cloth, int num) {
+    const cloth_range_t range = cloth->reset;
+    const reset_params_t params = { .range = { (float)range.first, (float)range.end } };
+    const bool all = range.first == 0 && range.end >= cloth->desc.max_pieces;
+    const int dst[] = { cloth->cur, cloth->prev };
+    for (int i = 0; i < COUNTOF(dst); i++) {
+        draw_pass(cloth, &(pass_t){
+            .pip = state.reset,
+            .dst = dst[i],
+            // the first reset is always for all pieces, there is nothing to load yet
+            .load_action = all ? SG_LOADACTION_DONTCARE : SG_LOADACTION_LOAD,
+            .num = num,
+            .bind = {
+                .views = { [VIEW_data_tex] = cloth->data_tex, [VIEW_rest_tex] = cloth->rest_tex },
+                .samplers[SMP_smp] = state.smp,
+            },
+            .ub_slot = UB_reset_params,
+            .params = SG_RANGE(params),
+        });
+    }
+    cloth->reset = (cloth_range_t){ 0 };
 }
 
 void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt) {
@@ -248,29 +282,43 @@ void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt
         update_simple(cloth, pieces, num);
         return;
     }
+    const bool needs_reset = cloth->reset.first < cloth->reset.end;
+    if (dt <= 0 && !needs_reset) {
+        return;
+    }
+    upload_pieces(cloth, pieces, num);
+    // also when the simulation is paused, otherwise the textures would be drawn with undefined content
+    if (needs_reset) {
+        reset_pieces(cloth, num);
+    }
     if (dt <= 0) {
         return;
     }
     dt = fminf(dt, MAX_DT);
-    upload_pieces(cloth, pieces, num);
     const integrate_params_t integrate_params = {
         .dt = dt,
         .inv_prev_dt = 1.0f / fmaxf(cloth->prev_dt, 0.001f),
-        .reset = { (float)cloth->reset.first, (float)cloth->reset.end },
-        .still = { (float)cloth->still.first, (float)cloth->still.end },
         .wind = cloth->desc.wind,
         .attach_side = cloth->desc.attach_side ? 1.0f : 0.0f,
     };
     int src = cloth->cur, dst = 3 - cloth->cur - cloth->prev;
-    draw_pass(cloth, state.integrate, dst, &(sg_bindings){
-        .views = {
-            [VIEW_cloth_tex] = cloth->pos[cloth->cur].tex,
-            [VIEW_prev_tex] = cloth->pos[cloth->prev].tex,
-            [VIEW_data_tex] = cloth->data_tex,
-            [VIEW_rest_tex] = cloth->rest_tex,
+    draw_pass(cloth, &(pass_t){
+        .pip = state.integrate,
+        .dst = dst,
+        .load_action = SG_LOADACTION_DONTCARE,
+        .num = num,
+        .bind = {
+            .views = {
+                [VIEW_cloth_tex] = cloth->pos[cloth->cur].tex,
+                [VIEW_prev_tex] = cloth->pos[cloth->prev].tex,
+                [VIEW_data_tex] = cloth->data_tex,
+                [VIEW_rest_tex] = cloth->rest_tex,
+            },
+            .samplers[SMP_smp] = state.smp,
         },
-        .samplers[SMP_smp] = state.smp,
-    }, num, UB_integrate_params, SG_RANGE(integrate_params));
+        .ub_slot = UB_integrate_params,
+        .params = SG_RANGE(integrate_params),
+    });
     // the current positions become the previous ones, and the old previous ones aren't needed anymore
     const int new_prev = cloth->cur;
     src = dst;
@@ -280,14 +328,22 @@ void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt
             .collide = (i & 1) ? 1.0f : 0.0f,
             .attach_side = cloth->desc.attach_side ? 1.0f : 0.0f,
         };
-        draw_pass(cloth, state.solve, dst, &(sg_bindings){
-            .views = {
-                [VIEW_cloth_tex] = cloth->pos[src].tex,
-                [VIEW_data_tex] = cloth->data_tex,
-                [VIEW_rest_tex] = cloth->rest_tex,
+        draw_pass(cloth, &(pass_t){
+            .pip = state.solve,
+            .dst = dst,
+            .load_action = SG_LOADACTION_DONTCARE,
+            .num = num,
+            .bind = {
+                .views = {
+                    [VIEW_cloth_tex] = cloth->pos[src].tex,
+                    [VIEW_data_tex] = cloth->data_tex,
+                    [VIEW_rest_tex] = cloth->rest_tex,
+                },
+                .samplers[SMP_smp] = state.smp,
             },
-            .samplers[SMP_smp] = state.smp,
-        }, num, UB_solve_params, SG_RANGE(solve_params));
+            .ub_slot = UB_solve_params,
+            .params = SG_RANGE(solve_params),
+        });
         const int tmp = src;
         src = dst;
         dst = tmp;
@@ -295,6 +351,4 @@ void cloth_update(cloth_t* cloth, const cloth_piece_t* pieces, int num, float dt
     cloth->cur = src;
     cloth->prev = new_prev;
     cloth->prev_dt = dt;
-    cloth->still = cloth->reset;
-    cloth->reset = (cloth_range_t){ 0 };
 }

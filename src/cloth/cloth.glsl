@@ -4,6 +4,7 @@
 //  per point (world space position). There are no compute shaders in WebGL2, so this
 //  happens in fragment shaders:
 //
+//  - a 'reset' pass moves new pieces into the rest shape, only when needed
 //  - one 'integrate' pass moves the points, and attaches the first row
 //  - multiple 'solve' passes pull neighbours back to their distance, and push the points
 //    out of the capsules
@@ -34,6 +35,11 @@ layout(binding=0) uniform sampler smp;
 
 vec4 piece_data(int x, int piece) { return texelFetch(sampler2D(data_tex, smp), ivec2(x, piece), 0); }
 vec3 rest_pos(ivec2 cr) { return texelFetch(sampler2D(rest_tex, smp), cr, 0).xyz; }
+// rest position in world space
+vec3 attached_pos(ivec2 cr, int piece) {
+    vec4 v = vec4(rest_pos(cr), 1.0);
+    return vec3(dot(piece_data(0, piece), v), dot(piece_data(1, piece), v), dot(piece_data(2, piece), v));
+}
 vec3 cloth_pos(ivec2 texel) { return texelFetch(sampler2D(cloth_tex, smp), texel, 0).xyz; }
 // unsigned, because the HLSL compiler warns about slow signed divisions
 ivec2 tile_at(ivec2 texel, ivec2 size) { return ivec2(uvec2(texel) / uvec2(size)); }
@@ -41,11 +47,27 @@ ivec2 tile_at(ivec2 texel, ivec2 size) { return ivec2(uvec2(texel) / uvec2(size)
 bool is_attached(ivec2 cr, float attach_side) { return cr.y == 0 || (cr.x == 0 && attach_side > 0.5); }
 @end
 
+@fs fs_reset
+@include_block fs_common
+layout(binding=0) uniform reset_params {
+    vec2 range;             // first and end of the pieces, all others are not changed
+};
+out vec4 frag_pos;
+
+void main() {
+    ivec2 size = textureSize(sampler2D(rest_tex, smp), 0);
+    ivec2 texel = ivec2(gl_FragCoord.xy);
+    ivec2 tile = tile_at(texel, size);
+    int piece = tile.y * TILES_X + tile.x;
+    if (float(piece) < range.x || float(piece) >= range.y) { discard; }
+    frag_pos = vec4(attached_pos(texel - tile * size, piece), 1.0);
+}
+@end
+@program cloth_reset vs_fullscreen fs_reset
+
 @fs fs_integrate
 @include_block fs_common
 layout(binding=0) uniform integrate_params {
-    vec2 reset;             // first and end of the pieces which start in the rest shape...
-    vec2 still;             // ...and of the ones without velocity
     float dt;
     float inv_prev_dt;
     float wind;
@@ -55,22 +77,18 @@ layout(binding=0) uniform integrate_params {
 layout(binding=1) uniform texture2D prev_tex;
 out vec4 frag_pos;
 
-bool in_range(int piece, vec2 range) { return float(piece) >= range.x && float(piece) < range.y; }
-
 void main() {
     ivec2 size = textureSize(sampler2D(rest_tex, smp), 0);
     ivec2 texel = ivec2(gl_FragCoord.xy);
     ivec2 tile = tile_at(texel, size);
     ivec2 cr = texel - tile * size;     // column and row in the cloth
     int piece = tile.y * TILES_X + tile.x;
-    if (is_attached(cr, attach_side) || in_range(piece, reset)) {
-        vec4 v = vec4(rest_pos(cr), 1.0);
-        frag_pos = vec4(dot(piece_data(0, piece), v), dot(piece_data(1, piece), v), dot(piece_data(2, piece), v), 1.0);
+    if (is_attached(cr, attach_side)) {
+        frag_pos = vec4(attached_pos(cr, piece), 1.0);
         return;
     }
     vec3 p = cloth_pos(texel);
-    vec3 vel = vec3(0.0);
-    if (!in_range(piece, still)) { vel = (p - texelFetch(sampler2D(prev_tex, smp), texel, 0).xyz) * inv_prev_dt; }
+    vec3 vel = (p - texelFetch(sampler2D(prev_tex, smp), texel, 0).xyz) * inv_prev_dt;
     vec4 accel_time = piece_data(3, piece);
     float time = accel_time.w;
     // gentle gusts plus air drag
