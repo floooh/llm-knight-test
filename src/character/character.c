@@ -1,6 +1,7 @@
 // LLM maintained
 #include <string.h>
 #include "character/character.h"
+#include "character/tail.h"
 #include "dust/dust.h"
 
 static const vec3_t v_zero = { 0, 0, 0 };
@@ -66,66 +67,9 @@ static void solve_skin(character_t* c) {
         c->skin[bone] = skeleton_skin_bone(&c->frames[bone], mirror_x(shape->joints.arm, side));
     }
     c->skin[BONE_PROP] = skeleton_skin_bone(&c->frames[BONE_PROP], v_zero);
-    for (int i = 0; i < NUM_TAIL; i++) {
-        c->skin[BONE_TAIL + i] = skeleton_skin_bone(&c->frames[BONE_TAIL + i], shape->tail[i]);
-    }
 }
 
 //=== secondary motion ========================================================
-static void update_tail(character_t* c, float dt) {
-    const tail_physics_t* physics = &c->type->tail;
-    const vec3_t* rest = c->type->shape->tail;
-    const vec3_t head_joint = c->type->shape->joints.head;
-    const mat44_t head = c->frames[BONE_HEAD];
-    const vec3_t up = vm_normalize(vec4_xyz(head.y));
-    const float min_height = rest[NUM_TAIL].y - head_joint.y;    // the tip is the lowest point
-    for (int i = 0; i <= NUM_TAIL; i++) {
-        const vec3_t goal = vec3_transform_coord(vm_sub(rest[i], head_joint), head);
-        vec3_t* p = &c->tail.p[i];
-        vec3_t* v = &c->tail.v[i];
-        if (i == 0 || !c->sim_valid) {
-            *p = goal;
-            *v = v_zero;
-            continue;
-        }
-        const float t = (float)i / NUM_TAIL;
-        const float stiffness = vm_lerp(physics->stiffness[0], physics->stiffness[1], t);
-        const float damping = vm_lerp(physics->damping[0], physics->damping[1], t);
-        const vec3_t to_goal = vm_sub(goal, *p);
-        const vec3_t acc = vm_sub(vm_mul(to_goal, stiffness), vm_mul(*v, damping));
-        *v = mad3(*v, acc, dt);
-        vec3_t np = mad3(*p, *v, dt);
-        // keep the segment length, and don't dip into the head
-        const float len = vm_length(vm_sub(rest[i], rest[i-1]));
-        const float max_offset = 0.55f * vm_length(vm_sub(rest[i], rest[0]));
-        for (int iter = 0; iter < 2; iter++) {
-            // don't fold up when the character gets hit
-            const vec3_t offset = vm_sub(np, goal);
-            np = mad3(goal, offset, fminf(1.0f, max_offset / fmaxf(vm_length(offset), 0.001f)));
-            const float height = vm_dot(vm_sub(np, vec4_xyz(head.w)), up);
-            np = mad3(np, up, fmaxf(min_height - height, 0.0f));
-            np = mad3(c->tail.p[i-1], vm_normalize(vm_sub(np, c->tail.p[i-1])), len);
-        }
-        *v = vm_mul(vm_sub(np, *p), 1.0f / dt);
-        *p = np;
-    }
-}
-
-static void solve_tail_bones(character_t* c) {
-    const vec3_t* rest_pos = c->type->shape->tail;
-    for (int i = 0; i < NUM_TAIL; i++) {
-        // the rest frame of each segment doesn't line up with the bone axes, so map one segment frame to the other
-        const vec3_t x_rest = vec3(1, 0, 0), x_cur = vec4_xyz(c->frames[BONE_HEAD].x);
-        const mat44_t rest = frame_yz44(
-            vm_sub(rest_pos[i+1], rest_pos[i]),
-            vm_cross(x_rest, vm_sub(rest_pos[i+1], rest_pos[i])), v_zero
-        );
-        const vec3_t d = vm_sub(c->tail.p[i+1], c->tail.p[i]);
-        const mat44_t cur = frame_yz44(d, vm_cross(x_cur, d), v_zero);
-        c->frames[BONE_TAIL + i] = vm_mul(vm_mul(mat44_transpose(rest), cur), trans44(c->tail.p[i]));
-    }
-}
-
 static void emit_dust(vec3_t pos, int num, float speed, float size) {
     dust_emit(&(dust_burst_t){ .pos = pos, .num = num, .speed = speed, .size = size });
 }
@@ -382,13 +326,8 @@ void character_update(character_t* c, const character_input_t* in, float dt) {
     update_pose(c, dt);
 
     solve_frames(c);
-    // the springs of the tail are stiff and need smaller steps
-    const int num_steps = (int)ceilf(dt * 240.0f - 0.01f);
-    for (int i = 0; i < num_steps; i++) {
-        update_tail(c, dt / (float)num_steps);
-    }
+    tail_update(c, dt);
     update_trail(c, dt);
     c->sim_valid = true;
-    solve_tail_bones(c);
     solve_skin(c);
 }

@@ -89,7 +89,8 @@ void gfx_draw(const gfx_frame_t* frame) {
         .num_characters = frame->num_characters,
         .visible = visible.characters,
         .num_visible = visible.num,
-        .dt = cloth_dt,
+        .dt = frame->dt,
+        .cloth_dt = cloth_dt,
     });
     scene_render_update(is_crowd, cloth_dt);
     dust_update(&frame->view, frame->dt);

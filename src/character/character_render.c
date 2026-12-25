@@ -2,10 +2,11 @@
 #include <assert.h>
 #include "character/character_render.h"
 #include "character/character_cloth.h"
+#include "character/tail.h"
 #include "character.glsl.h"
 
 // one row per character in the pose texture: 3 texels per bone (transposed 4x3 matrix)
-#define POSE_WIDTH (NUM_BONES * 3)
+#define POSE_WIDTH (NUM_POSE_BONES * 3)
 #define TRAIL_SUBDIV (6)
 #define TRAIL_MAX_VERTS (((TRAIL_SAMPLES - 1) * TRAIL_SUBDIV + 1) * 2)
 
@@ -182,6 +183,7 @@ void character_render_init(const character_type_t* const* types, int num_types, 
         assert(state.types[i].num_parts <= MAX_PARTS);
     }
     character_cloth_init(types, num_types, simple_cloth);
+    tail_render_init();
     init_pipelines();
     state.instances = sg_make_buffer(&(sg_buffer_desc){
         .usage.write_transient = true,
@@ -220,8 +222,9 @@ void character_render_update_shape(const character_type_t* type) {
     }
 }
 
-void character_render_reset_cloth(int first, int num) {
+void character_render_reset(int first, int num) {
     character_cloth_reset(first, num);
+    tail_render_reset(first, num);
 }
 
 //=== update ==================================================================
@@ -230,7 +233,7 @@ static void upload_poses(const character_t* characters, int num) {
     vec4_t* t = poses;
     for (int i = 0; i < num; i++) {
         const character_t* c = &characters[i];
-        for (int b = 0; b < NUM_BONES; b++) {
+        for (int b = 0; b < NUM_POSE_BONES; b++) {
             const mat44_t* m = &c->skin[b];
             *t++ = vec4(m->x.x, m->y.x, m->z.x, m->w.x);
             *t++ = vec4(m->x.y, m->y.y, m->z.y, m->w.y);
@@ -329,9 +332,18 @@ static void upload_instances(const character_frame_t* frame) {
     });
 }
 
+static void update_tails(const character_frame_t* frame) {
+    const character_type_t* types[MAX_TYPES];
+    for (int i = 0; i < state.num_types; i++) {
+        types[i] = state.types[i].type;
+    }
+    tail_render_update(types, state.num_types, frame->characters, frame->num_characters, frame->dt);
+}
+
 void character_render_update(const character_frame_t* frame) {
     upload_poses(frame->characters, frame->num_characters);
-    character_cloth_update(frame->characters, frame->num_characters, frame->dt);
+    character_cloth_update(frame->characters, frame->num_characters, frame->cloth_dt);
+    update_tails(frame);
     upload_instances(frame);
     build_needed_meshes();
     update_trail(&frame->characters[0]);
@@ -351,12 +363,14 @@ static void draw_type(render_stage_t stage, int t) {
             if (num == 0 || p->mesh.lods[mesh_lod].num_indices == 0) {
                 continue;
             }
-            render_mesh(stage, &p->mesh, mesh_lod, &(sg_bindings){
+            sg_bindings bindings = {
                 .vertex_buffers[1] = state.instances,
                 .vertex_buffer_offsets[1] = first * (int)sizeof(instance_t),
                 .views = { [VIEW_pose_tex] = state.pose_tex, [VIEW_cloth_points] = character_cloth_points(t) },
                 .samplers[SMP_data_smp] = state.data_smp,
-            }, num);
+            };
+            tail_bind(&bindings);
+            render_mesh(stage, &p->mesh, mesh_lod, &bindings, num);
         }
     }
 }

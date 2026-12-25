@@ -106,7 +106,7 @@ static void draw_help(void) {
 
 // after the character was moved to the center of the arena
 static void center_camera(void) {
-    character_render_reset_cloth(0, 1);
+    character_render_reset(0, 1);
     state.cam.center = vec3(0, camera_height(), 0);
 }
 
@@ -131,7 +131,7 @@ static void set_mode(game_mode_t mode) {
     }
     switch (mode) {
         case MODE_CROWD:
-            character_render_reset_cloth(1, MAX_CHARACTERS - 1);
+            character_render_reset(1, MAX_CHARACTERS - 1);
             break;
         case MODE_DESIGNER:
             state.before_designer.mode = old;
@@ -173,7 +173,7 @@ static void set_character(int character) {
     player->max_radius = max_radius;
     // the first update initializes the animation
     character_update(player, &(character_input_t){ 0 }, TICK);
-    character_render_reset_cloth(0, 1);
+    character_render_reset(0, 1);
 }
 
 // A demo round shows one character, first alone and then in the crowd. When all characters

@@ -4,8 +4,6 @@
 #include "sokol_gfx.h"
 #include "character/character.h"
 
-#define MAX_TYPES (4)
-
 // 'simple' doesn't simulate the cloth, see cloth.h
 void character_cloth_init(const character_type_t* const* types, int num, bool simple);
 // call after character_update_shape()

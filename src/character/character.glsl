@@ -4,7 +4,7 @@
 @include ../cloth/cloth_vertex.glsl
 
 // Skinning for the characters. The pose texture has a row for each character with 3 texels per bone (a transposed
-// 4x3 matrix, to world space).
+// 4x3 matrix, to world space). With USE_COMPUTE, the tail bones are in a separate buffer, see tail_compute.glsl.
 // NOTE: only has the vertex attributes which are needed by all shaders, GL drops unused
 // attributes, and sokol-gfx then warns that they are missing
 @block vs_character
@@ -17,6 +17,26 @@ layout(binding=2) uniform cloth_params {
     vec4 cloth_size;    // xy: columns and rows
 };
 
+#if defined(USE_COMPUTE)
+const int BONE_TAIL = 21;       // keep in sync with character.h
+const int NUM_TAIL = 4;
+struct tail_row { vec4 value; };
+layout(binding=3) readonly buffer tail_bones { tail_row tail_rows[]; };
+#endif
+
+vec4 bone_row(int index, int bone, int row) {
+    vec4 res;
+#if defined(USE_COMPUTE)
+    if (bone >= BONE_TAIL) {
+        res = tail_rows[(index * NUM_TAIL + bone - BONE_TAIL) * 3 + row].value;
+    } else
+#endif
+    {
+        res = texelFetch(sampler2D(pose_tex, data_smp), ivec2(bone * 3 + row, index), 0);
+    }
+    return res;
+}
+
 // returns the world space position, and transforms the normal
 vec3 animate(inout vec3 n) {
     int index = int(inst.x);
@@ -28,10 +48,9 @@ vec3 animate(inout vec3 n) {
         vec4 rows[3];
         float w = float(skin.z) / 255.0;
         for (int i = 0; i < 3; i++) {
-            rows[i] = texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.x) * 3 + i, index), 0);
+            rows[i] = bone_row(index, int(skin.x), i);
             if (w > 0.0) {
-                vec4 row1 = texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.y) * 3 + i, index), 0);
-                rows[i] = mix(rows[i], row1, w);
+                rows[i] = mix(rows[i], bone_row(index, int(skin.y), i), w);
             }
         }
         n = vec3(dot(rows[0].xyz, n), dot(rows[1].xyz, n), dot(rows[2].xyz, n));

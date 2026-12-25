@@ -107,3 +107,17 @@ The targets with `USE_COMPUTE` simulate this pool in compute shaders. The CPU on
 size of new dust clouds, so these versions can have five times as many puffs, in more different sizes. The compute
 shader also does the culling and selects the level of detail. Only the GPU knows how many puffs are visible,
 that's why they are drawn with `sg_draw_indirect()`.
+
+## Only the tails of the characters are simulated in a compute shader
+
+In the targets with `USE_COMPUTE`. With 512 characters on an M1 Pro, the springs of the tails were the most
+expensive part of `crowd_update()`. In a benchmark without rendering, it takes about 280 instead of 510
+microseconds per tick without the tails. The GPU time per frame is the same as before. The CPU doesn't need the
+result, so nothing must be read back.
+
+The compute shader runs once per frame instead of once per tick, that's why it interpolates the position of the
+head in between.
+
+The vertices are still skinned in the vertex shader. In a compute shader, each visible character would need its
+own copy of the skinned vertices, now they share the mesh. Computing the other bone matrices on the GPU isn't
+worth it either, this is only about 2% of `crowd_update()`.

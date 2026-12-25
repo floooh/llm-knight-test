@@ -16,14 +16,15 @@ typedef struct {
     const visible_character_t* visible;
     int num_visible;
     float dt;                   // simulation time since the last frame
+    float cloth_dt;             // 0: the cloth is paused
 } character_frame_t;
 
 // 'types' are all types which can be drawn, 'simple_cloth' doesn't simulate the cloth, see cloth.h
 void character_render_init(const character_type_t* const* types, int num_types, bool simple_cloth);
 // Rebuilds the meshes, call after character_update_shape() and outside of render passes.
 void character_render_update_shape(const character_type_t* type);
-// The cloth of these characters starts in the rest shape, for example after moving them somewhere else.
-void character_render_reset_cloth(int first, int num);
+// The cloth and tails of these characters start in the rest shape, for example after moving them somewhere else.
+void character_render_reset(int first, int num);
 // Uploads everything the shaders need to know, call once per frame outside of render passes.
 void character_render_update(const character_frame_t* frame);
 void character_render_draw(render_stage_t stage);

@@ -132,11 +132,13 @@ Don't mix style cleanups with functional changes.
   define, all other code calls the `dbgui_*()` functions, which do nothing in `knight`.
 - Values which are interesting to play with go into a params struct with a `params_desc_t` (see
   `base/params.h`, `knight.c`). `dbgui_params()` shows all of them in a window.
-- `knight-compute` and `knight-compute-ui` are the same programs, built with `USE_COMPUTE`. Only these can
-  use compute shaders. They don't exist in configs without compute shaders (WebGL2, GL on macOS). The cloth
-  and the dust have one source file per version, selected in `fibs.ts`. Only `cloth.h` and `cloth_vertex.glsl`
-  check the define (and `main.c` for the window title). Changes to the physics of the cloth go into
-  `cloth_physics.glsl`, which is used by both. The dust looks different on purpose, see `docs/decisions.md`.
+- `knight-compute` and `knight-compute-ui` are the same programs, built with `USE_COMPUTE`. Only these can use
+  compute shaders. They don't exist in configs without compute shaders (WebGL2, GL on macOS). The cloth, the
+  dust and the tails have one source file per version, selected in `fibs.ts`. Only `cloth.h`,
+  `cloth_vertex.glsl`, `tail.h` and `character.glsl` check the define (and `main.c` for the window title).
+  Changes to the physics of the cloth go into `cloth_physics.glsl`, which is used by both. The dust looks
+  different on purpose, see `docs/decisions.md`. Changes to the physics of the tails must be made in both
+  `tail_cpu.c` and `tail_compute.glsl`.
 - The build must be free of warnings, in all targets.
 - After changes to shaders or rendering, also build the web version (`emsc-ninja-release`), then
   switch back to the previous config (`./fibs config --get` before the switch).

@@ -13,6 +13,7 @@
 #include "character/skeleton.h"
 
 #define MAX_CHARACTERS (512)
+#define MAX_TYPES (4)
 #define TRAIL_SAMPLES (12)
 
 // all types have the same bones, so that they can share a pose texture
@@ -160,6 +161,7 @@ struct character_t {
     float blink_timer;
     float shake;                // camera shake, set by impacts
     // skeleton
+    // the tail is only simulated here in tail_cpu.c, otherwise its bones aren't valid
     mat44_t frames[NUM_BONES];  // world space bone frames
     mat44_t skin[NUM_BONES];
     // secondary motion
