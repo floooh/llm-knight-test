@@ -67,7 +67,8 @@ The target `knight-ui` is the same program with a debug UI (Dear ImGui):
 On the webpage, use the button in the lower right corner to switch between the two versions.
 
 `knight-compute` and `knight-compute-ui` are the same programs, but with compute shaders for the cloth
-simulation. They only exist in configs which support these: not with WebGL2, and not with GL on macOS.
+simulation and the dust, and with more dust. They only exist in configs which support these: not with
+WebGL2, and not with GL on macOS.
 
 To update the webpage, manually run the `Deploy Webpage` workflow on GitHub.
 
@@ -143,6 +144,10 @@ See the comment at the top of `src/app/args.h` for all args.
   - `cloth_fragment.c`, `cloth_fragment.glsl`: simulation with fragment shaders
   - `cloth_compute.c`, `cloth_compute.glsl`: simulation with a compute shader, only in `knight-compute`
   - `cloth_mesh.c`, `cloth_vertex.glsl`: drawing the cloth
+- `src/dust/`: dust clouds made of small puffs
+  - `dust.c`, `dust.glsl`: collects new dust and draws the puffs
+  - `dust_cpu.c`: simulation on the CPU
+  - `dust_compute.c`, `dust_compute.glsl`: simulation with compute shaders, only in `knight-compute`
 - `src/character/`: everything which is the same for all characters
   - `character.c`: actions, movement and tail physics, and the description of a character type
   - `shape.c`: proportions, and how they change the skeleton

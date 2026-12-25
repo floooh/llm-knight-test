@@ -372,6 +372,5 @@ void samurai_body_build(mesh_t* m) {
         build_leg(m, p, side);
     }
     build_scabbard(m, p);
-    parts_build_puffs(m);
     parts_resolve_colors(m, first, p->lacing);
 }

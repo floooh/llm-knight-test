@@ -9,7 +9,7 @@
 typedef struct {
     bool cloth;             // only pauses the simulation
     bool shadows;
-    bool meshes, outlines, ground, sky, trail;
+    bool meshes, outlines, ground, sky, trail, dust;
 } gfx_params_t;
 
 typedef struct {

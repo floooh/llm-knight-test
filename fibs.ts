@@ -125,6 +125,10 @@ function addKnight(b: Builder, name: string, { dbgui, compute }: KnightOptions) 
       "cloth/cloth_mesh.c",
       "cloth/cloth_mesh.h",
       "cloth/cloth_vertex.glsl",
+      "dust/dust.c",
+      "dust/dust.h",
+      "dust/dust_impl.h",
+      "dust/dust.glsl",
       "character/character.c",
       "character/character.h",
       "character/character.glsl",
@@ -213,10 +217,13 @@ function addKnight(b: Builder, name: string, { dbgui, compute }: KnightOptions) 
     }
     const clothSim = compute ? "cloth/cloth_compute" : "cloth/cloth_fragment";
     t.addSources([`${clothSim}.c`, `${clothSim}.glsl`]);
+    t.addSources(compute ? ["dust/dust_compute.c", "dust/dust_compute.glsl"] : ["dust/dust_cpu.c"]);
     const common = "render/common.glsl", toon = "render/toon.glsl", clothVertex = "cloth/cloth_vertex.glsl";
     const shaders = [
       { src: "render/render.glsl", includes: [common, toon] },
       { src: `${clothSim}.glsl`, includes: ["cloth/cloth_physics.glsl"] },
+      { src: "dust/dust.glsl", includes: [common, toon] },
+      ...(compute ? [{ src: "dust/dust_compute.glsl", includes: [] }] : []),
       { src: "character/character.glsl", includes: [common, toon, clothVertex] },
       { src: "scenery/ground.glsl", includes: [common] },
       { src: "scenery/banner.glsl", includes: [common, toon, clothVertex] },

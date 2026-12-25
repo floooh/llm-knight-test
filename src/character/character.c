@@ -1,6 +1,7 @@
 // LLM maintained
 #include <string.h>
 #include "character/character.h"
+#include "dust/dust.h"
 
 static const vec3_t v_zero = { 0, 0, 0 };
 
@@ -68,13 +69,6 @@ static void solve_skin(character_t* c) {
     for (int i = 0; i < NUM_TAIL; i++) {
         c->skin[BONE_TAIL + i] = skeleton_skin_bone(&c->frames[BONE_TAIL + i], shape->tail[i]);
     }
-    for (int i = 0; i < NUM_PUFFS; i++) {
-        const float t = c->puffs[i].life > 0 ? c->puffs[i].age / c->puffs[i].life : 1.0f;
-        const float s = t < 1.0f
-            ? c->puffs[i].size * vm_smoothstep(-0.1f, 0.25f, t) * (1.0f - vm_smoothstep(0.35f, 1.0f, t))
-            : 0.0f;
-        c->skin[BONE_PUFF + i] = vm_mul(mat44_scaling(s, s, s), trans44(c->puffs[i].p));
-    }
 }
 
 //=== secondary motion ========================================================
@@ -132,18 +126,8 @@ static void solve_tail_bones(character_t* c) {
     }
 }
 
-static void emit_puffs(character_t* c, vec3_t p, int num, float speed, float size) {
-    for (int i = 0; i < num; i++) {
-        const float a = 2.0f * VECMATH_PI * ((float)i + rng_float(&c->rng)) / (float)num;
-        const int n = c->next_puff;
-        c->next_puff = (n + 1) % NUM_PUFFS;
-        const float s = speed * (0.7f + 0.6f * rng_float(&c->rng));
-        c->puffs[n].p = vm_add(p, vec3(cosf(a) * 0.05f, 0.04f, sinf(a) * 0.05f));
-        c->puffs[n].v = vec3(cosf(a) * s, 0.35f + 0.4f * rng_float(&c->rng), sinf(a) * s);
-        c->puffs[n].age = 0;
-        c->puffs[n].life = 0.40f + 0.25f * rng_float(&c->rng);
-        c->puffs[n].size = size * (0.7f + 0.6f * rng_float(&c->rng));
-    }
+static void emit_dust(vec3_t pos, int num, float speed, float size) {
+    dust_emit(&(dust_burst_t){ .pos = pos, .num = num, .speed = speed, .size = size });
 }
 
 static void update_trail(character_t* c, float dt) {
@@ -198,7 +182,7 @@ bool character_hit(character_t* c, vec3_t from, float strength) {
     const float push = blocked ? 1.0f + 0.5f * strength : 1.8f + 0.7f * strength;
     c->vel.x = -dir.x * push;
     c->vel.z = -dir.z * push;
-    emit_puffs(c, vm_add(c->pos, vec3(dir.x * 0.4f, 0.75f, dir.z * 0.4f)), blocked ? 3 : 5, 1.0f, 0.06f);
+    emit_dust(vm_add(c->pos, vec3(dir.x * 0.4f, 0.75f, dir.z * 0.4f)), blocked ? 3 : 5, 1.0f, 0.06f);
     if (blocked) {
         return false;
     }
@@ -244,7 +228,7 @@ static void update_actions(character_t* c, const character_input_t* in, float dt
             c->strike = clip->strikes[i].strength;
             if (clip->impact > 0) {
                 const vec3_t hit = vm_add(c->pos, vec3(sinf(c->yaw) * 0.7f, 0, cosf(c->yaw) * 0.7f));
-                emit_puffs(c, hit, 9, 1.8f * clip->impact, 0.13f * clip->impact);
+                emit_dust(hit, 9, 1.8f * clip->impact, 0.13f * clip->impact);
                 c->shake = clip->impact;
             }
         }
@@ -252,10 +236,10 @@ static void update_actions(character_t* c, const character_input_t* in, float dt
     if (airborne) {
         if (c->action == ACTION_CROUCH && c->action_time >= clip->duration) {
             c->vel.y = c->type->movement.jump_speed;
-            emit_puffs(c, c->pos, 5, 0.9f, 0.08f);
+            emit_dust(c->pos, 5, 0.9f, 0.08f);
             set_action(c, ACTION_AIR);
         } else if (c->action == ACTION_AIR && c->pos.y <= 0 && c->vel.y <= 0) {
-            emit_puffs(c, c->pos, 7, 1.3f, 0.10f);
+            emit_dust(c->pos, 7, 1.3f, 0.10f);
             c->shake = fmaxf(c->shake, 0.25f);
             set_action(c, ACTION_LAND);
         }
@@ -366,7 +350,7 @@ static void update_pose(character_t* c, float dt) {
     const bool step = gait_update(&c->gait, &c->type->gait, speed, dt);
     const float moving = c->gait.moving, run = c->gait.run;
     if (step && run > 0.6f && c->action != ACTION_AIR) {
-        emit_puffs(c, c->pos, 1, 0.3f, 0.07f);
+        emit_dust(c->pos, 1, 0.3f, 0.07f);
     }
     const pose_t idle = c->type->idle_pose(c->time);
     pose_t walk = c->type->gait_pose(&c->gait);
@@ -405,11 +389,6 @@ void character_update(character_t* c, const character_input_t* in, float dt) {
     }
     update_trail(c, dt);
     c->sim_valid = true;
-    for (int i = 0; i < NUM_PUFFS; i++) {
-        c->puffs[i].age += dt;
-        c->puffs[i].v = vm_mul(c->puffs[i].v, 1.0f - dampf(4.0f, dt));
-        c->puffs[i].p = mad3(c->puffs[i].p, c->puffs[i].v, dt);
-    }
     solve_tail_bones(c);
     solve_skin(c);
 }

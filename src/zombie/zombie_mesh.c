@@ -414,6 +414,5 @@ void zombie_body_build(mesh_t* m) {
         build_arm(m, p, side);
         build_leg(m, p, side);
     }
-    parts_build_puffs(m);
     parts_resolve_colors(m, first, p->tunic);
 }

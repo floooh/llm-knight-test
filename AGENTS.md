@@ -40,7 +40,7 @@ Cartoony medieval era: knights, samurai and zombies, helmets, capes, banners, sw
   | game | `game` | list of all characters, crowd, AI, demo mode |
   | content | `knight`, `samurai`, `zombie`, `scenery` | everything special about one kind of thing |
   | characters | `character` | simulation, animation and drawing of all characters |
-  | cloth | `cloth` | cloth simulation |
+  | effects | `cloth`, `dust` | cloth simulation, dust clouds |
   | renderer | `render` | render passes, pipelines and shared shader code |
   | building blocks | `procgen`, `dbgui` | |
   | base | `base` | |
@@ -134,8 +134,9 @@ Don't mix style cleanups with functional changes.
   `base/params.h`, `knight.c`). `dbgui_params()` shows all of them in a window.
 - `knight-compute` and `knight-compute-ui` are the same programs, built with `USE_COMPUTE`. Only these can
   use compute shaders. They don't exist in configs without compute shaders (WebGL2, GL on macOS). The cloth
-  has one source file per version, only `cloth.h` and `cloth_vertex.glsl` check the define (and `main.c` for
-  the window title). Changes to the physics go into `cloth_physics.glsl`, which is used by both.
+  and the dust have one source file per version, selected in `fibs.ts`. Only `cloth.h` and `cloth_vertex.glsl`
+  check the define (and `main.c` for the window title). Changes to the physics of the cloth go into
+  `cloth_physics.glsl`, which is used by both. The dust looks different on purpose, see `docs/decisions.md`.
 - The build must be free of warnings, in all targets.
 - After changes to shaders or rendering, also build the web version (`emsc-ninja-release`), then
   switch back to the previous config (`./fibs config --get` before the switch).

@@ -107,6 +107,10 @@ void render_sky(void);
 void render_mesh(
     render_stage_t stage, const render_mesh_t* mesh, int lod, const sg_bindings* bind, int num_instances
 );
+// the same with sg_draw_indirect(), 'args' must contain the index range of the level of detail
+void render_mesh_indirect(
+    render_stage_t stage, const render_mesh_t* mesh, int lod, const sg_bindings* bind, sg_buffer args, int args_offset
+);
 void render_bind_shadow_map(sg_bindings* bind);
 void render_apply_vs_params(void);
 void render_apply_fs_params(void);

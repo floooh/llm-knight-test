@@ -314,9 +314,7 @@ void render_bind_shadow_map(sg_bindings* bind) {
     bind->samplers[SMP_shadow_smp] = state.shadow_smp;
 }
 
-void render_mesh(
-    render_stage_t stage, const render_mesh_t* mesh, int lod, const sg_bindings* bind, int num_instances
-) {
+static void apply_mesh(render_stage_t stage, const render_mesh_t* mesh, int lod, const sg_bindings* bind) {
     sg_bindings all = *bind;
     all.vertex_buffers[0] = mesh->vbuf;
     all.vertex_buffer_offsets[0] = mesh->lods[lod].vbuf_offset;
@@ -329,8 +327,21 @@ void render_mesh(
     if (stage == STAGE_TOON) {
         render_apply_fs_params();
     }
+}
+
+void render_mesh(
+    render_stage_t stage, const render_mesh_t* mesh, int lod, const sg_bindings* bind, int num_instances
+) {
+    apply_mesh(stage, mesh, lod, bind);
     const int num_indices = stage == STAGE_SHADOW ? mesh->lods[lod].num_shadow_indices : mesh->lods[lod].num_indices;
     sg_draw(mesh->lods[lod].first_index, num_indices, num_instances);
+}
+
+void render_mesh_indirect(
+    render_stage_t stage, const render_mesh_t* mesh, int lod, const sg_bindings* bind, sg_buffer args, int args_offset
+) {
+    apply_mesh(stage, mesh, lod, bind);
+    sg_draw_indirect(args, args_offset);
 }
 
 void render_static_meshes(render_stage_t stage, const render_mesh_t* meshes, int num) {

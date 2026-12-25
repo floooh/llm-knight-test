@@ -7,6 +7,7 @@
 #include "gfx/culling.h"
 #include "render/render.h"
 #include "character/character_render.h"
+#include "dust/dust.h"
 #include "scenery/scene_render.h"
 #include "game/cast.h"
 #include "game/crowd.h"
@@ -21,6 +22,7 @@ static const gfx_params_t default_params = {
     .ground = true,
     .sky = true,
     .trail = true,
+    .dust = true,
 };
 
 #define TOGGLE(member) .type = PARAM_BOOL, .offset = offsetof(gfx_params_t, member)
@@ -33,6 +35,7 @@ static const param_t param_items[] = {
     { 0, "Ground", TOGGLE(ground) },
     { 0, "Sky", TOGGLE(sky) },
     { 0, "Weapon Trail", TOGGLE(trail) },
+    { 0, "Dust", TOGGLE(dust) },
 };
 
 const params_desc_t gfx_params_desc = {
@@ -58,8 +61,17 @@ void gfx_init(bool simple_cloth) {
     state.params = default_params;
     render_init();
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_kc854(), .logger.func = slog_func });
+    dust_init();
     character_render_init(cast_types, NUM_CAST, simple_cloth);
     scene_render_init(simple_cloth);
+}
+
+static void draw_stage(render_stage_t stage, bool is_crowd) {
+    character_render_draw(stage);
+    scene_render_draw(stage, is_crowd);
+    if (state.params.dust) {
+        dust_draw(stage);
+    }
 }
 
 void gfx_draw(const gfx_frame_t* frame) {
@@ -80,6 +92,7 @@ void gfx_draw(const gfx_frame_t* frame) {
         .dt = cloth_dt,
     });
     scene_render_update(is_crowd, cloth_dt);
+    dust_update(&frame->view, frame->dt);
     render_begin_frame(&(render_frame_t){
         .view = frame->view,
         // the crowd is larger than the shadow map: it follows the player, and there are no shadows in the distance
@@ -92,19 +105,16 @@ void gfx_draw(const gfx_frame_t* frame) {
     // an empty pass is still needed for clearing the shadow map
     render_begin_shadow_pass();
     if (show->shadows) {
-        character_render_draw(STAGE_SHADOW);
-        scene_render_draw(STAGE_SHADOW, is_crowd);
+        draw_stage(STAGE_SHADOW, is_crowd);
     }
     sg_end_pass();
 
     render_begin_display_pass(!show->sky);
     if (show->meshes) {
-        character_render_draw(STAGE_TOON);
-        scene_render_draw(STAGE_TOON, is_crowd);
+        draw_stage(STAGE_TOON, is_crowd);
     }
     if (show->outlines) {
-        character_render_draw(STAGE_OUTLINE);
-        scene_render_draw(STAGE_OUTLINE, is_crowd);
+        draw_stage(STAGE_OUTLINE, is_crowd);
     }
     if (show->ground) {
         scene_render_ground();

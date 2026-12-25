@@ -96,3 +96,14 @@ through the head. Some clipping is fine as long as it isn't obvious, so `clearan
 cylinder and a sphere. Poses must still be made for these proportions: there is no room for raising
 both hands above the helmet, and the sword is held with one hand. With two hands, the left arm always
 went through the chest.
+
+## The dust doesn't belong to the characters
+
+Each character had 14 puffs as part of its mesh, with one bone per puff. They were always skinned and drawn, also
+when there was no dust, and were more than a third of the bones. Now there is one pool of puffs for everything,
+and only the visible ones are drawn.
+
+The targets with `USE_COMPUTE` simulate this pool in compute shaders. The CPU only sends the position, speed and
+size of new dust clouds, so these versions can have five times as many puffs, in more different sizes. The compute
+shader also does the culling and selects the level of detail. Only the GPU knows how many puffs are visible,
+that's why they are drawn with `sg_draw_indirect()`.

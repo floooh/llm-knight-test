@@ -31,8 +31,6 @@ void parts_apply_shape(mesh_t* m, int first_vert, const deform_t* deform, int si
 void parts_resolve_colors(mesh_t* m, int first_vert, uint32_t tint);
 // Ring of an arm or a leg, bends smoothly at the elbow or knee. 'w' is the weight of 'b1'.
 ring_t parts_limb_ring(vec3_t p, float r, uint8_t b0, uint8_t b1, float w);
-// every body needs these
-void parts_build_puffs(mesh_t* m);
 
 // The springy tail on the head: its center line and cross section at t = 0..1, skinned along the bones.
 vec3_t parts_tail_point(const rest_shape_t* rest, float t);

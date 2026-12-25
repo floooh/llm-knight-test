@@ -36,16 +36,6 @@ ring_t parts_limb_ring(vec3_t p, float r, uint8_t b0, uint8_t b1, float w) {
     return ring;
 }
 
-void parts_build_puffs(mesh_t* m) {
-    for (int i = 0; i < NUM_PUFFS; i++) {
-        shape_blob(m, &(blob_t){
-            .style = { 0xE8DCC8, MAT_CLOTH, 0.5f, -1.0f },
-            .size = vec3f(1),
-            .bone = (uint8_t)(BONE_PUFF + i),
-        });
-    }
-}
-
 //=== tail ====================================================================
 // 's' is the position in the bone chain
 static vec3_t tail_point(const rest_shape_t* rest, float s) {

@@ -315,6 +315,5 @@ void knight_body_build(mesh_t* m) {
     build_torso(m, p);
     build_limbs(m, p, 0);
     build_limbs(m, p, 1);
-    parts_build_puffs(m);
     parts_resolve_colors(m, first, knight_params()->tabard);
 }

@@ -13,7 +13,6 @@
 #include "character/skeleton.h"
 
 #define MAX_CHARACTERS (512)
-#define NUM_PUFFS (14)
 #define TRAIL_SAMPLES (12)
 
 // all types have the same bones, so that they can share a pose texture
@@ -21,8 +20,7 @@ enum {
     BONE_SHOULDER_ARMOUR = NUM_BODY_BONES, BONE_SHOULDER_ARMOUR_R,
     BONE_PROP,                  // up to the character type, modelled around its own origin
     BONE_TAIL,
-    BONE_PUFF = BONE_TAIL + NUM_TAIL,
-    NUM_BONES = BONE_PUFF + NUM_PUFFS,
+    NUM_BONES = BONE_TAIL + NUM_TAIL,
 };
 
 typedef enum {
@@ -166,8 +164,6 @@ struct character_t {
     mat44_t skin[NUM_BONES];
     // secondary motion
     struct { vec3_t p[NUM_TAIL + 1], v[NUM_TAIL + 1]; } tail;
-    struct { vec3_t p, v; float age, life, size; } puffs[NUM_PUFFS];
-    int next_puff;
     struct { vec3_t base, tip; float alpha; } trail[TRAIL_SAMPLES];
     vec3_t prev_tip;
     bool sim_valid;
