@@ -142,6 +142,9 @@ Don't mix style cleanups with functional changes.
 - The build must be free of warnings, in all targets.
 - After changes to shaders or rendering, also build the web version (`emsc-ninja-release`), then
   switch back to the previous config (`./fibs config --get` before the switch).
+- When measuring performance, the window must stay in front, macOS stops rendering covered windows. In some runs,
+  the main thread waits most of the time for the next drawable, which also changes the other numbers. Only
+  compare runs which are in the same state.
 - To look at an animation, freeze it at a specific time:
   `./fibs run knight action=smash freeze=1.3 yaw=45 dist=4`. All args are listed at the top of
   `src/app/args.h`.

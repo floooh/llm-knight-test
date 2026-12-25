@@ -121,3 +121,7 @@ head in between.
 The vertices are still skinned in the vertex shader. In a compute shader, each visible character would need its
 own copy of the skinned vertices, now they share the mesh. Computing the other bone matrices on the GPU isn't
 worth it either, this is only about 2% of `crowd_update()`.
+
+The skeleton (pose blending, IK and bone frames) stays on the CPU, although it was about 43% of `crowd_update()`
+before the tails were moved. The CPU also needs the bones: for the capsules of the cloth, the weapon trail and the
+tails.
