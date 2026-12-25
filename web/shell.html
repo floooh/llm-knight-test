@@ -59,12 +59,13 @@
             <a href="https://github.com/floooh/llm-knight-test" target="_blank" rel="noopener">Source on GitHub</a>
         </div>
         <script type="text/javascript">
-            // this file is used for knight.html and knight-ui.html, the link switches between them
-            // and keeps the URL args
-            const isUI = location.pathname.includes('knight-ui');
+            // this file is used for all targets, the link switches between the versions with and
+            // without debug UI, and keeps the URL args
+            const isUI = /-ui(\.html)?$/.test(location.pathname);
+            const target = location.pathname.includes('knight-compute') ? 'knight-compute' : 'knight';
             const switchLink = document.getElementById('switch-ui');
             switchLink.textContent = isUI ? 'Hide debug UI' : 'Show debug UI';
-            switchLink.href = (isUI ? 'knight.html' : 'knight-ui.html') + location.search;
+            switchLink.href = target + (isUI ? '.html' : '-ui.html') + location.search;
             // NOTE: Module must remain var, otherwise the Emscripten shim throws an error
             var Module = {
                 canvas: document.getElementById('canvas'),

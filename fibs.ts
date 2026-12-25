@@ -78,12 +78,26 @@ export function build(b: Builder) {
     t.setDir("ext");
     t.addIncludeDirectories(["."]);
   });
-  addKnight(b, "knight", { dbgui: false });
-  addKnight(b, "knight-ui", { dbgui: true });
+  addKnight(b, "knight", { dbgui: false, compute: false });
+  addKnight(b, "knight-ui", { dbgui: true, compute: false });
+  if (hasCompute(b)) {
+    addKnight(b, "knight-compute", { dbgui: false, compute: true });
+    addKnight(b, "knight-compute-ui", { dbgui: true, compute: true });
+  }
 }
 
-// 'dbgui' adds a debug UI, everything else is the same
-function addKnight(b: Builder, name: string, { dbgui }: { dbgui: boolean }) {
+// Compute shaders don't exist in WebGL2 and in GL on macOS, sokol-shdc can't compile them for these.
+function hasCompute(b: Builder): boolean {
+  const backend = b.activeConfig().options.backend;
+  if (b.isEmscripten()) {
+    return backend === "wgpu";
+  }
+  return !(b.isMacOS() && backend === "glcore");
+}
+
+// 'dbgui' adds a debug UI, 'compute' allows compute shaders, everything else is the same
+type KnightOptions = { dbgui: boolean; compute: boolean };
+function addKnight(b: Builder, name: string, { dbgui, compute }: KnightOptions) {
   b.addTarget(name, "windowed-exe", (t) => {
     const shdcOutDir = t.buildDir();
     t.setDir("src");
@@ -192,6 +206,9 @@ function addKnight(b: Builder, name: string, { dbgui }: { dbgui: boolean }) {
       t.addSource("dbgui/dbgui.c");
       t.addDependencies(["imgui-docking"]);
       t.addCompileDefinitions({ USE_DBG_UI: "1" });
+    }
+    if (compute) {
+      t.addCompileDefinitions({ USE_COMPUTE: "1" });
     }
     const common = "render/common.glsl", toon = "render/toon.glsl", clothVertex = "cloth/cloth_vertex.glsl";
     const shaders = [

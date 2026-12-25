@@ -66,6 +66,9 @@ The target `knight-ui` is the same program with a debug UI (Dear ImGui):
 
 On the webpage, use the button in the lower right corner to switch between the two versions.
 
+`knight-compute` and `knight-compute-ui` are the same programs, but may use compute shaders (there are none
+yet). They only exist in configs which support these: not with WebGL2, and not with GL on macOS.
+
 To update the webpage, manually run the `Deploy Webpage` workflow on GitHub.
 
 ## Controls
