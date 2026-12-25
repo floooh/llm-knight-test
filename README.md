@@ -9,6 +9,8 @@ Web version: https://floooh.github.io/llm-knight-test/
 
 With debug UI and character designer: https://floooh.github.io/llm-knight-test/knight-ui.html
 
+With compute shaders, needs a browser with WebGPU: https://floooh.github.io/llm-knight-test/knight-compute.html
+
 [![screenshot](screenshots/screenshot.png)](https://floooh.github.io/llm-knight-test/)
 
 A 3D character animation test using the [Sokol headers](https://github.com/floooh/sokol).
@@ -64,7 +66,9 @@ The target `knight-ui` is the same program with a debug UI (Dear ImGui):
   from all sides. The action keys still work, and it runs on the spot.
   `Random Shuffle` switches to another random look every half second, until you stop it.
 
-On the webpage, use the button in the lower right corner to switch between the two versions.
+On the webpage, use the buttons in the lower right corner to show the debug UI, and to switch between WebGL2 and
+WebGPU. The WebGPU version is `knight-compute` (see below), its button is hidden when the browser doesn't support
+WebGPU.
 
 `knight-compute` and `knight-compute-ui` are the same programs, but with compute shaders for the cloth
 simulation, the dust and the springy tails on the heads (plumes, hair, ...), and with more dust. They only

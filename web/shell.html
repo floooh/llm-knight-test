@@ -37,6 +37,8 @@
                 right: 12px;
                 bottom: 12px;
                 display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
                 gap: 8px;
             }
             .links a {
@@ -47,6 +49,9 @@
                 font: 14px system-ui, sans-serif;
                 text-decoration: none;
             }
+            .links a[hidden] {
+                display: none;
+            }
             .links a:hover {
                 background-color: rgba(20, 19, 31, 0.85);
             }
@@ -55,17 +60,38 @@
     <body>
         <canvas class="game" id="canvas" oncontextmenu="event.preventDefault()"></canvas>
         <div class="links">
+            <a id="switch-gpu" hidden></a>
             <a id="switch-ui"></a>
             <a href="https://github.com/floooh/llm-knight-test" target="_blank" rel="noopener">Source on GitHub</a>
         </div>
         <script type="text/javascript">
-            // this file is used for all targets, the link switches between the versions with and
-            // without debug UI, and keeps the URL args
+            // this file is used for all targets, the links switch between the versions with and without
+            // debug UI, and between WebGL2 and WebGPU with compute shaders. They keep the URL args.
             const isUI = /-ui(\.html)?$/.test(location.pathname);
-            const target = location.pathname.includes('knight-compute') ? 'knight-compute' : 'knight';
-            const switchLink = document.getElementById('switch-ui');
-            switchLink.textContent = isUI ? 'Hide debug UI' : 'Show debug UI';
-            switchLink.href = target + (isUI ? '.html' : '-ui.html') + location.search;
+            const isCompute = location.pathname.includes('knight-compute');
+            const pageUrl = (compute, ui) =>
+                'knight' + (compute ? '-compute' : '') + (ui ? '-ui' : '') + '.html' + location.search;
+            const uiLink = document.getElementById('switch-ui');
+            uiLink.textContent = isUI ? 'Hide debug UI' : 'Show debug UI';
+            uiLink.href = pageUrl(isCompute, !isUI);
+            const gpuLink = document.getElementById('switch-gpu');
+            gpuLink.textContent = isCompute ? 'Switch to WebGL2' : 'Switch to WebGPU';
+            gpuLink.href = pageUrl(!isCompute, isUI);
+            // some browsers have the WebGPU API, but no adapter
+            const hasWebGPU = async () => {
+                try {
+                    return !!(await navigator.gpu?.requestAdapter());
+                } catch {
+                    return false;
+                }
+            };
+            hasWebGPU().then((supported) => {
+                if (isCompute && !supported) {
+                    // this version can't run here, for instance when somebody else has shared the link
+                    location.replace(gpuLink.href);
+                }
+                gpuLink.hidden = !supported;
+            });
             // NOTE: Module must remain var, otherwise the Emscripten shim throws an error
             var Module = {
                 canvas: document.getElementById('canvas'),

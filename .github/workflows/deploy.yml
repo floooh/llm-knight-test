@@ -22,10 +22,16 @@ jobs:
         run: |
           ./fibs config emsc-make-release
           ./fibs build
+      - name: build WebGPU version
+        run: |
+          ./fibs config emsc-wgpu-ninja-release
+          ./fibs build knight-compute
+          ./fibs build knight-compute-ui
       - name: assemble webpage
         run: |
           mkdir webpage
           cp .fibs/dist/emsc-make-release/knight{,-ui}.{html,js,wasm} webpage/
+          cp .fibs/dist/emsc-wgpu-ninja-release/knight-compute{,-ui}.{html,js,wasm} webpage/
           cp webpage/knight.html webpage/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
