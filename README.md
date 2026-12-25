@@ -32,6 +32,16 @@ Tested on macOS, Windows, Linux and in Chrome, Firefox and Safari.
 
 On Linux, the X11, OpenGL and PulseAudio development packages are also needed.
 
+The default is D3D11 on Windows, Metal on macOS, OpenGL on Linux and WebGL2 in the browser. There are also
+build configs for the other backends: `win-gl-*`, `win-vk-*`, `linux-vk-*`, `macos-gl-*` and
+`emsc-wgpu-*`, all of them are listed by `./fibs list configs`. Vulkan needs the Vulkan SDK, on Windows also
+with the environment variable `VULKAN_SDK`.
+
+```
+./fibs config win-vk-vstudio-debug
+./fibs build
+```
+
 For the web version, also install http-server (`npm install -g http-server`), then:
 
 ```

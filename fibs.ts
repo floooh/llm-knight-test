@@ -1,5 +1,5 @@
 // LLM maintained
-import { Builder, Config, Configurer, Project, Target } from "jsr:@floooh/fibs@^1";
+import { Builder, Config, ConfigDesc, Configurer, Project, Target } from "jsr:@floooh/fibs@^1";
 
 export function configure(c: Configurer) {
   // the web version uses its own shell.html, see below
@@ -20,7 +20,48 @@ export function configure(c: Configurer) {
     url: "https://github.com/floooh/dcimgui",
     files: ["fibs-docking.ts"],
   });
+  addBackendConfigs(c);
+  // configs can select a sokol-gfx backend, otherwise it's the default of the platform
+  c.addImportOptions((p) => ({ sokol: { backend: p.activeConfig().options.backend } }));
   c.addJob({ name: "shader", help: () => {}, validate: () => ({ valid: true, hints: [] }), build: buildShaderJob });
+}
+
+// The other configs use the default backend of the platform (D3D11 on Windows, Metal on macOS, GL on Linux, WebGL2 in
+// the browser), these are for the other ones, for instance 'win-gl-vstudio-debug'.
+function addBackendConfigs(c: Configurer) {
+  const win: Partial<ConfigDesc> = { platform: "windows", compiler: "msvc" };
+  const mac: Partial<ConfigDesc> = { platform: "macos", compiler: "appleclang" };
+  const linux: Partial<ConfigDesc> = { platform: "linux" };
+  // same as in emscripten.ts in fibs-extras
+  const emsc: Partial<ConfigDesc> = {
+    platform: "emscripten",
+    compiler: "clang",
+    runner: "emscripten",
+    toolchainFile: `${c.sdkDir()}/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake`,
+    cmakeVariables: { CMAKE_EXECUTABLE_SUFFIX: ".html" },
+  };
+  const vstudio: Partial<ConfigDesc> = { opener: "vstudio" };
+  const vscode: Partial<ConfigDesc> = { opener: "vscode", generator: "ninja" };
+  const ninja: Partial<ConfigDesc> = { generator: "ninja" };
+  const gl: Partial<ConfigDesc> = { options: { backend: "glcore" } };
+  const vk: Partial<ConfigDesc> = { options: { backend: "vulkan" } };
+  const wgpu: Partial<ConfigDesc> = { options: { backend: "wgpu" } };
+  const configs: Record<string, Partial<ConfigDesc>> = {
+    "win-gl-vstudio": { ...win, ...gl, ...vstudio },
+    "win-gl-vscode": { ...win, ...gl, ...vscode },
+    "win-vk-vstudio": { ...win, ...vk, ...vstudio },
+    "win-vk-vscode": { ...win, ...vk, ...vscode },
+    "linux-vk-ninja": { ...linux, ...vk, ...ninja },
+    "linux-vk-vscode": { ...linux, ...vk, ...vscode },
+    "macos-gl-ninja": { ...mac, ...gl, ...ninja },
+    "macos-gl-vscode": { ...mac, ...gl, ...vscode },
+    "emsc-wgpu-ninja": { ...emsc, ...wgpu, ...ninja },
+    "emsc-wgpu-vscode": { ...emsc, ...wgpu, ...vscode },
+  };
+  for (const [name, config] of Object.entries(configs)) {
+    c.addConfig({ ...config, name: `${name}-debug`, buildMode: "debug" } as ConfigDesc);
+    c.addConfig({ ...config, name: `${name}-release`, buildMode: "release" } as ConfigDesc);
+  }
 }
 
 // The sokolshdc job doesn't know about @include, this also recompiles a shader when an included file has changed.
@@ -173,12 +214,14 @@ function addKnight(b: Builder, name: string, { dbgui }: { dbgui: boolean }) {
     if (b.isEmscripten()) {
       t.addLinkOptions([
         `--shell-file=${b.projectDir()}/web/shell.html`,
-        // smaller Javascript file: only support browsers with WebGL2
+        // smaller Javascript file
         "-sENVIRONMENT=web",
-        "-sMIN_WEBGL_VERSION=2",
-        "-sMAX_WEBGL_VERSION=2",
         "-sINCOMING_MODULE_JS_API=canvas",
       ]);
+      if (b.activeConfig().options.backend !== "wgpu") {
+        // also smaller: only support browsers with WebGL2
+        t.addLinkOptions(["-sMIN_WEBGL_VERSION=2", "-sMAX_WEBGL_VERSION=2"]);
+      }
       // optimize for size, this overrides the default -O3
       t.addCompileOptions({ opts: ["-Os"], buildMode: "release" });
       t.addLinkOptions({ opts: ["-Os"], buildMode: "release" });
