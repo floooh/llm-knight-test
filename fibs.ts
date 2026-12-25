@@ -165,6 +165,11 @@ function addKnight(b: Builder, name: string, { dbgui }: { dbgui: boolean }) {
     }
     // includes are relative to src/
     t.addIncludeDirectories([".", shdcOutDir]);
+    if (b.isMsvc()) {
+      // structure was padded due to alignment specifier: this is expected, the uniform block structs from
+      // sokol-shdc are aligned to 16 bytes
+      t.addCompileOptions(["/wd4324"]);
+    }
     if (b.isEmscripten()) {
       t.addLinkOptions([
         `--shell-file=${b.projectDir()}/web/shell.html`,
