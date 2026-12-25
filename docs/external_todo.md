@@ -40,3 +40,23 @@ fix has arrived in the imports.
   instance `knight-poses` in this project.
 - **Status:** both were tested with patched copies of the headers on macOS with Metal, and don't panic
   anymore. Not tested with other backends.
+
+## sokol: no validation error when an image is sampled before it was written
+
+- **Problem:** the content of attachment images is undefined until the first pass has rendered into them,
+  but the validation layer doesn't notice when such an image is bound as a texture. Only the Vulkan backend
+  stops, with an assert in `_sg_vk_barrier_on_apply_bindings()` which doesn't tell what is wrong. A comment
+  there already says that this check should be in the validation layer. Metal and GL silently use the undefined
+  content.
+- **To reproduce:** `./fibs run knight` with commit `626ba73` and the config `linux-vk-ninja-debug`. The
+  cloth simulation sampled its position textures before the first pass had written them.
+- **Workaround here:** none needed, the bug in `cloth.c` is fixed.
+- **Fix, only a suggestion:** in `sokol_gfx.h`
+  - a flag in the `validate` struct of `_sg_image_common_t`, set when the image gets its first content:
+    initial data, `sg_write_image_*()`, a copy into the image, the end of a render pass with the image as
+    color, resolve or depth-stencil attachment, or a compute pass which has it bound as storage image.
+    Injected native textures always count as written.
+  - `_sg_validate_apply_bindings()` checks the flag for all texture views, with a new item like
+    `VALIDATE_ABND_TEXVIEW_IMAGE_NOT_WRITTEN`. `write_transient` images can be skipped, they already have
+    their own check in the draw and dispatch functions.
+- **Status:** not implemented or tested.
