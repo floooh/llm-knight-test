@@ -20,20 +20,25 @@ layout(binding=2) uniform cloth_params {
 // returns the world space position, and transforms the normal
 vec3 animate(inout vec3 n) {
     int index = int(inst.x);
+    // only one return, otherwise the HLSL compiler warns about an uninitialized result
+    vec3 res;
     if (int(skin.x) == CLOTH_BONE) {
-        return cloth_vertex(index, ivec2(cloth_size.xy), pos, skin.y, n);
-    }
-    vec4 rows[3];
-    float w = float(skin.z) / 255.0;
-    for (int i = 0; i < 3; i++) {
-        rows[i] = texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.x) * 3 + i, index), 0);
-        if (w > 0.0) {
-            rows[i] = mix(rows[i], texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.y) * 3 + i, index), 0), w);
+        res = cloth_vertex(index, ivec2(cloth_size.xy), pos, skin.y, n);
+    } else {
+        vec4 rows[3];
+        float w = float(skin.z) / 255.0;
+        for (int i = 0; i < 3; i++) {
+            rows[i] = texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.x) * 3 + i, index), 0);
+            if (w > 0.0) {
+                vec4 row1 = texelFetch(sampler2D(pose_tex, data_smp), ivec2(int(skin.y) * 3 + i, index), 0);
+                rows[i] = mix(rows[i], row1, w);
+            }
         }
+        n = vec3(dot(rows[0].xyz, n), dot(rows[1].xyz, n), dot(rows[2].xyz, n));
+        vec4 v = vec4(pos, 1.0);
+        res = vec3(dot(rows[0], v), dot(rows[1], v), dot(rows[2], v));
     }
-    n = vec3(dot(rows[0].xyz, n), dot(rows[1].xyz, n), dot(rows[2].xyz, n));
-    vec4 v = vec4(pos, 1.0);
-    return vec3(dot(rows[0], v), dot(rows[1], v), dot(rows[2], v));
+    return res;
 }
 @end
 
