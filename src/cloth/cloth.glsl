@@ -35,6 +35,8 @@ layout(binding=0) uniform sampler smp;
 vec4 piece_data(int x, int piece) { return texelFetch(sampler2D(data_tex, smp), ivec2(x, piece), 0); }
 vec3 rest_pos(ivec2 cr) { return texelFetch(sampler2D(rest_tex, smp), cr, 0).xyz; }
 vec3 cloth_pos(ivec2 texel) { return texelFetch(sampler2D(cloth_tex, smp), texel, 0).xyz; }
+// unsigned, because the HLSL compiler warns about slow signed divisions
+ivec2 tile_at(ivec2 texel, ivec2 size) { return ivec2(uvec2(texel) / uvec2(size)); }
 // the first row doesn't move freely, and optionally the first column
 bool is_attached(ivec2 cr, float attach_side) { return cr.y == 0 || (cr.x == 0 && attach_side > 0.5); }
 @end
@@ -58,7 +60,7 @@ bool in_range(int piece, vec2 range) { return float(piece) >= range.x && float(p
 void main() {
     ivec2 size = textureSize(sampler2D(rest_tex, smp), 0);
     ivec2 texel = ivec2(gl_FragCoord.xy);
-    ivec2 tile = texel / size;
+    ivec2 tile = tile_at(texel, size);
     ivec2 cr = texel - tile * size;     // column and row in the cloth
     int piece = tile.y * TILES_X + tile.x;
     if (is_attached(cr, attach_side) || in_range(piece, reset)) {
@@ -99,7 +101,7 @@ vec3 push_capsule(vec3 p, vec3 a, vec3 b, float r) {
 void main() {
     ivec2 size = textureSize(sampler2D(rest_tex, smp), 0);
     ivec2 texel = ivec2(gl_FragCoord.xy);
-    ivec2 tile = texel / size;
+    ivec2 tile = tile_at(texel, size);
     ivec2 origin = tile * size;
     ivec2 cr = texel - origin;
     int piece = tile.y * TILES_X + tile.x;
@@ -137,7 +139,7 @@ void main() {
     float max_dist = distance(rest, rest_pos(ivec2(cr.x, 0)));
     p = top + to_top * min(max_dist / max(length(to_top), 0.00001), 1.0);
     if (collide > 0.5) {
-        int num_capsules = (textureSize(sampler2D(data_tex, smp), 0).x - 4) / 2;
+        int num_capsules = (textureSize(sampler2D(data_tex, smp), 0).x - 4) >> 1;
         for (int i = 0; i < num_capsules; i++) {
             vec4 a = piece_data(4 + i * 2, piece);  // w: radius
             p = push_capsule(p, a.xyz, piece_data(5 + i * 2, piece).xyz, a.w);

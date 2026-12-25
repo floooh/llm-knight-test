@@ -8,7 +8,7 @@ layout(binding=2) uniform texture2D cloth_tex;
 layout(binding=1) uniform sampler data_smp;
 
 const int CLOTH_BONE = 255;     // keep in sync with cloth_mesh.h
-const int CLOTH_TILES_X = 32;   // keep in sync with cloth.h
+const uint CLOTH_TILES_X = 32u; // keep in sync with cloth.h
 
 vec3 cloth_pos(ivec2 origin, ivec2 size, ivec2 cr) {
     return texelFetch(sampler2D(cloth_tex, data_smp), origin + clamp(cr, ivec2(0), size - 1), 0).xyz;
@@ -25,7 +25,9 @@ vec3 cloth_point(ivec2 origin, ivec2 size, ivec2 cr, float dist, out vec3 n) {
 // 'size' is the number of columns and rows, 'pos' has the column, row and distance from the center of the
 // cloth, 'side' is skin.y. Returns the world space position.
 vec3 cloth_vertex(int piece, ivec2 size, vec3 pos, uint side, out vec3 n) {
-    ivec2 origin = ivec2(piece % CLOTH_TILES_X, piece / CLOTH_TILES_X) * size;
+    // unsigned, because the HLSL compiler warns about slow signed divisions
+    uint idx = uint(piece);
+    ivec2 origin = ivec2(idx % CLOTH_TILES_X, idx / CLOTH_TILES_X) * size;
     ivec2 cr = ivec2(pos.xy);
     vec2 f = pos.xy - vec2(cr);
     vec3 p = cloth_point(origin, size, cr, pos.z, n);
